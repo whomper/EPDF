@@ -12,7 +12,9 @@ through LAUNCH.PRG. On a Falcon: View > Pages, its first pages drawn
 ("page-drawn" events, the time each), the shot (pages.png) against
 build/econvert --render's page (the window shows it: the screen changes
 by more than a page of text), its status words; the next page (a window
-down: Page Down) drawn too; back to the text. On an ST: View > Pages stays
+down: Page Down) drawn too, no page refused while in view
+("picture-failed" for a page: 2.50 drew a band and was refused the rest);
+back to the text. On an ST: View > Pages stays
 greyed (its click: no "pages 1"), render.ovl never looked for.
 EPDF_BIN=DIR takes EPDF.PRG and render.ovl from DIR instead of binary/.
 """
@@ -126,6 +128,13 @@ def run(work, machine):
             r.shot("next")
             if r.console().count("rows from 0 ") < 2:
                 bad.append("the next page wasn't drawn")
+            # a page refused while in view fails, however much of it the
+            # window shows (2.50's first band drawn, the rest refused: the
+            # pixels changed enough for the checks above)
+            gone = [int(x) - 0x40000000 + 1 for x in re.findall(r"EPDF picture-failed (\d+)", r.console())
+                    if int(x) >= 0x40000000]
+            if gone:
+                bad.append("pages refused while in view: %s" % gone)
             print("  drawn (render.ovl's own ms): %s; the first shown %.0f s after the click (Hatari, fast forward off)"
                   % (", ".join(re.findall(r"EPDF page-drawn (\d+) ms \d+ rows from 0 ", r.console())), time.time() - t0))
             r.key("ctrl+Left")                   # back to page 1, then the text
