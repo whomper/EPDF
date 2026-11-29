@@ -69,7 +69,7 @@ def drag(r, x0, y0, x1, y1):
 
 
 def run(work, machine, converted):
-    name = machine.replace(":", "_") + ("-path" if converted == "path" else "-conv" if converted else "")
+    name = machine.replace(":", "_") + ("-" + converted if isinstance(converted, str) else "-conv" if converted else "")
     r = speed.Rig(os.path.join(work, name), machine, display=os.environ.get("XDISPLAY", ":93"))
     bad = []
     st = machine.startswith("ST")
@@ -86,7 +86,29 @@ def run(work, machine, converted):
         src = os.path.join(r.hd, "SHOW.PDF")
         showcase.make(src)
         doc = "C:\\SHOW.PDF"
-        if converted == "path":
+        if converted == "merged":
+            # pages EPDF saved from a converted copy (decided 29 Nov 2026):
+            # each page's own /Source with the original's /Path
+            os.makedirs(os.path.join(r.hd, "DOCS"))
+            os.makedirs(os.path.join(r.hd, "OUT"))
+            os.replace(src, os.path.join(r.hd, "DOCS", "SHOW.PDF"))
+            src = os.path.join(r.hd, "DOCS", "SHOW.PDF")
+            one = os.path.join(r.work, "one.pdf")
+            subprocess.run([os.path.join(TOP, "build", "econvert"), "--fonts", FONTS, "--pages", "colour",
+                            "--source-path", "C:\\DOCS\\SHOW.PDF", src, one], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([os.path.join(TOP, "build", "pdfedit"), os.path.join(r.hd, "OUT", "MERGED.PDF"), one],
+                           check=True)
+            doc = "C:\\OUT\\MERGED.PDF"
+        elif converted == "kept":
+            # the original pages kept in the copy (decided 29 Nov 2026), the
+            # original itself gone
+            os.makedirs(os.path.join(r.hd, "ATARI"))
+            subprocess.run([os.path.join(TOP, "build", "econvert"), "--fonts", FONTS, "--pages", "colour",
+                            "--keep-original", src, os.path.join(r.hd, "ATARI", "SHOW.PDF")],
+                           check=True, stdout=subprocess.DEVNULL)
+            os.remove(src)
+            doc = "C:\\ATARI\\SHOW.PDF"
+        elif converted == "path":
             # EConvert's own: the original's path in /Source (decided 20 Nov
             # 2026: a copy EConvert made was zoomed from its stored page)
             os.makedirs(os.path.join(r.hd, "DOCS"))
@@ -183,7 +205,8 @@ def run(work, machine, converted):
             z200 = r.shot("zoom200")
             if converted:
                 # drawn from the original, not the stored page enlarged: its glyphs drawn
-                want = "EPDF original %s" % ("path" if converted == "path" else "parent")
+                want = "EPDF original %s" % ("path" if converted == "path" else "kept" if converted == "kept" else
+                                             "none" if converted == "merged" else "parent")
                 if want not in r.console():
                     bad.append("the original not found: %s" % [l for l in r.console().splitlines() if "original" in l])
                 g = re.findall(r"EPDF page-drawn \d+ ms \d+ rows from \d+ glyphs (\d+)", r.console().split("EPDF zoom 200")[-1])
@@ -248,7 +271,9 @@ def run(work, machine, converted):
     except RuntimeError:
         pass
     finally:
-        print("%s%s: %s  (%s)" % (r.describe(), ", a converted copy (%s)" % ("/Path" if converted == "path" else "the folder above")
+        print("%s%s: %s  (%s)" % (r.describe(), ", a converted copy (%s)" % ("/Path" if converted == "path" else
+                                   "merged, each page's /Source" if converted == "merged" else
+                                   "its original pages kept" if converted == "kept" else "the folder above")
                                   if converted else "",
                                   "ok" if not bad else "; ".join(bad), r.shots))
         r.stop()
@@ -267,6 +292,8 @@ def main(argv):
         bad += run(argv[0], m, True)
         if not m.startswith("ST"):
             bad += run(argv[0], m, "path")
+            bad += run(argv[0], m, "merged")   # (2.50: a page's own /Source)
+            bad += run(argv[0], m, "kept")     # (2.50: /AERA /Original, the original gone)
     return 1 if bad else 0
 
 

@@ -2063,7 +2063,16 @@ static void message(const short *msg)
 			quit_now = 1;
 		break;
 	case AP_TERM:
-		quit_now = 1;
+		/* a shutdown (MiNT, MagiC) with changes: asked as at a quit; on
+		   Cancel the shutdown stopped (AP_TFAIL: the AES waits for it) */
+		if (ed_may_close())
+			quit_now = 1;
+		else {
+			short m[8] = { 51, 0, 0, 0, 0, 0, 0, 0 };	/* AP_TFAIL, no error */
+
+			shel_write(10, 0, 0, m, NULL);
+			log_event("shutdown-refused", NULL, NULL);
+		}
 		break;
 	}
 }

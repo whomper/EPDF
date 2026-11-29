@@ -133,6 +133,7 @@ static int pstore_open, pages_mode, pages_have;
 static int drawn;
 static long rbox_w, rbox_h;		/* the page read: its size in points, turned as shown */
 static void *rdoc;			/* render.ovl's document, opened at the first page drawn */
+static char rdoc_from[200];		/* ... a page's own original's path while it is that ("" the document's) */
 static long draw_page = -1;		/* the page render.ovl draws now, -1 none */
 static int draw_rows;			/* its rows are being shown */
 char doc_font_dir[200] = "fonts";	/* the standard fonts' (epdf.c: beside the program) */
@@ -151,11 +152,73 @@ static struct {
    pictures): -1 not known yet for this document */
 static int sharp = -1;
 
+/* page n's own original (its /AERA /Source, a page EPDF saved from another
+   converted file): the file, found by its /Path or its /Name in the copy's
+   folder's parent, each only at its /Bytes, and *on its page there; NULL
+   none (or not found) */
+static int original_is(const char *p);
+
+static const char *page_own_original(long n, long *on)
+{
+	static char found[200];
+	POBJ *res, *box, *pg, *a, *so, *x;
+	long rot, bytes, page;
+	char nm[64] = "", pt[160] = "";
+
+	if (!doc || !doc->prepared)
+		return NULL;
+	pg = pdf_page(doc, n, &res, &box, &rot);
+	a = pg ? pd_get(doc, pg, "AERA") : NULL;
+	so = a && a->t == PO_DICT ? pd_get(doc, a, "Source") : NULL;
+	if (!so || so->t != PO_DICT)
+		return NULL;
+	bytes = pd_int(doc, so, "Bytes", -1);
+	page = pd_int(doc, so, "Page", 0);
+	if ((x = pd_get(doc, so, "Name")) != NULL && x->t == PO_STR && x->a < (int32_t)sizeof nm)
+		memcpy(nm, x->u.p, (size_t)x->a + 1);
+	if ((x = pd_get(doc, so, "Path")) != NULL && x->t == PO_STR && x->a < (int32_t)sizeof pt)
+		memcpy(pt, x->u.p, (size_t)x->a + 1);
+	if (bytes <= 0 || page <= 0)
+		return NULL;
+	if (pt[0] && pf_size(pt) == bytes) {
+		snprintf(found, sizeof found, "%s", pt);
+		*on = page - 1;
+		return found;
+	}
+	if (nm[0] && !strchr(nm, '\\') && !strchr(nm, ':')) {
+		char d[200], *b;
+
+		snprintf(d, sizeof d, "%s", opath);
+		if ((b = strrchr(d, '\\')) != NULL) {
+			*b = '\0';
+			if ((b = strrchr(d, '\\')) != NULL) {
+				b[1] = '\0';
+				snprintf(found, sizeof found, "%s%s", d, nm);
+				if (pf_size(found) == bytes) {
+					*on = page - 1;
+					return found;
+				}
+			}
+		}
+	}
+	return NULL;
+}
+
+/* a converted file EPDF saved from pages (its catalog's /AERA /Creator
+   EPDF's, pdfsave.c): its pages may each have an original of their own */
+static int saved_by_epdf(void)
+{
+	POBJ *a = doc && doc->root ? pd_get(doc, doc->root, "AERA") : NULL;
+	POBJ *c = a && a->t == PO_DICT ? pd_get(doc, a, "Creator") : NULL;
+
+	return c && c->t == PO_STR && !strncmp(c->u.p, "EPDF", 4);
+}
+
 static int sharp_pages(void)
 {
 	if (sharp < 0)
 		sharp = doc && doc->prepared && planes >= 4 && rdraw_machine() && pf_size(rdraw_path) > 0 &&
-			((orig[0] && pf_size(orig) > 0) || doc->has_original);
+			((orig[0] && pf_size(orig) > 0) || doc->has_original || saved_by_epdf());
 	return sharp;
 }
 
@@ -854,7 +917,7 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 	const ROVL *o;
 	ROVL_PAGE pg;
 	char err[160];
-	long y = 0;
+	long y = 0, rn;
 	int rc, y0 = 0;
 
 	*why = PIC_DAMAGED;
@@ -866,6 +929,43 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 		return 0;
 	}
 	o = rdraw_ovl();
+	{
+		/* a page with an original of its own (a page EPDF saved from
+		   another converted file: its /AERA /Source; decided 29 Nov 2026):
+		   drawn from that file's page, render.ovl's document opened anew
+		   when it is another file */
+		long on = n;
+		const char *own = page_own_original(n, &on);
+
+		if (own) {
+			if (rdoc && strcmp(rdoc_from, own)) {
+				rdraw_turn(NULL);
+				o->close(rdoc);
+				rdoc = NULL;
+			}
+			if (!rdoc) {
+				long fr = (long)Malloc(-1L);
+
+				rdoc = o->open(own, doc_font_dir, fr / 8, fr * 2 / 3, err, sizeof err);
+				if (!rdoc) {
+					log_event("render-open", err, NULL);
+					*why = abandon ? PIC_STOPPED : PIC_MEMORY;
+					return 0;
+				}
+				snprintf(rdoc_from, sizeof rdoc_from, "%s", own);
+			}
+			rn = on;
+		} else {
+			rn = n;
+			if (rdoc && rdoc_from[0]) {
+				/* (another page's original open: the document's own again) */
+				rdraw_turn(NULL);
+				o->close(rdoc);
+				rdoc = NULL;
+				rdoc_from[0] = '\0';
+			}
+		}
+	}
 	if (!rdoc) {
 		long fr = (long)Malloc(-1L);
 
@@ -902,7 +1002,7 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 		unsigned long t0 = tos_ms();
 		long vy;
 
-		rc = o->band(rdoc, n, w, (int)rpic_v0, (int)(rpic_v1 - rpic_v0), &pg);
+		rc = o->band(rdoc, rn, w, (int)rpic_v0, (int)(rpic_v1 - rpic_v0), &pg);
 		if (rc == -2) {
 			draw_page = -1;
 			*why = PIC_STOPPED;
@@ -944,9 +1044,9 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 				br = 8;
 			if (br > h)
 				br = h;
-			rc = o->band(rdoc, n, w, y0, (int)br, &pg);
+			rc = o->band(rdoc, rn, w, y0, (int)br, &pg);
 		} else
-			rc = o->page(rdoc, n, w, y0, &pg);
+			rc = o->page(rdoc, rn, w, y0, &pg);
 		if (rc) {
 			free(pn);
 			draw_page = -1;
@@ -1687,6 +1787,7 @@ void doc_close(void)
 		rdraw_ovl()->close(rdoc);
 	}
 	rdoc = NULL;
+	rdoc_from[0] = '\0';
 	rdraw_unload();			/* (its 676 KB back for the next document's text) */
 	rdraw_unreserve();
 	drawn = 0;
