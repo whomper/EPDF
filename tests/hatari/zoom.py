@@ -206,7 +206,9 @@ def run(work, machine, converted):
             if converted:
                 # drawn from the original, not the stored page enlarged: its glyphs drawn
                 want = "EPDF original %s" % ("path" if converted == "path" else "kept" if converted == "kept" else
-                                             "none" if converted == "merged" else "parent")
+                                             "parent")
+                if converted == "merged":
+                    want = "EPDF original-page C:\\DOCS\\SHOW.PDF"
                 if want not in r.console():
                     bad.append("the original not found: %s" % [l for l in r.console().splitlines() if "original" in l])
                 g = re.findall(r"EPDF page-drawn \d+ ms \d+ rows from \d+ glyphs (\d+)", r.console().split("EPDF zoom 200")[-1])

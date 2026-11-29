@@ -953,6 +953,7 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 					return 0;
 				}
 				snprintf(rdoc_from, sizeof rdoc_from, "%s", own);
+				log_event("original-page", own, NULL);
 			}
 			rn = on;
 		} else {
