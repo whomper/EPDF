@@ -15,6 +15,7 @@ text and charts (reportlab; DejaVu Sans) and encrypted copies of the novel
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -190,6 +191,19 @@ def main():
             f.write("\n")
     n = len([e for e in mf["files"] if os.path.exists(os.path.join(OUT, e["name"] + ".pdf"))])
     print("%d of %d files in %s" % (n, len(mf["files"]), OUT))
+    # files with object streams (compressed cross-reference entries): none in
+    # the corpus hid a reader that found none of their objects (29 Nov 2026)
+    if shutil.which("qpdf"):
+        objstm = 0
+        for e in mf["files"]:
+            f = os.path.join(OUT, e["name"] + ".pdf")
+            if os.path.exists(f):
+                r = subprocess.run(["qpdf", "--show-xref", f], capture_output=True, text=True)
+                objstm += bool(re.search(r"\bcompressed;", r.stdout))
+        print("%d with object streams" % objstm)
+        if not objstm:
+            print("WARNING: no file has object streams: the reader's path for them goes untested here "
+                  "(tests/pdfedit.py makes one)")
     return 1 if bad else 0
 
 

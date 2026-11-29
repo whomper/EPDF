@@ -1947,6 +1947,10 @@ static void do_xobject(IX *x, const char *name)
 						im->flip |= PIMG_V;
 					if (c[0] < 0)
 						im->flip |= PIMG_H;
+				} else if (x->t->turns && !c[0] && !c[3]) {
+					im->flip = PIMG_T | (c[2] > 0 ? PIMG_H : 0) | (c[1] > 0 ? PIMG_V : 0);
+					im->dw = fxabs(c[2]);
+					im->dh = fxabs(c[1]);
 				}
 				{
 					fx x0 = c[4], x1 = c[4] + c[0], x2 = c[4] + c[2], x3 = c[4] + c[0] + c[2];
@@ -3553,8 +3557,8 @@ static void pic_line(PTEXT *t, const PIMG *im)
 		return;			/* an inline image, or a speck */
 	if (o->len && o->s[o->len - 1] != '\n')
 		sb_addc(o, '\n');
-	snprintf(b, sizeof b, "\x7F%ld %ldx%ld%s%s\n", im->obj, (long)(im->dw >> 16), (long)(im->dh >> 16),
-		 im->flip & PIMG_V ? "v" : "", im->flip & PIMG_H ? "h" : "");
+	snprintf(b, sizeof b, "\x7F%ld %ldx%ld%s%s%s\n", im->obj, (long)(im->dw >> 16), (long)(im->dh >> 16),
+		 im->flip & PIMG_T ? "t" : "", im->flip & PIMG_V ? "v" : "", im->flip & PIMG_H ? "h" : "");
 	sb_adds(o, b);
 	t->piclines++;
 }

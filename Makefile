@@ -48,6 +48,12 @@ build/textgold: tools/textgold.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSS
 build/pdftext: tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
 	$(CC) $(HCFLAGS) -o $@ tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
 
+# pages of PDFs written as one, as EPDF's Save does (decided 29 Nov 2026: page editing; tests/pdfedit.py)
+COPY_SRC = src/pdfcopy.c src/pdfsave.c
+build/pdfedit: tools/pdfedit.c $(COPY_SRC) src/conv/cvio_host.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) src/pdfcopy.h src/pdfsave.h | build
+	$(CC) $(HCFLAGS) -Isrc -fsanitize=address,undefined -o $@ tools/pdfedit.c $(COPY_SRC) src/conv/cvio_host.c src/pdfio_host.c \
+	  $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
+
 # pdftext under ASan with a realloc that refuses past REALLOC_MAX (tests/filtmem.py: a decoder that
 # writes past a refused growth, RFC 2616's LZW on a 1 MB ST, 2.38)
 build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
@@ -126,7 +132,7 @@ fuzz: build/fuzz_jpx build/fuzz_jbig2
 build/jb2dec: tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c src/jbig2.h src/mq.h src/ccitt.h | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -o $@ tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c
 
-test: build/pdftext_oom build/test_pgshare build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
+test: build/pdftext_oom build/pdfedit build/test_pgshare build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
 	build/test_xe
 	build/test_pgshare
 	build/test_pens
@@ -140,6 +146,8 @@ test: build/pdftext_oom build/test_pgshare build/test_xe build/test_ccitt build/
 	python3 tests/glyphwise.py
 	python3 tests/rtlorder.py
 	python3 tests/cidgid.py
+	python3 tests/pdfedit.py
+	python3 tests/jpg2pdf.py
 	python3 tests/missedpic.py build/missedpic
 	python3 tests/filtmem.py build/filtmem
 	python3 tests/crypt.py
@@ -388,7 +396,7 @@ build/m68030/ft/base/ftinit_noaf.o: $(FT)/src/base/ftinit.c | build/m68030
 	@$(XCC) $(XFLAGS) $(FT_DEFS) -DEPDF_NO_AUTOFIT $(FT_INC) -Wno-unused-variable -Wno-implicit-fallthrough -Wno-cast-function-type -Wno-missing-field-initializers -Wno-dangling-pointer -I$(FT)/src/base -c -o $@ $<
 
 # EConvert's converter on this computer (src/conv/, FreeType built for the host in build/host-ft)
-CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c
+CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c
 HFT_OBJS = $(patsubst $(FT)/src/%.c,build/host-ft/%.o,$(filter $(FT)/src/%,$(FT_SRC))) build/host-ft/epdf/ftsystem.o
 build/host-ft/%.o: $(FT)/src/%.c
 	@mkdir -p $(dir $@)
