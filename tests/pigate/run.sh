@@ -72,6 +72,26 @@ fi
 printf 'GIF89a not a pdf' > "$w/x.pdf"
 "$w/test_pigate" "$port" "$w/x.pdf" "$w/y.pdf" | grep -q 'err "pdfgate: not a PDF"' && \
 	echo "ok   a refusal in pdfgate's words"
+# a PDF with object streams (29 Nov 2026: the reader found none of their
+# objects, and such a PDF didn't open): converted as the direct one
+if command -v qpdf > /dev/null; then
+	qpdf --object-streams=generate "$in" "$w/os.pdf" 2> /dev/null
+	"$w/test_pigate" "$port" "$w/os.pdf" "$w/pios.pdf" > /dev/null
+	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
+		"$w/os.pdf" "$w/osdirect.pdf" > /dev/null
+	if [ -s "$w/pios.pdf" ] && cmp -s "$w/pios.pdf" "$w/osdirect.pdf"; then
+		echo "ok   object streams: the Pi's PDF is the direct one, byte for byte"
+	else
+		echo "FAIL object streams through the Gateway"
+	fi
+else
+	echo "SKIPPED: object streams (no qpdf)"
+fi
+# a JPEG: the Pi takes PDFs only (pdfgate's 415; EConvert sends a photo as
+# the one-page PDF it makes)
+printf '\377\330\377\340\000\020JFIF\000' > "$w/photo.jpg"
+"$w/test_pigate" "$port" "$w/photo.jpg" "$w/photo.pdf" | grep -q 'err "pdfgate: not a PDF"' && \
+	echo "ok   a JPEG refused in pdfgate's words"
 ! grep -q "$(basename "$in")" "$w/gate.log" && echo "ok   the Pi's log names no file"
 # translate=CODE (docs/PI-GATEWAY.md): pdfgate.py, translateclient.py and
 # translategate.py's stand-in engine from gateway/, with this build's aerapdf
