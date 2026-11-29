@@ -64,6 +64,14 @@ def run(work, machine):
         end = time.time() + 180
         while time.time() < end and r.console().count("EPDF page ") < 9:
             time.sleep(1)
+        if not st:
+            # the text view's photo made and kept first, its bitmap held in
+            # ST RAM while View > Pages draws (2.50: a photo's 328 KB kept left
+            # the page's 453 KB bitmap 16 KB short on the reference
+            # configuration, in the runs where the photo came first)
+            end = time.time() + 120
+            while time.time() < end and "EPDF picture ready" not in r.console():
+                time.sleep(1)
         park(r)
         r.still()
         text = r.shot("text")
