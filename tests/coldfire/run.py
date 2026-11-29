@@ -62,6 +62,7 @@ LJ_SRC = [LJ + "/src/" + s + ".c" for s in ("jaricom jcomapi jdapimin jdapistd j
 LJ_DEFS = ["-DPIC_LIBJPEG", "-DNO_GETENV", "-DNO_PUTENV", "-DAERA_NO_FLOAT", "-I" + LJ + "/src", "-I" + LJ + "/config"]
 CONVERTER = ["tools/econvert.c", "src/conv/conv.c", "src/conv/render.c", "src/conv/raster.c", "src/conv/cvjpeg.c",
              "src/conv/deflate.c", "src/conv/quant.c", "src/conv/jpegenc.c", "common/src/charset.c", "src/view/trpara.c",
+             "src/conv/picpdf.c", "src/pdfcopy.c",
              "src/conv/cvio_host.c", "src/pdfimg.c", "src/ccitt.c", "src/jbig2.c", "src/mq.c", "src/jpx.c",
              "src/rscale.c", "common/src/pic.c", "common/src/png.c", "common/src/pic_lj8.c",
              "common/third_party/nsgif/src/gif.c", "common/third_party/nsgif/src/lzw.c"] + READER[1:]

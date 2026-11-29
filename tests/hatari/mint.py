@@ -27,20 +27,21 @@ import machines  # noqa: E402
 from pdfgen import make_pdf, jpeg  # noqa: E402
 
 RUN = os.path.join(TOP, "common", "tests", "xaaes", "run.py")
-# "apterm" (decided 29 Nov 2026): a change made (Page > Delete page), then a
-# shutdown's AP_TERM (APTERM.PRG, run beside EPDF): EPDF asks "Save the
-# changes", Esc (Cancel) keeps it running and stops the shutdown (AP_TFAIL,
-# "shutdown-refused"); then ^Q, Esc again, ^Q and Return (Save): it quits
+# "apterm" (decided 29 Nov 2026): a change made (the page in view deleted), then a
+# shutdown's AP_TERM (APTERM.PRG, run beside EPDF; the page taken by
+# Tab and Del in the strip: XaAES's menu bar isn't the rigs'): EPDF asks "Save the
+# changes", Cancel (clicked: XaAES's alert takes no Esc) keeps it running and stops the shutdown (AP_TFAIL,
+# "shutdown-refused"); then ^Q and Return (Save): it saves and quits
 APTERM_STEPS = ("until EPDF opened 240; until EPDF page 2 240; wait 3; "
-                "click 232 8; wait 2; click 252 124; until EPDF edit delete page 60; until EPDF opened TWO.PDF 1 240; "
-                "until APTERM sent 200; wait 4; shot; key 1; until EPDF shutdown-refused 30; wait 3; shot; "
+                "key 0x0f; wait 2; key 0x53; until EPDF edit delete page 60; until EPDF opened TWO.PDF 1 240; "
+                "until APTERM sent 200; wait 4; shot; click 414 297; until EPDF shutdown-refused 30; wait 3; shot; "
                 "ctrl q; wait 4; key 28; until EPDF quit out of the AES 120; wait 3; shot")
 STEPS = ("until EPDF opened 240; until EPDF page 2 240; until EPDF picture ready 240; wait 3; shot; "
          "key 0x50; wait 3; shot; "
          "ctrl q; until EPDF quit out of the AES 60; wait 3; shot")
 
 
-def files(d, src, lower):
+def files(d, src, lower, strip=False):
     os.makedirs(d, exist_ok=True)
     name = (lambda n: n.lower()) if lower else (lambda n: n)
     shutil.copy(os.path.join(src, "EPDF.PRG"), os.path.join(d, name("EPDF.PRG")))
@@ -50,7 +51,7 @@ def files(d, src, lower):
     make_pdf(os.path.join(d, name("TWO.PDF")), [one, ["The second page", "has two lines."]],
              pictures={1: (jpeg(160, 100), 160, 100, 240, 150)})
     with open(os.path.join(d, "epdf.inf"), "w", newline="") as f:
-        f.write("NATFEATS=1\r\n")
+        f.write("NATFEATS=1\r\n" + ("PAGESTRIP=1\r\n" if strip else ""))
 
 
 def one(work, how, src):
@@ -58,7 +59,7 @@ def one(work, how, src):
     shutil.rmtree(w, ignore_errors=True)
     stage = os.path.join(work, how + "-files")
     shutil.rmtree(stage, ignore_errors=True)
-    files(stage, src, how == "ext2")
+    files(stage, src, how == "ext2", how == "apterm")
     args = [sys.executable, RUN, w, machines.emutos(), "--display", os.environ.get("XDISPLAY", ":96"),
             "--steps", APTERM_STEPS if how == "apterm" else STEPS]
     if how == "apterm":
