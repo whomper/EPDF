@@ -2014,3 +2014,13 @@ static void note_start(const PICE *e)
 		log_event("page-start", a, NULL);
 	}
 }
+
+/* the name shown for the document (page editing: the edit file open under
+   the document's own name; decided 29 Nov 2026) */
+void doc_set_name(const char *n)
+{
+	if (n && n[0]) {
+		strncpy(name, n, sizeof name - 1);
+		name[sizeof name - 1] = '\0';
+	}
+}

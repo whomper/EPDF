@@ -34,6 +34,7 @@ void doc_close(void);
 int doc_is_open(void);
 const char *doc_path(void);
 const char *doc_name(void);
+void doc_set_name(const char *n);	/* the name shown (an edit file's: the document's own) */
 /* View > Translate: each page's translation (doc.c keeps them, in memory
    only), the page's state */
 enum { TR_NONE, TR_DONE, TR_SAME, TR_FAILED, TR_NOTHING, TR_PARTIAL };
