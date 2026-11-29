@@ -1188,15 +1188,41 @@ static void click(short mx, short my, short kstate, int dbl)
 				snprintf(a, sizeof a, "%ld", sp + 1);
 				log_event(sh ? "strip-shift-click" : ct ? "strip-ctrl-click" : "strip-click", a, NULL);
 			}
-			strip_select_click(sp, sh, ct);
-			menus_due = 1;
-			win_status(NULL);
-			if (!sh && !ct)
-				win_goto_page(sp);
+			{
+				int grid = strip_grid_on();
+
+				strip_select_click(sp, sh, ct);
+				menus_due = 1;
+				win_status(NULL);
+				if (!sh && !ct)
+					win_goto_page(sp);
+				if (grid || strip_grid_on())
+					win_draw_all();	/* (the grid of the pages selected, or the text again) */
+				if (strip_selected(NULL, 0) >= 2) {
+					char w[32];
+
+					snprintf(w, sizeof w, "%d pages selected", strip_selected(NULL, 0));
+					win_status(w);
+				}
+			}
 			return;
 		}
 		if (strip_in(mx, my))
 			return;		/* (its bar, or a press let go elsewhere) */
+	}
+	if (strip_grid_on()) {
+		/* the grid: a page clicked opened, the grid left */
+		long gp = win_grid_page(mx, my);
+
+		if (gp >= 0) {
+			log_event("grid-click", NULL, NULL);
+			strip_select_none();
+			win_goto_page(gp);
+			menus_due = 1;
+			win_draw_all();
+			strip_refresh();
+		}
+		return;
 	}
 	if (win_zoomed()) {
 		/* held and moved: the page dragged under the mouse (decided 8 Nov
@@ -1917,9 +1943,11 @@ static void key(short kstate, short k)
 		case 0x1f: command(shift(kstate) ? CMD_SAVEAS : CMD_SAVE); return;	/* ^S, Shift+^S */
 		case 0x2e: command(CMD_COPY); return;		/* ^C */
 		case 0x1e:					/* ^A: the strip's pages while it has the keys */
-			if (strip_focused())
+			if (strip_focused()) {
 				strip_select_all();
-			else
+				menus_due = 1;
+				win_draw_all();	/* (the grid) */
+			} else
 				command(CMD_SELALL);
 			return;
 		case 0x21:			/* ^F (Font... has no key: decided 9 Nov 2026) */

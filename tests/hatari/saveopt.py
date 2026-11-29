@@ -36,7 +36,7 @@ _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
-FILE_X, SAVE_Y = 88, 44         # the File title (after the Desk's " EPDF "), its second row
+FILE_X, SAVE_Y = 88, 108        # the File title (after the Desk's " EPDF "), its sixth row (2.50: Insert PDF..., a line, Save, Save as... before it)
 
 
 def wait(r, what, count=1, most=60):

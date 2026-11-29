@@ -161,6 +161,7 @@ void win_info(void);
 void win_layout(void);
 void win_redraw(const GRECT *area);
 void win_draw_all(void);
+long win_grid_page(short mx, short my);	/* the strip's grid's page there, -1 */
 void win_draw_rows(long r0, long r1);
 void win_scroll(long d);
 void win_scroll_to_abs(long r);

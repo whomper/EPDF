@@ -830,3 +830,71 @@ int strip_focused(void)
 {
 	return focus && on;
 }
+
+/* ---- the grid (decided 29 Nov 2026): two pages or more selected, the
+   window's middle shows them as the strip does, cell after cell in rows */
+int strip_grid_on(void)
+{
+	return on && strip_selected(NULL, 0) >= 2;
+}
+
+/* the k'th selected page's cell in area */
+static int grid_rect(const GRECT *area, long k, GRECT *r)
+{
+	short cw = (short)(PIC_W + 2 * PAD + 8), cols;
+
+	if (col.cell_h <= 0)
+		return 0;
+	cols = (short)(area->w / cw);
+	if (cols < 1)
+		cols = 1;
+	r->x = (short)(area->x + 4 + (k % cols) * cw);
+	r->y = (short)(area->y + 4 + (k / cols) * (col.cell_h + 4));
+	r->w = (short)(cw - 8);
+	r->h = col.cell_h;
+	return r->y < area->y + area->h;
+}
+
+void strip_grid_draw(const GRECT *area, const GRECT *c)
+{
+	short p[4];
+	long i, k = 0;
+
+	p[0] = c->x;
+	p[1] = c->y;
+	p[2] = (short)(c->x + c->w - 1);
+	p[3] = (short)(c->y + c->h - 1);
+	vs_clip(vdi_h, 1, p);
+	fill_pen = -1;
+	fill_rect(c->x, c->y, p[2], p[3], 0);
+	vsl_color(vdi_h, 1);
+	for (i = 0; sel && i < sel_n; i++) {
+		GRECT r;
+
+		if (!sel[i])
+			continue;
+		if (!grid_rect(area, k++, &r))
+			break;
+		if (r.y + r.h <= c->y || r.y >= c->y + c->h || r.x + r.w <= c->x || r.x >= c->x + c->w)
+			continue;
+		page_cell(i, &r, 0, C_FRAME | C_INSIDE);
+	}
+	vs_clip(vdi_h, 0, p);
+}
+
+long strip_grid_hit(const GRECT *area, short mx, short my)
+{
+	long i, k = 0;
+
+	for (i = 0; sel && i < sel_n; i++) {
+		GRECT r;
+
+		if (!sel[i])
+			continue;
+		if (!grid_rect(area, k++, &r))
+			break;
+		if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h)
+			return i;
+	}
+	return -1;
+}

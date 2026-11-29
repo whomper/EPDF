@@ -39,4 +39,8 @@ int strip_selected(long *out, long n);
 /* the keys the strip's (Del, ^A): shown by a frame round it */
 void strip_focus(int on);
 int strip_focused(void);
+/* the grid of the selected pages in the window's middle (two or more) */
+int strip_grid_on(void);
+void strip_grid_draw(const GRECT *area, const GRECT *clip);
+long strip_grid_hit(const GRECT *area, short mx, short my);	/* its page there, or -1 */
 #endif
