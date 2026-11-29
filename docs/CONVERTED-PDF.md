@@ -16,7 +16,7 @@ The document catalog has an entry `/AERA`, a dictionary:
 | `/Type` | `/AERAPrepared` |
 | `/Version` | `1`. A reader that doesn't know the version reads the file as a standard PDF. |
 | `/Creator` | a string: the program and its version, `(EConvert 1.1)` |
-| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (colour only: `/PageColour` alone, and a page without colour still has its `/Mono`) |
+| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (colour only: `/PageColour` alone, and a page without colour still has its `/Mono`), `/Original` when each page keeps its original (below) |
 | `/Photos` | `/Indexed` (256 colours, the default) or `/JPEG`: how the photos are stored (EConvert's per-batch setting) |
 | `/Source` | a dictionary on the original: `/Name` (its file name), `/Bytes` (its size), `/Pages` (its page count), and from EConvert on the Atari `/Path` (the original's path as that Atari names it). EPDF on a Falcon or TT draws a page sharp and zoomed from the original: the file at `/Path`, else `/Name` in the copy's folder's parent, either taken only when its size is `/Bytes`; with none it zooms the stored page. The Gateway writes no `/Path`; EConvert adds it to a copy the Gateway sends back (an update at the file's end: object 1 again, with `/Prev`), so its pages are drawn from the original too. |
 | `/Translate` | only in a file translated by the Gateway (below): a dictionary, `/To` the language the text was translated into, an ISO 639-1 name (`/en`, `/he`, ...) |
@@ -38,6 +38,8 @@ Each page dictionary has an entry `/AERA`, a dictionary:
 | `/Double` | where the converting machine had the memory: `/Mono` at twice its width, shown when the page is clicked in View > Pages |
 | `/Translation` | in a translated file (the catalog's `/AERA /Translate`): a stream (FlateDecode), the page's text translated into `/To` (below) |
 | `/From` | in a translated file: the language the page's text was in, a name as `/To`'s; `/Same` when it was in `/To` already (then the page has no `/Translation`, and `/Text` is shown) |
+| `/Original` | when the batch kept them (below): the original page as a form XObject |
+| `/Source` | in a file EPDF saved from pages of other converted files (below): the page's own original, the catalog's `/Source`'s keys and `/Page`, its page number there (from 1) |
 
 A page's pictures are kept at their own pixels up to the converting machine's window width (a drawing at what the page drawn gives it); their lines in `/Text` keep their size on the page, so EPDF shows them as the page does and whole when clicked.
 
@@ -131,6 +133,26 @@ The page's `/Contents` draws the prepared parts, so any viewer shows something s
   points down to 6 that fits the page, and each picture at its place in the text, scaled to the page's width
   when wider.
 
+### The original pages (decided 29 Nov 2026)
+
+With EConvert's **Options > Settings... > General > Keep the original pages** (`KEEPORIG=1`; econvert's
+`--keep-original`; the Gateway's `keep=1`, EPDF's Settings > Gateway the same; off by default), each page's
+`/AERA /Original` is a form XObject holding the original page: its `/BBox` the original page's box, its
+`/Resources` the page's own and its stream the page's content, every object copied as the original stores it
+(streams not decoded, references renumbered; a content in several streams is joined into one). A page turned by
+the original carries `/AERARotate` (90, 180 or 270) in the form's dictionary. The catalog's `/Prepared` has
+`/Original`. EPDF on a Falcon or TT draws a page sharp and zoomed from it when the original file can't be found
+(`/Source`), the same pixels as from the original. The file is about the original's size bigger. Another viewer
+ignores it.
+
+### A page from another file (decided 29 Nov 2026)
+
+EPDF's Save writes the pages of one or more files, in any order, each page with its `/AERA` as it came. A page
+from a converted file whose original was the file's own (the catalog's `/Source`) is given that `/Source` in its
+own `/AERA`, with `/Page`. The catalog keeps `/AERA` when every page has it: its `/Prepared` what every page
+carries, `/Photos` and `/Translate` only where every page agrees, no `/Source`. A file mixing converted and plain
+pages has no catalog `/AERA`.
+
 ## What EPDF does with it
 
 - It opens the file as any PDF, then finds the catalog's `/AERA` with `/Version 1`.
@@ -145,6 +167,7 @@ The page's `/Contents` draws the prepared parts, so any viewer shows something s
 
 ## Versions
 
-Version 1 is this document; `/Translate`, `/Translation` and `/From` were added to it on 8 Nov 2026
+Version 1 is this document; `/Original`, `/AERARotate` and a page's own `/Source` were added to it on 29 Nov
+2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026
 (a reader that doesn't know them shows `/Text`, as before). A later version adds keys. A reader of version 1 ignores keys it doesn't know,
 and a file whose `/Version` it doesn't know is read as a standard PDF.

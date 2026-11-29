@@ -148,6 +148,7 @@ test: build/pdftext_oom build/pdfedit build/test_pgshare build/test_xe build/tes
 	python3 tests/cidgid.py
 	python3 tests/pdfedit.py
 	python3 tests/jpg2pdf.py
+	python3 tests/keeporig.py
 	python3 tests/missedpic.py build/missedpic
 	python3 tests/filtmem.py build/filtmem
 	python3 tests/crypt.py
@@ -397,7 +398,7 @@ build/m68030/ft/base/ftinit_noaf.o: $(FT)/src/base/ftinit.c | build/m68030
 	@$(XCC) $(XFLAGS) $(FT_DEFS) -DEPDF_NO_AUTOFIT $(FT_INC) -Wno-unused-variable -Wno-implicit-fallthrough -Wno-cast-function-type -Wno-missing-field-initializers -Wno-dangling-pointer -I$(FT)/src/base -c -o $@ $<
 
 # EConvert's converter on this computer (src/conv/, FreeType built for the host in build/host-ft)
-CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c
+CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c src/pdfcopy.c
 HFT_OBJS = $(patsubst $(FT)/src/%.c,build/host-ft/%.o,$(filter $(FT)/src/%,$(FT_SRC))) build/host-ft/epdf/ftsystem.o
 build/host-ft/%.o: $(FT)/src/%.c
 	@mkdir -p $(dir $@)

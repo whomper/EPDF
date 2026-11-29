@@ -73,7 +73,7 @@ static unsigned short tr_port = TR_PORT;	/* translategate's */
 static char gate_host[64];
 static unsigned short gate_port = GATE_PORT;
 /* Settings' Gateway page (decided 20 Nov 2026: by default as before it) */
-static GWCONV gwc = { GWP_AUTO, 0, 1, GWV_STRIP };
+static GWCONV gwc = { GWP_AUTO, 0, 1, GWV_STRIP, 0 };
 static char open_dir[160] = "";		/* where Open looks first (FOLDER=) */
 static int find_dir;			/* a search runs: 1 forwards, -1 back; 0 none */
 static void menu_states(void);
@@ -187,6 +187,8 @@ static void settings_read(void)
 		gwc.optimise = strcmp(v, "size") != 0;
 	if ((v = inf_get(&inf, "GWPREVIEWS")) != NULL)
 		gwc.previews = !strcmp(v, "on") ? GWV_ON : !strcmp(v, "off") ? GWV_OFF : GWV_STRIP;
+	if ((v = inf_get(&inf, "GWKEEPORIG")) != NULL)
+		gwc.keep = v[0] == '1';	/* (Settings' Gateway: the original pages kept) */
 	{
 		/* View > Translate and the language (decided 8 Nov 2026) */
 		int t = (v = inf_get(&inf, "TRANSLATE")) != NULL && v[0] == '1';
@@ -322,6 +324,7 @@ static void gateway_begin(void)
 	gw_set_translate(tr_on() ? tr_to() : "");	/* (Translate on: the Gateway translates with the conversion) */
 	gw_set_thumbs(strip_on());	/* (the page strip on: the pages' previews come with it) */
 	gw_set_conv(gwc.pages, gwc.photos, gwc.optimise, gwc.previews);
+	gw_set_keep(gwc.keep);
 	r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
 	if (r == GW_NO_ADDRESS && settings_dialog())
 		r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
@@ -868,6 +871,20 @@ static void menu_states(void)
 		long np = doc_pages(), sel = strip_selected(NULL, np);
 
 		now[13] = v && !job && np > 1 && sel < np;
+		{
+			/* "Delete pages" with several selected: the item's own
+			   text, the s in the padding after "page" (the key stays) */
+			static signed char plural = -1;
+			signed char want = sel >= 2;
+
+			if (want != plural) {
+				char *t = (char *)menu.tree[mbar_object(&menu, CMD_DELPAGE)].ob_spec, *q = t ? strstr(t, "Delete page") : NULL;
+
+				if (q && (q[11] == ' ' || q[11] == 's') && q[12] == ' ')
+					q[11] = want ? 's' : ' ';
+				plural = want;
+			}
+		}
 	}
 	for (i = 0; i < 14; i++)
 		if (now[i] != was[i]) {
@@ -1846,6 +1863,7 @@ static int settings_dialog(void)
 		GW_SET("GWOPTIMISE", gwc.optimise ? "display" : "size", "display", "Open on the Gateway: display (pictures made for this "
 			"screen) or size");
 		GW_SET("GWPREVIEWS", pv[gwc.previews], "strip", "Open on the Gateway's page previews: strip (with the page strip), on, off");
+		GW_SET("GWKEEPORIG", gwc.keep ? "1" : "0", "0", "1: Open on the Gateway's copies keep each original page (sharp zoom without the original)");
 #undef GW_SET
 	}
 	if (settings_log != log_on)
