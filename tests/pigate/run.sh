@@ -87,6 +87,24 @@ if command -v qpdf > /dev/null; then
 else
 	echo "SKIPPED: object streams (no qpdf)"
 fi
+# keep=1 (decided 29 Nov 2026: "Keep the original pages"): a Gateway that
+# has it converts as build/econvert --keep-original, byte for byte, its pages
+# with /Original; one without refuses it and is asked again without (the PDF
+# as before)
+KEEP=1 "$w/test_pigate" "$port" "$in" "$w/keep.pdf" > /dev/null
+if [ -n "$PDFGATE" ] && grep -q '"keep"' "$PDFGATE/pdfgate.py"; then
+	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
+		--keep-original "$in" "$w/kdirect.pdf" > /dev/null
+	if grep -q '/Original' "$w/kdirect.pdf" && cmp -s "$w/keep.pdf" "$w/kdirect.pdf"; then
+		echo "ok   keep=1: the Pi's PDF is the direct one with --keep-original"
+	else
+		echo "FAIL keep=1"
+	fi
+elif cmp -s "$w/keep.pdf" "$w/direct.pdf"; then
+	echo "ok   keep=1 refused by this Gateway (the stand-in, or a pdfgate before it): asked again without, the PDF as before"
+else
+	echo "FAIL keep=1 refused: not asked again without"
+fi
 # a JPEG: the Pi takes PDFs only (pdfgate's 415; EConvert sends a photo as
 # the one-page PDF it makes)
 printf '\377\330\377\340\000\020JFIF\000' > "$w/photo.jpg"
