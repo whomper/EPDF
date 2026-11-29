@@ -3,7 +3,7 @@
 # Copyright (C) 2026 AERA | Erez Yaary
 """EPDF under FreeMiNT and XaAES (the regression gate's rows 5 and 6,
 guidelines 1.2, decided 17 Nov 2026), on common's tests/xaaes/run.py:
-    mint.py WORK [falcon|tt|ct60|ext2 ...]        (default: all four)
+    mint.py WORK [falcon|tt|ct60|ext2|apterm ...]        (default: all five)
 falcon: a Falcon with NVDI; tt: a TT on its 1280x960 screen with NVDI;
 ct60: a CT60's stand-in (a 68040 that says _CPU 60) with NVDI; ext2: the
 Falcon with EPDF's files on a case-sensitive ext2 drive (6.6), started
@@ -27,6 +27,14 @@ import machines  # noqa: E402
 from pdfgen import make_pdf, jpeg  # noqa: E402
 
 RUN = os.path.join(TOP, "common", "tests", "xaaes", "run.py")
+# "apterm" (decided 29 Nov 2026): a change made (Page > Delete page), then a
+# shutdown's AP_TERM (APTERM.PRG, run beside EPDF): EPDF asks "Save the
+# changes", Esc (Cancel) keeps it running and stops the shutdown (AP_TFAIL,
+# "shutdown-refused"); then ^Q, Esc again, ^Q and Return (Save): it quits
+APTERM_STEPS = ("until EPDF opened 240; until EPDF page 2 240; wait 3; "
+                "click 232 8; wait 2; click 252 124; until EPDF edit delete page 60; until EPDF opened TWO.PDF 1 240; "
+                "until APTERM sent 200; wait 4; shot; key 1; until EPDF shutdown-refused 30; wait 3; shot; "
+                "ctrl q; wait 4; key 28; until EPDF quit out of the AES 120; wait 3; shot")
 STEPS = ("until EPDF opened 240; until EPDF page 2 240; until EPDF picture ready 240; wait 3; shot; "
          "key 0x50; wait 3; shot; "
          "ctrl q; until EPDF quit out of the AES 60; wait 3; shot")
@@ -52,13 +60,16 @@ def one(work, how, src):
     shutil.rmtree(stage, ignore_errors=True)
     files(stage, src, how == "ext2")
     args = [sys.executable, RUN, w, machines.emutos(), "--display", os.environ.get("XDISPLAY", ":96"),
-            "--steps", STEPS]
+            "--steps", APTERM_STEPS if how == "apterm" else STEPS]
+    if how == "apterm":
+        shutil.copy(os.path.join(TOP, "binary", "APTERM.PRG"), os.path.join(stage, "APTERM.PRG"))
+        args += ["--cnf", "run c:\\APTERM.PRG"]
     if how == "ext2":
         args += ["--ext2", stage, "--start", "d:\\epdf.prg d:\\two.pdf", "--nvdi"]
     else:
         args += [os.path.join(stage, "EPDF.PRG"),
                  "--copy"] + [os.path.join(stage, f) for f in os.listdir(stage) if f != "EPDF.PRG"]
-        args += ["--start", "c:\\EPDF.PRG c:\\TWO.PDF", "--nvdi", "--machine", how]
+        args += ["--start", "c:\\EPDF.PRG c:\\TWO.PDF", "--nvdi", "--machine", "falcon" if how == "apterm" else how]
     p = subprocess.run(args, capture_output=True, text=True)
     bad = [] if p.returncode == 0 else ["run.py: exit %d: %s" % (p.returncode, p.stdout.strip().splitlines()[-3:])]
     log = open(os.path.join(w, "hatari.log"), errors="replace").read() if os.path.exists(os.path.join(w, "hatari.log")) else ""
@@ -88,7 +99,7 @@ def main(argv):
         print(__doc__)
         return 2
     work = os.path.abspath(argv[0])
-    hows = argv[1:] or ["falcon", "tt", "ct60", "ext2"]
+    hows = argv[1:] or ["falcon", "tt", "ct60", "ext2", "apterm"]
     src = os.environ.get("EPDF_BIN", os.path.join(TOP, "binary"))
     return 1 if sum(one(work, h, src) for h in hows) else 0
 

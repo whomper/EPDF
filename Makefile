@@ -211,6 +211,7 @@ build/m68030lj/%: XCPU = -m68030 -msoft-float
 build/m68000ec/%: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68030cv/%: XCPU = -m68030 -msoft-float
 binary/LAUNCH.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
+binary/APTERM.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
 # the GEM building blocks as the family builds them, for size (at -O2 GCC 13
 # once filled dd.c's char name[] with long moves at an odd stack offset:
 # common c80905c copies it now; oddaccess.py in make test watches for more)
@@ -918,6 +919,12 @@ binary/LAUNCH.PRG: build/m68000/atari/launch.o build/m68000/common/atari/gem.o b
 	  -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--no-warn-rwx-segments -o build/m68000/launch.elf \
 	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/launch.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o -lgcc
 	python3 common/tools/elf2tos.py build/m68000/launch.elf $@
+# a shutdown's AP_TERM sent to EPDF (tests/hatari/mint.py's "apterm")
+binary/APTERM.PRG: build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o common/atari/link.ld | binary
+	$(XCC) -m68000 -nostdlib -static -no-pie -Wl,--emit-relocs -Wl,-T,common/atari/link.ld -Wl,--gc-sections \
+	  -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--no-warn-rwx-segments -o build/m68000/apterm.elf \
+	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o -lgcc
+	python3 common/tools/elf2tos.py build/m68000/apterm.elf $@
 
 # ---------------------------------------------------------------- the icons (guidelines 5.5)
 # drawn in AERA-Atari (common/icons/EPDF.txt, EPDFDOC.txt for the documents); made into
