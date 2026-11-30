@@ -668,6 +668,25 @@ at first. This section is kept up to date: the build, the tests, what a release 
   marks to the loop, 670 ms; the hub's PERF-REVISIT, e8cbde7). Known: ST-1 on TOS 1.04 with ECal,
   EContact or EHypView, the Desk menu doesn't open and the desktop doesn't come back after quit (as
   2.43-2.45), for the next body of work with the print fix and #132, from the log's KB free.
+  2.50 (decided 29 Nov 2026: one release, 2.50; 2.47-2.49 never used): 2.47's fixes (the printing
+  crashes, Hebrew) and PDFs with object streams open again (objstm_load); EConvert converts one JPEG to
+  one optimised PDF (src/conv/picpdf.c: the photo's own shape, its longer side 842 pt, turned upright
+  by its EXIF orientation, APPn and COM left out; tests/jpg2pdf.py); page editing on every machine
+  (src/pdfcopy.c, src/pdfsave.c, src/gem/edjob.c): File > Insert PDF... after the page in view, Save ^S
+  and Save as... Shift+^S, Page > Delete page and Del in the page strip, the strip's Shift+click and
+  Control+click (the family's) with the grid of the pages chosen, "Save the changes to NAME?" at a
+  close, ^Q and AP_TERM (Cancel: AP_TFAIL; mint.py apterm, APTERM.PRG); a converted page keeps its
+  optimisations and names its own original (/AERA /Source); "Keep the original pages" (EConvert's
+  General, KEEPORIG=, econvert --keep-original; EPDF's Gateway page, GWKEEPORIG=; pdfgate keep=1,
+  AERA-Gateway 1.66): each page's original as a form, /AERA /Original, render.ovl's "*PATH"
+  (tests/keeporig.py; docs/CONVERTED-PDF.md). Its words under the tick on two rows, "Sharp zoom
+  without the original;" / "bigger files.", EConvert's General page 18 rows (decided 30 Nov 2026). On
+  a 4 MB Falcon in 256 colours (render.ovl's room set aside) View > Pages draws its pages in 16
+  colours (decided 30 Nov 2026; "pages-planes 4"): 2.50's 31 KB more left the page's 453 KB bitmap
+  16 KB short there (2.46 drew it by a few KB); a page's bitmap at 4 planes, pens 0-15
+  (pics_palette16), turned to the screen's interleaving by hand (pics_band) and widened to 8 planes a
+  band at a time as it is copied (pics_copy); drawn.py fails on a page refused in view and waits for
+  the text view's photo first; tests/hatari/pagescroll.py times View > Pages' scroll.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

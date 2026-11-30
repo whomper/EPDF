@@ -69,6 +69,89 @@ PIC_PAL *pics_palette(void)
 	return pal;
 }
 
+/* the first 16 registers' colours (pens 0-15), for a page drawn in 16
+   colours on a 256-colour screen (pics_copy) */
+static PIC_PAL *pal16;
+
+PIC_PAL *pics_palette16(void)
+{
+	unsigned char rgb[256][3];
+
+	if (planes != 8)
+		return pics_palette();
+	if (pal16)
+		return pal16;
+	if (!(pal16 = calloc(1, sizeof *pal16)))
+		return NULL;
+	scr_pens(vdi_h, planes, rgb);
+	pic_pal_init(pal16, 16, (const unsigned char (*)[3])rgb);
+	if (pics_soft_machine())
+		pic_pal_soft(pal16, 12);
+	return pal16;
+}
+
+/*
+ * A page drawn in 16 colours on a 256-colour screen (decided 30 Nov 2026:
+ * a 4 MB Falcon, where the page's bitmap at 8 planes can't be had: doc.c's
+ * pages4): its bitmap 4 planes, the screen's interleaved words 4 to a
+ * group, widened to 8 here a band at a time as it is copied (pens 0-15:
+ * the high four planes 0). Any other bitmap goes to vro_cpyfm as it is
+ */
+#define WIDE_ROWS 16
+
+void pics_copy(short *pxy, const MFDB *src)
+{
+	MFDB scr, b;
+	long c0, ww, y, n, r, c, sw;
+	unsigned short *wide;
+	short p[8];
+	int rows = WIDE_ROWS;
+
+	memset(&scr, 0, sizeof scr);
+	if (planes != 8 || src->fd_nplanes != 4) {
+		vro_cpyfm(vdi_h, 3, pxy, (MFDB *)src, &scr);
+		return;
+	}
+	c0 = pxy[0] / 16;
+	ww = pxy[2] / 16 - c0 + 1;
+	sw = src->fd_wdwidth;
+	while (!(wide = malloc((size_t)(ww * 16 * rows))) && rows > 1)
+		rows /= 4;
+	if (!wide)
+		return;
+	memset(&b, 0, sizeof b);
+	b.fd_addr = wide;
+	b.fd_w = (short)(ww * 16);
+	b.fd_wdwidth = (short)ww;
+	b.fd_nplanes = 8;
+	for (y = pxy[1]; y <= pxy[3]; y += n) {
+		n = pxy[3] - y + 1 < rows ? pxy[3] - y + 1 : rows;
+		for (r = 0; r < n; r++) {
+			const unsigned short *s = (const unsigned short *)src->fd_addr + ((y + r) * sw + c0) * 4;
+			unsigned short *d = wide + r * ww * 8;
+
+			for (c = 0; c < ww; c++, s += 4, d += 8) {
+				d[0] = s[0];
+				d[1] = s[1];
+				d[2] = s[2];
+				d[3] = s[3];
+				d[4] = d[5] = d[6] = d[7] = 0;
+			}
+		}
+		b.fd_h = (short)n;
+		p[0] = (short)(pxy[0] - c0 * 16);
+		p[1] = 0;
+		p[2] = (short)(p[0] + pxy[2] - pxy[0]);
+		p[3] = (short)(n - 1);
+		p[4] = pxy[4];
+		p[5] = (short)(pxy[5] + (y - pxy[1]));
+		p[6] = pxy[6];
+		p[7] = (short)(p[5] + n - 1);
+		vro_cpyfm(vdi_h, 3, p, &b, &scr);
+	}
+	free(wide);
+}
+
 /* the picture as the VDI's standard bitmap (planes one after another, a
    row of words each), or the 16-bit screen's pixels: pure work, done on
    the reading's stack; NULL out of memory or stopped */
@@ -540,6 +623,25 @@ int pics_band(void)
 		   format of bn rows has them */
 		for (p = 1; p < k->nplanes; p++)
 			memmove(k->band + p * k->bn * k->wd * 2, k->band + p * BAND * k->wd * 2, (size_t)(k->bn * k->wd * 2));
+	if (k->nplanes == 4 && planes == 8) {
+		/* a page in 16 colours on a 256-colour screen: the screen's
+		   interleaving at 4 planes by hand (the VDI's vr_trnfm is the
+		   workstation's 8; pics_copy widens it) */
+		const unsigned short *s = (const unsigned short *)k->band;
+		unsigned short *d = (unsigned short *)((unsigned char *)k->e->bm.fd_addr + k->b0 * k->row);
+		long r, c, wd = k->wd;
+
+		for (r = 0; r < k->bn; r++)
+			for (c = 0; c < wd; c++, d += 4) {
+				d[0] = s[(0 * k->bn + r) * wd + c];
+				d[1] = s[(1 * k->bn + r) * wd + c];
+				d[2] = s[(2 * k->bn + r) * wd + c];
+				d[3] = s[(3 * k->bn + r) * wd + c];
+			}
+		rows_made(k->e, k->b0 + k->bn - 1);
+		k->full = 0;
+		return 1;
+	}
 	memset(&src, 0, sizeof src);
 	src.fd_addr = k->band;
 	src.fd_w = (short)(k->wd * 16);
@@ -1156,7 +1258,8 @@ int pics_enlarge(const PICE *src, int w, int h, MFDB *out, int *heap)
 	int nb;
 	MFDB a, b;
 
-	if (!sb->fd_addr || src->state != PICS_READY || w <= 0 || h <= 0 || sb->fd_w <= 0 || sb->fd_h <= 0)
+	if (!sb->fd_addr || src->state != PICS_READY || w <= 0 || h <= 0 || sb->fd_w <= 0 || sb->fd_h <= 0 ||
+	    (np == 4 && planes == 8))	/* (a page in 16 colours on 256: the sharp one comes) */
 		return -1;
 	if (!(xs = malloc((size_t)w * sizeof *xs)))
 		return -1;

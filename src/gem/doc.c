@@ -627,6 +627,7 @@ static void pz_out(void);
 static void pz_end(void);
 static int pdone;			/* the decoder has finished rpic */
 static int rpic_planes;
+static int pages4;			/* pages drawn in 16 colours on a 256-colour screen (doc_open) */
 static PIC_PAL *rpic_pal;
 static unsigned char *rpic_std;
 static long rpic_bytes;
@@ -1360,7 +1361,7 @@ int doc_pic_start(void)
 		coro_start(&pic_co, pic_stack, pic_stack_size, decoder);
 		pic_started = 1;
 	}
-	rpic_pal = pics_palette();
+	rpic_pal = pages4 && e->obj >= PICS_PAGE ? pics_palette16() : pics_palette();
 	if (!rpic_pal && planes <= 8) {
 		e->state = PICS_FAILED;		/* no memory for the palette's table */
 		e->why = PIC_MEMORY;
@@ -1373,7 +1374,7 @@ int doc_pic_start(void)
 	rpic = e;
 	note_start(e);
 	EPAD(EPAD_DS);
-	rpic_planes = planes;
+	rpic_planes = pages4 && e->obj >= PICS_PAGE ? 4 : planes;
 	rpic_shown = 0;
 	rpic_vshown = 0;
 	rpic_v0 = rpic_v1 = 0;
@@ -1791,6 +1792,7 @@ void doc_close(void)
 	rdoc_from[0] = '\0';
 	rdraw_unload();			/* (its 676 KB back for the next document's text) */
 	rdraw_unreserve();
+	pages4 = 0;
 	drawn = 0;
 	free(pdbl);
 	pdbl = NULL;
@@ -1819,6 +1821,14 @@ int doc_open(const char *path, int cols, int lines_mode, const char *cache)
 
 		snprintf(a, sizeof a, "%ld", rdraw_reserved());
 		log_event("ovl-reserve", a, "");
+		/* and its pages drawn in 16 colours on a 256-colour screen
+		   (decided 30 Nov 2026): where render.ovl's room had to be set
+		   aside, a page's bitmap at 8 planes (453 KB at 592 wide) didn't
+		   fit beside the reading's heap and render.ovl's work (2.50 on a
+		   4 MB Falcon under NVDI: drawn.py); at 4 planes it is half */
+		pages4 = planes == 8;
+		if (pages4)
+			log_event("pages-planes", "4", NULL);
 	}
 	{
 		/* a document's heap as the libc's has always been: a first block

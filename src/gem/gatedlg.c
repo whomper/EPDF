@@ -115,7 +115,11 @@ static void page_conv(SETTINGS *s, short x, short y, void *user)
 	set_text(s, x, (short)(m + 1), "itself, for EPDF's page strip. On a");
 	set_text(s, x, (short)(m + 2), "Falcon, 2 seconds more a page.");
 	set_tick(s, x, (short)(m + 3), "Keep the original pages", &keep_edit);	/* (decided 29 Nov 2026) */
-	set_tick(s, x, (short)(m + 4), "Write a log", &settings_log);	/* (set_y(s, 8) lay on the buttons) */
+	/* its words on two rows, as EPDF's Gateway page has them (decided 30
+	   Nov 2026: the page a row taller, 18) */
+	set_text(s, x, (short)(m + 4), "Sharp zoom without the original;");
+	set_text(s, x, (short)(m + 5), "bigger files.");
+	set_tick(s, x, (short)(m + 6), "Write a log", &settings_log);	/* (set_y(s, 8) lay on the buttons) */
 }
 
 /* EPDF's Gateway page: how Open on the Gateway has a PDF converted (decided
@@ -141,7 +145,11 @@ static void page_gateway(SETTINGS *s, short x, short y, void *user)
 	set_popup(s, x + 15, set_y(s, 3), 23, previews, 3, &gw_edit.previews);
 	set_tick(s, x, set_y(s, 4), "Keep the original pages", &gw_edit.keep);	/* (decided 29 Nov 2026) */
 	{
-		short n = set_y(s, 5);
+		short m = set_y(s, 5), n = (short)(set_y(s, 6) + 1);
+
+		/* its words (decided 29 Nov 2026), on two rows: 46 characters to the page's 42 */
+		set_text(s, x, m, "Sharp zoom without the original;");
+		set_text(s, x, (short)(m + 1), "bigger files.");
 
 		set_text(s, x, n, "How a PDF opened on the Gateway is");
 		set_text(s, x, (short)(n + 1), "converted. Automatic: in colour on 16");
@@ -225,7 +233,7 @@ static int run(int with_tr, char *host, int hostcap, unsigned short *port)
 		d.title = "Settings";
 		d.pages = with_tr == 1 ? both : with_tr == 2 ? conv : secure;
 		d.npages = with_tr == 1 ? 3 : with_tr ? 2 : 1;
-		d.height = with_tr == 1 ? 20 : with_tr ? 17 : 16;	/* (General's ticks: 2.46) */
+		d.height = with_tr == 1 ? 20 : with_tr ? 18 : 16;	/* (General's ticks: 2.46; EConvert's keep: 2.50) */
 		d.user = with_tr == 1 ? (void *)1 : NULL;
 		d.check = check;
 		port_obj = -1;
