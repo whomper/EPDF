@@ -1389,10 +1389,60 @@ static int convert_page(CV *c, long n)
 				{ 0, 170, 0 }, { 170, 170, 0 }, { 0, 0, 170 }, { 170, 0, 170 }, { 0, 170, 170 }, { 0, 0, 0 } };
 			long rb4 = (r->c.w + 1) / 2;
 			int nc = 16;
-			unsigned char *dp = malloc((size_t)rb4 * r->c.h);
+			unsigned char *dp = NULL;
 
-			if (!dp)
-				c->short_mem = 1;
+			if (c->o->pen_n > 16) {
+				/* for a screen of 256 colours (Faster display: its pens,
+				   CVOPT.pen_n; decided 30 Nov 2026: the 16 colours'
+				   pattern made a coloured page hard to read): the page in
+				   those pens, a byte a pixel, dithered as w_pens does;
+				   EPDF copies it as it is (pics.c's direct path), another
+				   screen fits its colours as any picture's */
+				static PIC_PAL ppal;
+				PIC_DITHER *dt;
+				unsigned char *row;
+
+				pic_pal_init(&ppal, c->o->pen_n, (const unsigned char (*)[3])c->o->pen_rgb);
+				dt = pic_dither_open(r->c.w, &ppal);
+				dp = malloc((size_t)r->c.w * r->c.h);
+				row = malloc((size_t)r->c.w);
+				if (dt && dp && row) {
+					char dc[2048];
+					int y, k2, i;
+
+					cv_phase = "colour";
+					for (y = 0; y < r->c.h; y += r->c.rows) {
+						int k = r->c.h - y < r->c.rows ? r->c.h - y : r->c.rows;
+
+						if (band_at(r, n, y, k))
+							break;
+						tb_rows(&tb, r->c.px + (long)(y - r->c.y0) * r->c.w, y, k);
+						for (i = 0; i < k; i++) {
+							if ((i & 7) == 7)
+								turn_now();
+							pic_dither_row(dt, r->c.px + (long)(y - r->c.y0 + i) * r->c.w, NULL,
+								       dp + (long)(y + i) * r->c.w);
+						}
+					}
+					colour = w_new(w);
+					k2 = snprintf(dc, sizeof dc, "/Type /XObject /Subtype /Image /Width %d /Height %d "
+						      "/ColorSpace [/Indexed /DeviceRGB %d <", r->c.w, r->c.h, c->o->pen_n - 1);
+					k2 += pal_hex(dc + k2, (int)sizeof dc - k2 - 32, (const unsigned char (*)[3])c->o->pen_rgb,
+						      c->o->pen_n);
+					snprintf(dc + k2, sizeof dc - (size_t)k2, ">] /BitsPerComponent 8");
+					w_stream(w, colour, dc, dp, (long)r->c.w * r->c.h);
+				}
+				pic_dither_close(dt);
+				free(row);
+				free(dp);
+				dp = NULL;
+				/* (refused memory for a byte a pixel: TOS's 16 colours below) */
+			}
+			if (colour < 0) {
+				dp = malloc((size_t)rb4 * r->c.h);
+				if (!dp)
+					c->short_mem = 1;
+			}
 			if (dp) {
 				char dc[512];
 				int o, q;
