@@ -233,7 +233,7 @@ static int run(int with_tr, char *host, int hostcap, unsigned short *port)
 		d.title = "Settings";
 		d.pages = with_tr == 1 ? both : with_tr == 2 ? conv : secure;
 		d.npages = with_tr == 1 ? 3 : with_tr ? 2 : 1;
-		d.height = with_tr == 1 ? 20 : with_tr ? 18 : 16;	/* (General's ticks: 2.46; EConvert's keep: 2.50) */
+		d.height = with_tr == 1 ? 20 : with_tr ? 19 : 16;	/* (General's ticks: 2.46; EConvert's keep: 2.50, 19: at 18 its log tick lay under the buttons) */
 		d.user = with_tr == 1 ? (void *)1 : NULL;
 		d.check = check;
 		port_obj = -1;
