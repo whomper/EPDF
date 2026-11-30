@@ -537,7 +537,15 @@ int zdeflate(const unsigned char *d, long n, SBUF *out)
  * hash chains hold absolute places. Each piece's last MAXM bytes wait for
  * the next (a match may run into it) till zs_close.
  */
-#define ZBUF (2L * WSIZE)
+/* smaller than zdeflate's (512 KB of tables): the stream is open while the
+   page's bands are drawn, so a window of 16 KB, blocks of 16 K symbols and
+   8 K hash heads, about 190 KB in all (the ratio a few per cent worse) */
+#define ZW 16384L
+#define ZWMASK (ZW - 1)
+#define ZHSIZE 8192
+#define ZBLOCK 16384
+#define ZHASH(p) ((((unsigned long)(p)[0] << 8) ^ ((unsigned long)(p)[1] << 4) ^ (p)[2]) & (ZHSIZE - 1))
+#define ZBUF (2L * ZW)
 
 struct zstream {
 	BW w;
@@ -558,16 +566,16 @@ ZSTREAM *zs_open(SBUF *out)
 	if (!tabs_made)
 		make_tabs();
 	z->w.out = out;
-	z->sy = malloc(BLOCK * sizeof *z->sy);
-	z->head = malloc(HSIZE * sizeof *z->head);
-	z->prev = malloc(WSIZE * sizeof *z->prev);
+	z->sy = malloc(ZBLOCK * sizeof *z->sy);
+	z->head = malloc(ZHSIZE * sizeof *z->head);
+	z->prev = malloc(ZW * sizeof *z->prev);
 	z->buf = malloc((size_t)ZBUF);
 	if (!z->sy || !z->head || !z->prev || !z->buf) {
 		zs_free(z);
 		return NULL;
 	}
 	memset(z->sy, 0, sizeof *z->sy);
-	for (k = 0; k < HSIZE; k++)
+	for (k = 0; k < ZHSIZE; k++)
 		z->head[k] = -1;
 	z->a = 1;
 	sb_addc(out, 0x78);
@@ -598,11 +606,11 @@ static void zs_code(ZSTREAM *z, int last)
 		long at = z->base + i;
 
 		if (i + MINM <= n) {
-			unsigned long h = HASH(d + i);
+			unsigned long h = ZHASH(d + i);
 			long c = z->head[h];
 			int tries = CHAIN, lim = n - i < MAXM ? (int)(n - i) : MAXM;
 
-			while (c >= z->base && at - c <= WSIZE - 1 && tries--) {
+			while (c >= z->base && at - c <= ZW - 1 && tries--) {
 				long cr = c - z->base;
 
 				if (d[cr + best] == d[i + best] && d[cr] == d[i]) {
@@ -619,9 +627,9 @@ static void zs_code(ZSTREAM *z, int last)
 				}
 				if (best >= 32 && tries > 8)
 					tries = 8;
-				c = z->prev[c & WMASK];
+				c = z->prev[c & ZWMASK];
 			}
-			z->prev[at & WMASK] = z->head[h];
+			z->prev[at & ZWMASK] = z->head[h];
 			z->head[h] = at;
 		}
 		if (best >= MINM) {
@@ -631,9 +639,9 @@ static void zs_code(ZSTREAM *z, int last)
 			sy[ns].dist = (unsigned short)bd;
 			ns++;
 			for (j = i + 1; j < i + best && j < i + 32 && j + MINM <= n; j++) {
-				unsigned long h = HASH(d + j);
+				unsigned long h = ZHASH(d + j);
 
-				z->prev[(z->base + j) & WMASK] = z->head[h];
+				z->prev[(z->base + j) & ZWMASK] = z->head[h];
 				z->head[h] = z->base + j;
 			}
 			i += best;
@@ -645,7 +653,7 @@ static void zs_code(ZSTREAM *z, int last)
 		}
 		if ((ns & 15) == 15 && cv_turn)
 			cv_turn();
-		if (ns == BLOCK) {
+		if (ns == ZBLOCK) {
 			block(&z->w, sy, ns, 0);
 			ns = 0;
 		}
@@ -661,7 +669,7 @@ int zs_write(ZSTREAM *z, const unsigned char *d, long n)
 
 		if (z->fill == ZBUF) {
 			/* slid: the window before the next byte to code kept */
-			long keep = z->i > WSIZE ? z->i - WSIZE : 0;
+			long keep = z->i > ZW ? z->i - ZW : 0;
 
 			memmove(z->buf, z->buf + keep, (size_t)(z->fill - keep));
 			z->base += keep;
