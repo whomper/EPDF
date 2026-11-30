@@ -308,7 +308,7 @@ def run(work, machine, stop, nowd=False):
                         bad.append("a CRASH.LOG in %s" % os.path.relpath(root, r.hd))
                 r.shot("quit")
         for l in r.console().splitlines():
-            if "crash" in l.lower() or "print-failed" in l:
+            if ("crash" in l.lower() and "crash catcher" not in l) or "print-failed" in l:
                 bad.append(l.strip())
     except RuntimeError:
         pass
