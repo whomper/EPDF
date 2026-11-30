@@ -507,11 +507,17 @@ static void ed_path(char *p, size_t n)
 	snprintf(p, n, "%s%sedit%d.pdf", start_dir, start_dir[0] ? "\\" : "", ed_next);
 }
 
+/* an edit made since the start: edit1.pdf or edit2.pdf may be there (a
+   run without one asks GEMDOS nothing of them: files.py's budget, 6.5) */
+static int ed_made;
+
 static void ed_forget(int all)
 {
 	char p[200];
 	int k;
 
+	if (!ed_made)
+		return;
 	for (k = 1; k <= 2; k++) {
 		snprintf(p, sizeof p, "%s%sedit%d.pdf", start_dir, start_dir[0] ? "\\" : "", k);
 		if (all || strcasecmp(p, doc_is_open() ? doc_path() : ""))
@@ -532,6 +538,7 @@ static void ed_begin_edit(const char *const *srcs, int n, const PSPAGE *pg, long
 		alert(1, "[1][Not enough memory to change the pages.][ OK ]");
 		return;
 	}
+	ed_made = 1;
 	if (!ed_origin[0]) {
 		snprintf(ed_origin, sizeof ed_origin, "%s", doc_path());
 		snprintf(ed_title, sizeof ed_title, "%s", doc_name());
