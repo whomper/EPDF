@@ -28,8 +28,8 @@ _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
-TICK = (128, 141)                       # from the dialog's corner to Page previews' box
-POPUP = (296, 72)                       # to Optimise for's pop-up button
+TICK = (128, 118)                       # from the dialog's corner to Page previews' box (its row 2 since 30 Nov 2026)
+POPUP = (312, 72)                       # to Optimise for's pop-up button (at the page's column 15)
 
 
 def inf(r):

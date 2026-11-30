@@ -184,7 +184,8 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
   choices. **Whole pages:** Automatic (at first: in colour on a screen of 16 colours or more, else
   in black and white), None, Mono, Colour, or Mono and colour. **Photos:** 256 colours or JPEG.
   **Optimise for:** Faster display (at first) or Smaller files. **Page previews:** With the page
-  strip (at first: while View > Page strip is shown), Always or Never.
+  strip (at first: while View > Page strip is shown), Always or Never. **Keep the original pages** (off at
+  first): see EConvert's, below.
 
 ## Printing
 
@@ -264,6 +265,9 @@ Atari, an ST too, it can have the Gateway convert them instead.
 - **Page previews** (**Options > Settings...**, General; off at first): each converted page also
   carries a small picture of itself, which EPDF's **View > Page strip** shows. Converting on a
   Falcon, it takes about two seconds more a page; on the Gateway hardly any.
+- **Keep the original pages** (**Options > Settings...**, General; off at first): the converted
+  PDF also carries each page as it was, so EPDF still draws a page sharp and zoomed when the
+  original PDF is gone. The files are bigger.
 - **Convert** (Return, ^R) works through the batch. Two bars show the file and the whole batch,
   each with how far it has got and about how long is left. **Stop** (Esc) stops at once; the file
   under way is left out, the ones done stay.
