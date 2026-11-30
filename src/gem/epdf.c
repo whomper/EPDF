@@ -895,7 +895,12 @@ static void menu_states(void)
 	}
 	for (i = 0; i < 14; i++)
 		if (now[i] != was[i]) {
-			menu_ienable(menu.tree, mbar_object(&menu, cmd[i]), now[i]);
+			/* an item's state is its own tree's bit, seen when its menu
+			   drops: set here, no AES call (a copy greys and ungreys ten
+			   items, menu_ienable's traps 10 ms of an 8 MHz ST's Copy) */
+			unsigned short *st = &menu.tree[mbar_object(&menu, cmd[i])].ob_state;
+
+			*st = (unsigned short)(now[i] ? *st & ~DISABLED : *st | DISABLED);
 			was[i] = now[i];
 		}
 	if (doc_pages_mode() != tick) {
