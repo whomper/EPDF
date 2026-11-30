@@ -686,7 +686,8 @@ at first. This section is kept up to date: the build, the tests, what a release 
   16 KB short there (2.46 drew it by a few KB); a page's bitmap at 4 planes, pens 0-15
   (pics_palette16), turned to the screen's interleaving by hand (pics_band) and widened to 8 planes a
   band at a time as it is copied (pics_copy); drawn.py fails on a page refused in view and waits for
-  the text view's photo first; tests/hatari/pagescroll.py times View > Pages' scroll.
+  the text view's photo first; tests/hatari/pagescroll.py times View > Pages' scroll. Accepted
+  (decided 30 Nov 2026): a page scrolled there 115 -> 145-150 ms (the widening), in the notes' Known.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
