@@ -404,7 +404,7 @@ build/m68030/ft/base/ftinit_noaf.o: $(FT)/src/base/ftinit.c | build/m68030
 	@$(XCC) $(XFLAGS) $(FT_DEFS) -DEPDF_NO_AUTOFIT $(FT_INC) -Wno-unused-variable -Wno-implicit-fallthrough -Wno-cast-function-type -Wno-missing-field-initializers -Wno-dangling-pointer -I$(FT)/src/base -c -o $@ $<
 
 # EConvert's converter on this computer (src/conv/, FreeType built for the host in build/host-ft)
-CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c src/pdfcopy.c
+CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c src/pdfcopy.c src/rovl/pens.c src/rovl/penssoft.c
 HFT_OBJS = $(patsubst $(FT)/src/%.c,build/host-ft/%.o,$(filter $(FT)/src/%,$(FT_SRC))) build/host-ft/epdf/ftsystem.o
 build/host-ft/%.o: $(FT)/src/%.c
 	@mkdir -p $(dir $@)
@@ -634,7 +634,8 @@ cf-test: build/textgold build/econvert
 ROVL_OBJ = build/m68030cv/src/rovl/head.o build/m68030/headpad.o build/m68030cv/src/rovl/pens.o build/m68030ovl/libc.o build/m68030/rvlcpad.o \
            $(patsubst build/m68030cv/common/src/pic.o,build/m68030ovl/pic.o,$(patsubst build/m68030/picpad.o,build/m68030/rvpicpad.o,\
              $(patsubst build/m68030cv/$(T)/nsgif/src/gif.o,build/m68030/rvgifpad.o,$(filter-out build/m68030cv/common/atari/libc.o \
-             build/m68030/cspad.o build/m68030/ctcvpad.o build/m68030/ctifpad.o build/m68030/ctutpad.o build/m68030cv/$(T)/nsgif/src/lzw.o,$(CV_ATARI_OBJ)))))
+             build/m68030/cspad.o build/m68030/ctcvpad.o build/m68030/ctifpad.o build/m68030/ctutpad.o build/m68030cv/$(T)/nsgif/src/lzw.o \
+             build/m68030cv/src/rovl/pens.o build/m68030cv/src/rovl/penssoft.o,$(CV_ATARI_OBJ)))))
 # (the soft dither last: a FireBee and a 68040 or more only, and nothing
 #  after it moved off 2.45's places)
 ROVL_OBJ += build/m68030cv/src/rovl/penssoft.o

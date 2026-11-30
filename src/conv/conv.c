@@ -20,6 +20,7 @@
 #include "picpdf.h"
 #include "pdfcopy.h"
 #include "deflate.h"
+#include "../rovl/pens.h"
 #include "quant.h"
 #include "jpegenc.h"
 #include "render.h"
@@ -1413,20 +1414,19 @@ static int convert_page(CV *c, long n)
 				   those pens, a byte a pixel, dithered as w_pens does;
 				   EPDF copies it as it is (pics.c's direct path), another
 				   screen fits its colours as any picture's */
-				static PIC_PAL ppal;
-				PIC_DITHER *dt;
 				unsigned char *band;
 				SBUF zb;
 				ZSTREAM *zs;
 
-				/* a band's rows dithered and packed as they come (the
-				   page whole at a byte a pixel, 580 KB, left a 4 MB
+				/* a band's rows to the pens as render.ovl draws a page
+				   (pens.c: a colour near a pen is that pen, the rest
+				   diffused; common's dither diffused a grey glyph's edge
+				   and thin letters lost pixels) and packed as they come
+				   (the page whole at a byte a pixel, 580 KB, left a 4 MB
 				   Falcon's bands no room to be drawn) */
 				sb_init(&zb);
-				pic_pal_init(&ppal, c->o->pen_n, (const unsigned char (*)[3])c->o->pen_rgb);
-				dt = pic_dither_open(r->c.w, &ppal);
 				band = malloc((size_t)r->c.w * r->c.rows);
-				zs = dt && band ? zs_open(&zb) : NULL;
+				zs = band ? zs_open(&zb) : NULL;
 				if (zs) {
 					char dc[2048];
 					int y, k2, i, ok = 1;
@@ -1440,13 +1440,16 @@ static int convert_page(CV *c, long n)
 							break;
 						}
 						tb_rows(&tb, r->c.px + (long)(y - r->c.y0) * r->c.w, y, k);
-						for (i = 0; i < k; i++) {
-							if ((i & 7) == 7)
-								turn_now();
-							pic_dither_row(dt, r->c.px + (long)(y - r->c.y0 + i) * r->c.w, NULL,
-								       band + (long)i * r->c.w);
+						for (i = 0; i < k && ok; i += 8) {
+							int m = k - i < 8 ? k - i : 8;
+
+							turn_now();
+							if (pens_rows(r->c.px + (long)(y - r->c.y0 + i) * r->c.w, r->c.w, m, y + i,
+								      (const unsigned char (*)[3])c->o->pen_rgb, c->o->pen_n,
+								      band + (long)i * r->c.w))
+								ok = 0;
 						}
-						if (zs_write(zs, band, (long)k * r->c.w))
+						if (ok && zs_write(zs, band, (long)k * r->c.w))
 							ok = 0;
 					}
 					if (zs_close(zs))
@@ -1464,7 +1467,7 @@ static int convert_page(CV *c, long n)
 				}
 				zs_free(zs);
 				sb_free(&zb);
-				pic_dither_close(dt);
+				pens_free();
 				free(band);
 				/* (refused memory for a byte a pixel: TOS's 16 colours below) */
 			}
