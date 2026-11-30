@@ -124,10 +124,10 @@ def settings_while_translating(r):
         time.sleep(2)
 
     def languages(x, y):
-        """General's Languages... (under Translate into's button: x + 296, y + 108 on ST:mono), the Gateway's list
+        """General's Languages... (under Translate into's button: x + 296, y + 92 on ST:mono), the Gateway's list
         asked, then Esc: "languages-dialog cancel" (2.39: its 4 KB taken while it is up)"""
         n = r.console().count("EPDF languages-dialog ")
-        r.click(x + 37 * 8, y + 6 * rh + 3 * rh // 4)
+        r.click(x + 37 * 8, y + 5 * rh + 3 * rh // 4)
         time.sleep(8)
         r.key("Escape")
         e = time.time() + 30
