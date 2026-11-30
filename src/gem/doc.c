@@ -1793,6 +1793,7 @@ void doc_close(void)
 	rdraw_unload();			/* (its 676 KB back for the next document's text) */
 	rdraw_unreserve();
 	pages4 = 0;
+	pics_copy_free();
 	drawn = 0;
 	free(pdbl);
 	pdbl = NULL;

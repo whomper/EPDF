@@ -98,12 +98,20 @@ PIC_PAL *pics_palette16(void)
  * the high four planes 0). Any other bitmap goes to vro_cpyfm as it is
  */
 #define WIDE_ROWS 16
+static unsigned long *wide;		/* its band, kept between copies (pics_copy_free) */
+static long wide_bytes;
+
+void pics_copy_free(void)
+{
+	free(wide);
+	wide = NULL;
+	wide_bytes = 0;
+}
 
 void pics_copy(short *pxy, const MFDB *src)
 {
 	MFDB scr, b;
-	long c0, ww, y, n, r, c, sw;
-	unsigned short *wide;
+	long c0, ww, y, n, r, c, sw, need;
 	short p[8];
 	int rows = WIDE_ROWS;
 
@@ -115,10 +123,21 @@ void pics_copy(short *pxy, const MFDB *src)
 	c0 = pxy[0] / 16;
 	ww = pxy[2] / 16 - c0 + 1;
 	sw = src->fd_wdwidth;
-	while (!(wide = malloc((size_t)(ww * 16 * rows))) && rows > 1)
+	for (;;) {
+		need = ww * 16 * rows;
+		if (wide_bytes >= need)
+			break;
+		pics_copy_free();
+		if ((wide = calloc(1, (size_t)need)) != NULL) {
+			wide_bytes = need;	/* (its high planes 0 from here on: never written) */
+			break;
+		}
+		if (rows == 1)
+			return;
 		rows /= 4;
-	if (!wide)
-		return;
+	}
+	if (wide_bytes / (ww * 16) < rows)
+		rows = (int)(wide_bytes / (ww * 16));
 	memset(&b, 0, sizeof b);
 	b.fd_addr = wide;
 	b.fd_w = (short)(ww * 16);
@@ -127,15 +146,14 @@ void pics_copy(short *pxy, const MFDB *src)
 	for (y = pxy[1]; y <= pxy[3]; y += n) {
 		n = pxy[3] - y + 1 < rows ? pxy[3] - y + 1 : rows;
 		for (r = 0; r < n; r++) {
-			const unsigned short *s = (const unsigned short *)src->fd_addr + ((y + r) * sw + c0) * 4;
-			unsigned short *d = wide + r * ww * 8;
+			/* a group's four words as two longs; the high planes' two
+			   stay 0 (calloc'd) */
+			const unsigned long *s = (const unsigned long *)((const unsigned short *)src->fd_addr + ((y + r) * sw + c0) * 4);
+			unsigned long *d = wide + r * ww * 4;
 
-			for (c = 0; c < ww; c++, s += 4, d += 8) {
+			for (c = ww; c > 0; c--, d += 4, s += 2) {
 				d[0] = s[0];
 				d[1] = s[1];
-				d[2] = s[2];
-				d[3] = s[3];
-				d[4] = d[5] = d[6] = d[7] = 0;
 			}
 		}
 		b.fd_h = (short)n;
@@ -149,7 +167,6 @@ void pics_copy(short *pxy, const MFDB *src)
 		p[7] = (short)(p[5] + n - 1);
 		vro_cpyfm(vdi_h, 3, p, &b, &scr);
 	}
-	free(wide);
 }
 
 /* the picture as the VDI's standard bitmap (planes one after another, a
