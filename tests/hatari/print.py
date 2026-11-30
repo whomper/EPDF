@@ -7,7 +7,8 @@ NVDI (and WDIALOG where it is here):
 
     print.py WORK [MACHINE...]         (default the reference configuration and ST:mono)
 
-PRINT_ONCE=1 boots each machine once, for its pages 2-4 alone.
+PRINT_ONCE=1 boots each machine once: pages 2-4, then ^Q (out of the AES,
+no CRASH.LOG).
 
 NVDI's printer drivers don't open in Hatari (the hub: WDIALOG swaps the
 metafile driver in, PCL gives up, ESC/P2 hangs), so the picture driver (91)
@@ -291,6 +292,21 @@ def run(work, machine, stop, nowd=False):
             got = re.findall(r"EPDF printed-page (\d+)", r.console())
             if got != [str(p) for p in range(first, last + 1)]:
                 bad.append("printed pages %s, not %d-%d" % (got, first, last))
+            if os.environ.get("PRINT_ONCE") == "1":
+                # the gate's one boot ends with the quit after printing (2.47's
+                # crash, fixed in 2.50: its case runs in the release that fixes it)
+                time.sleep(5)
+                r.key("ctrl+q")
+                end = time.time() + 120
+                while time.time() < end and "EPDF quit out of the AES" not in r.console():
+                    time.sleep(1)
+                time.sleep(10)
+                if "EPDF quit out of the AES" not in r.console():
+                    bad.append("^Q after printing: not out of the AES")
+                for root, _, files in os.walk(r.hd):
+                    if any(f.lower() == "crash.log" for f in files):
+                        bad.append("a CRASH.LOG in %s" % os.path.relpath(root, r.hd))
+                r.shot("quit")
         for l in r.console().splitlines():
             if "crash" in l.lower() or "print-failed" in l:
                 bad.append(l.strip())
