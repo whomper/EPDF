@@ -219,6 +219,21 @@ static void w_obj(PW *w, long num)
 	w_printf(w, "%ld 0 obj\n", num);
 }
 
+/* a stream object whose bytes are packed already (z: a zlib stream) */
+static void w_packed(PW *w, long num, const char *dict, SBUF *z)
+{
+	const char *was = cv_phase;
+
+	w_obj(w, num);
+	w_bytes(w, "<< ", 3);
+	w_bytes(w, dict, (long)strlen(dict));
+	w_printf(w, " /Filter /FlateDecode /Length %ld >>\nstream\n", z->len);
+	cv_phase = "file";
+	w_bytes(w, z->s, z->len);
+	w_printf(w, "\nendstream\nendobj\n");
+	cv_phase = was;
+}
+
 /* a stream object: its dictionary's own entries in dict, its bytes packed */
 static void w_stream(PW *w, long num, const char *dict, const unsigned char *d, long n)
 {
@@ -1400,42 +1415,57 @@ static int convert_page(CV *c, long n)
 				   screen fits its colours as any picture's */
 				static PIC_PAL ppal;
 				PIC_DITHER *dt;
-				unsigned char *row;
+				unsigned char *band;
+				SBUF zb;
+				ZSTREAM *zs;
 
+				/* a band's rows dithered and packed as they come (the
+				   page whole at a byte a pixel, 580 KB, left a 4 MB
+				   Falcon's bands no room to be drawn) */
+				sb_init(&zb);
 				pic_pal_init(&ppal, c->o->pen_n, (const unsigned char (*)[3])c->o->pen_rgb);
 				dt = pic_dither_open(r->c.w, &ppal);
-				dp = malloc((size_t)r->c.w * r->c.h);
-				row = malloc((size_t)r->c.w);
-				if (dt && dp && row) {
+				band = malloc((size_t)r->c.w * r->c.rows);
+				zs = dt && band ? zs_open(&zb) : NULL;
+				if (zs) {
 					char dc[2048];
-					int y, k2, i;
+					int y, k2, i, ok = 1;
 
 					cv_phase = "colour";
-					for (y = 0; y < r->c.h; y += r->c.rows) {
+					for (y = 0; ok && y < r->c.h; y += r->c.rows) {
 						int k = r->c.h - y < r->c.rows ? r->c.h - y : r->c.rows;
 
-						if (band_at(r, n, y, k))
+						if (band_at(r, n, y, k)) {
+							ok = 0;
 							break;
+						}
 						tb_rows(&tb, r->c.px + (long)(y - r->c.y0) * r->c.w, y, k);
 						for (i = 0; i < k; i++) {
 							if ((i & 7) == 7)
 								turn_now();
 							pic_dither_row(dt, r->c.px + (long)(y - r->c.y0 + i) * r->c.w, NULL,
-								       dp + (long)(y + i) * r->c.w);
+								       band + (long)i * r->c.w);
 						}
+						if (zs_write(zs, band, (long)k * r->c.w))
+							ok = 0;
 					}
-					colour = w_new(w);
-					k2 = snprintf(dc, sizeof dc, "/Type /XObject /Subtype /Image /Width %d /Height %d "
-						      "/ColorSpace [/Indexed /DeviceRGB %d <", r->c.w, r->c.h, c->o->pen_n - 1);
-					k2 += pal_hex(dc + k2, (int)sizeof dc - k2 - 32, (const unsigned char (*)[3])c->o->pen_rgb,
-						      c->o->pen_n);
-					snprintf(dc + k2, sizeof dc - (size_t)k2, ">] /BitsPerComponent 8");
-					w_stream(w, colour, dc, dp, (long)r->c.w * r->c.h);
+					if (zs_close(zs))
+						ok = 0;
+					zs = NULL;
+					if (ok) {
+						colour = w_new(w);
+						k2 = snprintf(dc, sizeof dc, "/Type /XObject /Subtype /Image /Width %d /Height %d "
+							      "/ColorSpace [/Indexed /DeviceRGB %d <", r->c.w, r->c.h, c->o->pen_n - 1);
+						k2 += pal_hex(dc + k2, (int)sizeof dc - k2 - 32, (const unsigned char (*)[3])c->o->pen_rgb,
+							      c->o->pen_n);
+						snprintf(dc + k2, sizeof dc - (size_t)k2, ">] /BitsPerComponent 8");
+						w_packed(w, colour, dc, &zb);
+					}
 				}
+				zs_free(zs);
+				sb_free(&zb);
 				pic_dither_close(dt);
-				free(row);
-				free(dp);
-				dp = NULL;
+				free(band);
 				/* (refused memory for a byte a pixel: TOS's 16 colours below) */
 			}
 			if (colour < 0) {

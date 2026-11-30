@@ -54,6 +54,10 @@ build/pdfedit: tools/pdfedit.c $(COPY_SRC) src/conv/cvio_host.c src/pdfio_host.c
 	$(CC) $(HCFLAGS) -Isrc -fsanitize=address,undefined -o $@ tools/pdfedit.c $(COPY_SRC) src/conv/cvio_host.c src/pdfio_host.c \
 	  $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
 
+# deflate.c's zlib made a piece at a time against the whole (tests/zstream.py)
+build/zstream: tests/zstream.c src/conv/deflate.c src/conv/deflate.h common/src/util.c | build
+	$(CC) $(HCFLAGS) -Isrc -Isrc/conv -Icommon/src -fsanitize=address,undefined -o $@ tests/zstream.c src/conv/deflate.c common/src/util.c
+
 # pdftext under ASan with a realloc that refuses past REALLOC_MAX (tests/filtmem.py: a decoder that
 # writes past a refused growth, RFC 2616's LZW on a 1 MB ST, 2.38)
 build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
@@ -132,7 +136,7 @@ fuzz: build/fuzz_jpx build/fuzz_jbig2
 build/jb2dec: tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c src/jbig2.h src/mq.h src/ccitt.h | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -o $@ tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c
 
-test: build/pdftext_oom build/pdfedit build/test_pgshare build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
+test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
 	build/test_xe
 	build/test_pgshare
 	build/test_pens
@@ -149,6 +153,7 @@ test: build/pdftext_oom build/pdfedit build/test_pgshare build/test_xe build/tes
 	python3 tests/pdfedit.py
 	python3 tests/jpg2pdf.py
 	python3 tests/keeporig.py
+	python3 tests/zstream.py
 	python3 tests/missedpic.py build/missedpic
 	python3 tests/filtmem.py build/filtmem
 	python3 tests/crypt.py
