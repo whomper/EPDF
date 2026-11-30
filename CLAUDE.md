@@ -694,6 +694,16 @@ at first. This section is kept up to date: the build, the tests, what a release 
   band at a time as it is copied (pics_copy); drawn.py fails on a page refused in view and waits for
   the text view's photo first; tests/hatari/pagescroll.py times View > Pages' scroll. Accepted
   (decided 30 Nov 2026): a page scrolled there 115 -> 145-150 ms (the widening), in the notes' Known.
+  2.50 went out on 30 Nov 2026 (v2.50 on 616718de, the hub's go on 725fc3fd after its family check: Falcon:256
+  NVDI, five accessories, two boots). The gate on a73dee40: the six and the rows 2.50 triggers, each rig
+  once (decided 30 Nov 2026, AERA-Atari 2bbd3ef; translate_view.py not run, print one boot with the quit);
+  after it: the edit files deleted only after an edit (files.py), menu items greyed in the tree's own
+  DISABLED bit (ST:mono start 710 -> 660, Copy back to 2.46's), EConvert's Settings 19 rows. Known, the
+  owner's choice: the 31 KB costs ST-1's big.py manual-stinternals-text every page (163 KB free against
+  195) and the reference configuration that book's one picture. Next: the cold code (printing, page
+  editing, the Gateway, translation, the network: about 62 KB) as overlays loaded when used, its design
+  to the hub first (ovl.c's table of calls back into the app is the family's shape). The gate's runner
+  keeps a tracked background task open: the container is reclaimed within 15 minutes of a session idle.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
