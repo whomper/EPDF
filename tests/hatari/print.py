@@ -7,6 +7,8 @@ NVDI (and WDIALOG where it is here):
 
     print.py WORK [MACHINE...]         (default the reference configuration and ST:mono)
 
+PRINT_ONCE=1 boots each machine once, for its pages 2-4 alone.
+
 NVDI's printer drivers don't open in Hatari (the hub: WDIALOG swaps the
 metafile driver in, PCL gives up, ESC/P2 hangs), so the picture driver (91)
 stands in for the printer, one GEM IMG a page (epdf.inf's PRINTTO=, with
@@ -316,6 +318,8 @@ def main(argv):
         if m.startswith("Falcon-4"):
             os.environ["PRINT_LEFT_OUT"] = "1"
         bad += run(argv[0], m, False)
+        if os.environ.get("PRINT_ONCE") == "1":
+            continue        # (the gate's one boot, decided 30 Nov 2026: the other cases when printing changes again)
         bad += run(argv[0], m, "esc")
         bad += run(argv[0], m, "quit")
         bad += run(argv[0], m, "dialog")
