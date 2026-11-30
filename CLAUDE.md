@@ -53,13 +53,19 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
   regression gate** (decided 17 Nov 2026; AERA-Atari a22574e, guidelines 1.2 and standards/TEST-MATRIX.md's gate table). Every code
   candidate, in this order:
   1. this repo's checks;
-  2. the rigs on every row of the gate table EPDF runs on, on real TOS images and NVDI (EmuTOS is no
-     evidence for a release), each row named in the report with `describe()`, a row not run said why:
-     the reference configuration; Falcon-4:16; Falcon:65536; TT (ttmed, ttlow; TOS's VDI and NVDI); MiNT +
-     XaAES, plain, ct60 and ext2 (`tests/hatari/mint.py`); the FireBee stand-in; ST mono, med, low and
-     ST-1 (TOS's VDI and NVDI: `EPDF_NVDI=1` for gui.py); STE; the network paths (gateway.py,
-     translate_view.py, `make pi-test`); one boot with NatFeats off (`tests/hatari/nfoff.py`). EPDF
-     has no accessory edition (row 10);
+  2. the rigs on the core six (decided 30 Nov 2026; AERA-Atari cf6a516, standards/TEST-MATRIX.md's
+     "The regression gate's six"), on real TOS images and NVDI (EmuTOS is no evidence for a release),
+     each named in the report with `describe()`: the reference configuration (Falcon-4:256, NVDI);
+     Falcon-4:16 without NVDI; ST:mono with TOS 1.04; TT:ttmed; MiNT + XaAES, one variant
+     (`tests/hatari/mint.py tt`); one boot with NatFeats off (`tests/hatari/nfoff.py`) folded in. EPDF
+     has no accessory edition. The other rows only when the change touches what they test, the
+     report naming the trigger: the FireBee stand-in when the ColdFire build changes; the network paths
+     (gateway.py, translate_view.py, `make pi-test`) when network code, the Gateway's service or TLS.OVL
+     change; ST:med, ST-1 and STE (TOS's VDI and NVDI: `EPDF_NVDI=1` for gui.py) when drawing on a
+     68000, memory or the start change; Falcon:65536 and TT with NVDI when drawing, colours or the
+     palette change; the CT60 and ext2 (mint.py ct60, ext2) when 68030 code, the overlays (render.ovl),
+     file names or file access change. Where in doubt, the row runs. ST low and TT low are refused by
+     design (320 wide);
   3. the paired speed run against the last release on the reference configuration, Falcon-4:16 and ST:mono,
      the builds at the shipped layout (tools/aprofpad.py; common's tools/profpad.py after 2.37): no row
      slower beyond a tick on any (a second and third pair for a row the first flags); fix it first, and
