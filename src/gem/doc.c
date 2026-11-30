@@ -136,6 +136,7 @@ static void *rdoc;			/* render.ovl's document, opened at the first page drawn */
 static char rdoc_from[200];		/* ... a page's own original's path while it is that ("" the document's) */
 static long draw_page = -1;		/* the page render.ovl draws now, -1 none */
 static int draw_rows;			/* its rows are being shown */
+static long draw_y0, draw_br;		/* the band being drawn: its first row and rows (the progress's) */
 char doc_font_dir[200] = "fonts";	/* the standard fonts' (epdf.c: beside the program) */
 
 /* each page's picture View > Pages shows and its double (EConvert's for
@@ -145,12 +146,6 @@ static struct {
 	long obj, dbl, w, h;
 	long stand;			/* the stored page shown till the sharp one is drawn (0: none) */
 } *pdbl;
-
-/* a converted copy's pages drawn sharp on a Falcon or TT in colour, from
-   its original by render.ovl, over the stored page (decided 10 Nov 2026: the
-   Pages view's stored 16 colours looked worse than the text view's
-   pictures): -1 not known yet for this document */
-static int sharp = -1;
 
 /* page n's own original (its /AERA /Source, a page EPDF saved from another
    converted file): the file, found by its /Path or its /Name in the copy's
@@ -214,13 +209,6 @@ static int saved_by_epdf(void)
 	return c && c->t == PO_STR && !strncmp(c->u.p, "EPDF", 4);
 }
 
-static int sharp_pages(void)
-{
-	if (sharp < 0)
-		sharp = doc && doc->prepared && planes >= 4 && rdraw_machine() && pf_size(rdraw_path) > 0 &&
-			((orig[0] && pf_size(orig) > 0) || doc->has_original || saved_by_epdf());
-	return sharp;
-}
 
 /* page n's first line of text into the strip's notes (a picture's line
    and blank ones passed over; a soft break or a tab a space) */
@@ -322,18 +310,11 @@ static void pages_note(long n, const PPREP *pp)
 		w = 640;		/* (a file of 1.1's) */
 		h = pp->w > 0 ? 640L * pp->h / pp->w : 828L;
 	}
+	/* the stored page in View > Pages, the original's only when zooming
+	   (decided 30 Nov 2026: a copy keeping its original pages drew every
+	   page again from them, as slowly as the original; from 2.11 a found
+	   original did the same) */
 	stand = 0;
-	/* (where memory holds the stored page, the sharp one and render.ovl's
-	   canvas whole: on a 4 MB Falcon it didn't, its canvas went to bands,
-	   33 s, and the sharp page failed) */
-	if (obj >= 0 && sharp_pages() &&
-	    (pics_st_free() == (long)Malloc(-1L) ?	/* (only ST RAM: the bitmaps and the canvas from it) */
-	     (long)Malloc(-1L) >= 2 * ((w + 15) / 16 * 2 * planes * h) + w * h * 2 + 768 * 1024L :
-	     pics_st_free() >= 2 * ((w + 15) / 16 * 2 * planes * h) + 256 * 1024L &&
-	     (long)Malloc(-1L) >= w * h * 2 + 768 * 1024L)) {
-		stand = obj;		/* (shown till render.ovl's is drawn) */
-		obj = PICS_PAGE + n;
-	}
 	if (obj >= 0) {
 		/* (its size the picture's own: shown as it is made where the
 		   window has room, not a point a pixel) */
@@ -1004,6 +985,8 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 		unsigned long t0 = tos_ms();
 		long vy;
 
+		draw_y0 = 0;		/* (counted as the page's first part: the bar goes on from it) */
+		draw_br = rpic_v1 - rpic_v0;
 		rc = o->band(rdoc, rn, w, (int)rpic_v0, (int)(rpic_v1 - rpic_v0), &pg);
 		if (rc == -2) {
 			draw_page = -1;
@@ -1046,9 +1029,16 @@ static int page_rows(long n, int w, int h, void (*row)(void *u, long y, const un
 				br = 8;
 			if (br > h)
 				br = h;
+			draw_y0 = y0;
+			draw_br = br;
+			draw_rows = 0;
 			rc = o->band(rdoc, rn, w, y0, (int)br, &pg);
-		} else
+		} else {
+			draw_y0 = y0;
+			draw_br = h - y0;
+			draw_rows = 0;
 			rc = o->page(rdoc, rn, w, y0, &pg);
+		}
 		if (rc) {
 			free(pn);
 			draw_page = -1;
@@ -1634,8 +1624,21 @@ int doc_pic_progress(long *page, long *made, long *of)
 
 		*page = rpic->obj - PICS_PAGE;
 		*of = 1000;
-		*made = draw_rows ? 800 + rpic->made * 200 / (rpic->h > 0 ? rpic->h : 1) :
+		/* the whole page's, band by band (decided 30 Nov 2026: a zoomed
+		   page in bands went 75 % to 5 % and on, each band reading the
+		   page again): the rows before the band, then the band's own,
+		   its reading four fifths and its rows the rest; never back */
+		long h = rpic->h > 0 ? rpic->h : 1, cur = draw_rows ? 1000 :
 			o && rdoc && o->size >= (short)sizeof(ROVL) ? o->progress(rdoc) * 8 / 10 : 0;
+		static long last_obj = -1, last;
+
+		*made = (draw_y0 * 1000 + cur * draw_br) / h;
+		if (*made > 1000)
+			*made = 1000;
+		if (rpic->obj == last_obj && *made < last)
+			*made = last;
+		last_obj = rpic->obj;
+		last = *made;
 	}
 	return 1;
 }
@@ -1801,7 +1804,6 @@ void doc_close(void)
 	thumbs = NULL;
 	free(firsts);
 	firsts = NULL;
-	sharp = -1;
 	pdf_close(doc);
 	free(doc);
 	doc = NULL;
