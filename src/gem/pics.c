@@ -277,6 +277,14 @@ typedef struct {
 	unsigned char *mrow;		/* colour: a 1-bit row, spread to the band's planes */
 	unsigned short dc[256];
 	unsigned char dp[256];		/* (256: a converted picture in the screen's own pens, Faster display) */
+	/* a picture in pens shown smaller (2 to 8 bits a pixel): the darkest
+	   colour of each shown pixel's columns, and of the rows passed over
+	   since the last shown one (decided 30 Nov 2026: a converted page 600
+	   wide shown at 592 lost its i's stems, a column taken a pixel); lum
+	   each colour's lightness */
+	unsigned char *dkx;
+	int dk_have;
+	unsigned short lum[256];
 } SINK;
 
 static SINK *sink;			/* the one being made */
@@ -334,6 +342,35 @@ static int bm_first(SINK *k)
 /* a row of the picture's own samples (pdf_image_raw_rows: shown at its
    size, each colour its pen): a mono page's rows are the bitmap's as
    they are (or inverted), the rest each pixel's pen */
+/* source column c of a row in pens */
+static int raw_px(const SINK *k, const unsigned char *r, long c)
+{
+	return k->bpc == 8 ? r[c] : k->bpc == 4 ? (r[c >> 1] >> (c & 1 ? 0 : 4)) & 15 :
+	       k->bpc == 2 ? (r[c >> 2] >> (6 - 2 * (c & 3))) & 3 : (r[c >> 3] >> (7 - (c & 7))) & 1;
+}
+
+/* row r into dkx: each shown pixel the darkest of its columns, and of what
+   dkx holds from the rows passed over (k->dk_have) */
+static void dark_row(SINK *k, const unsigned char *r)
+{
+	long x, w = k->e->w;
+
+	for (x = 0; x < w; x++) {
+		long c0 = k->xs ? k->xs[x] : x, c1 = k->xs ? (x + 1 < w ? k->xs[x + 1] : k->sw) : c0 + 1, c;
+		int best = raw_px(k, r, c0);
+
+		for (c = c0 + 1; c < c1; c++) {
+			int i = raw_px(k, r, c);
+
+			if (k->lum[i] < k->lum[best])
+				best = i;
+		}
+		if (!k->dk_have || k->lum[best] < k->lum[k->dkx[x]])
+			k->dkx[x] = (unsigned char)best;
+	}
+	k->dk_have = 1;
+}
+
 static void sink_raw(void *u, long sy, const unsigned char *r)
 {
 	SINK *k = u;
@@ -344,6 +381,8 @@ static void sink_raw(void *u, long sy, const unsigned char *r)
 		return;
 	/* the shown rows that are this source row's (fewer, or as many) */
 	if (k->ny >= e->h || k->ny * k->sh / e->h != sy) {
+		if (k->dkx && k->ny < e->h)
+			dark_row(k, r);		/* (a row passed over: its ink kept for the next shown) */
 		if (k->racc && k->ny < e->h) {
 			long i, sb = (k->sw + 7) / 8;
 
@@ -417,13 +456,21 @@ static void sink_raw(void *u, long sy, const unsigned char *r)
 			sink_raw(u, sy, r);
 		return;
 	}
-	for (x = 0; x < k->w; x++) {
-		long c = k->xs ? k->xs[x] : x;
-		int i = k->bpc == 8 ? r[c] : k->bpc == 4 ? (r[c >> 1] >> (c & 1 ? 0 : 4)) & 15 :
-			k->bpc == 2 ? (r[c >> 2] >> (6 - 2 * (c & 3))) & 3 : (r[c >> 3] >> (7 - (c & 7))) & 1;
+	if (k->dkx) {
+		dark_row(k, r);
+		for (x = 0; x < k->w; x++) {
+			int i = k->dkx[x];
 
-		k->pens[x] = i < k->dn ? k->dp[i] : 0;
-	}
+			k->pens[x] = i < k->dn ? k->dp[i] : 0;
+		}
+		k->dk_have = 0;
+	} else
+		for (x = 0; x < k->w; x++) {
+			long c = k->xs ? k->xs[x] : x;
+			int i = raw_px(k, r, c);
+
+			k->pens[x] = i < k->dn ? k->dp[i] : 0;
+		}
 	put_pens(k, y);
 	if (k->ny < e->h && k->ny * k->sh / e->h == sy)
 		sink_raw(u, sy, r);	/* (a row shown twice: a picture made bigger) */
@@ -903,6 +950,16 @@ int pics_rows(PDOC *d, PICE *e, int nplanes, PIC_PAL *pl, int *why)
 					memset(k.racc, k.ink0 ? 0xFF : 0, (size_t)(k.sw + 7) / 8);
 			}
 		}
+		if (o && k.bpc >= 2 && k.bpc <= 8 && k.dn >= 2 && (k.sw > e->w || k.sh > e->h) &&
+		    (k.dkx = malloc((size_t)e->w)) != NULL) {
+			int i;
+
+			for (i = 0; i < k.dn; i++)
+				k.lum[i] = (unsigned short)(((k.dc[i] >> 11) & 31) * 3 * 2 + ((k.dc[i] >> 5) & 63) * 6 +
+							     (k.dc[i] & 31) * 2);
+			for (; i < 256; i++)
+				k.lum[i] = 0xFFFF;
+		}
 		if (o && k.bpc == 1 && k.dn == 2 && k.dp[0] != k.dp[1] && nplanes > 1 && nplanes != 16 &&
 		    !e->flip && (k.sw == e->w || k.cv))
 			k.mrow = calloc(1, (size_t)(k.wd * 2));
@@ -917,6 +974,7 @@ int pics_rows(PDOC *d, PICE *e, int nplanes, PIC_PAL *pl, int *why)
 		free(k.cv);
 		free(k.racc);
 		free(k.mrow);
+		free(k.dkx);
 	}
 	sink = NULL;
 	free(k.mir);
