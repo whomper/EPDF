@@ -11,7 +11,11 @@
 # (tools/sync-gateway.sh; PDFGATE=FOLDER for another): EPDF tests every
 # change to pdfgate (guidelines 1.2); PDFGATE=none, or no copy: the stand-in.
 #
-#   [PDFGATE=FOLDER|none] tests/pigate/run.sh [IN.pdf]   (a book of 6 pages, a photo on its second)
+# AERAPDF=PROGRAM gives the Gateway another converter (AERA-Gateway's aerapdf
+# built from its pdf/): every PDF it makes must be build/econvert's, byte for
+# byte.
+#
+#   [PDFGATE=FOLDER|none] [AERAPDF=PROGRAM] tests/pigate/run.sh [IN.pdf]   (a book of 6 pages, a photo on its second)
 set -e
 cd "$(dirname "$0")/../.."
 fonts=${FONTS:-third_party/liberation/fonts}
@@ -28,15 +32,17 @@ cc -O1 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -fsanitize=
    common/src/conn.c common/src/tls_none.c common/src/util.c src/pdfio_host.c src/conv/cvio_host.c
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 PDFGATE=${PDFGATE:-gateway}
+aerapdf=${AERAPDF:-build/econvert}
+echo "the converter at the Gateway: $aerapdf"
 [ "$PDFGATE" != none ] && [ -f "$PDFGATE/pdfgate.py" ] || PDFGATE=
 if [ -n "$PDFGATE" ]; then
 	echo "aerapdf test" > "$w/SOURCE"
 	echo "the Gateway: pdfgate.py from $PDFGATE"
-	python3 "$PDFGATE/pdfgate.py" --bind 127.0.0.1 --port "$port" --aerapdf build/econvert --fonts "$fonts" \
+	python3 "$PDFGATE/pdfgate.py" --bind 127.0.0.1 --port "$port" --aerapdf "$aerapdf" --fonts "$fonts" \
 		--source "$w/SOURCE" --tmp "$w" 2> "$w/gate.log" &
 else
 	echo "the Gateway: EPDF's stand-in, tests/pigate/fakegate.py"
-	python3 tests/pigate/fakegate.py --port "$port" --aerapdf build/econvert --fonts "$fonts" --log "$w/gate.log" &
+	python3 tests/pigate/fakegate.py --port "$port" --aerapdf "$aerapdf" --fonts "$fonts" --log "$w/gate.log" &
 fi
 pid=$!
 sleep 1
@@ -53,6 +59,17 @@ if { [ -z "$PDFGATE" ] || grep -q '"pens"' "$PDFGATE/pdfgate.py"; }; then
 	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
 		--pens-hex "$hex" --column 600 --aspect 16 "$in" "$w/pdirect.pdf" > /dev/null
 	grep -q /AERAShown "$w/pdirect.pdf" && cmp "$w/pens.pdf" "$w/pdirect.pdf" && echo "ok   pens=: the Pi's PDF is the direct one with --pens-hex"
+	# a screen of 256 colours (EPDF 2.51): colour pages at 8 bits a pixel in
+	# its pens (test_pigate.c's 3-3-2 pens)
+	PENS=256 PAGES=colour "$w/test_pigate" "$port" "$in" "$w/p256.pdf" > /dev/null
+	hex=$(python3 -c 'print("".join("%02x%02x%02x" % (i & 0xe0, (i & 0x1c) << 3, (i & 3) << 6) for i in range(256)))')
+	build/econvert --fonts "$fonts" --pages colour --pictures screen --page-width 640 --picture-width 640 \
+		--pens-hex "$hex" --column 600 --aspect 16 "$in" "$w/p256direct.pdf" > /dev/null
+	if grep -q '/Colour' "$w/p256direct.pdf" && cmp -s "$w/p256.pdf" "$w/p256direct.pdf"; then
+		echo "ok   256 pens: colour pages, the Pi's PDF is the direct one"
+	else
+		echo "FAIL 256 pens through the Gateway"; exit 1
+	fi
 else
 	cmp "$w/pens.pdf" "$w/direct.pdf" && echo "ok   pens= refused by this pdfgate: asked again without, the PDF as before"
 fi

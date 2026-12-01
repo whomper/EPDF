@@ -57,6 +57,11 @@ _spec.loader.exec_module(speed)
 FONTS = os.path.join(TOP, "third_party", "liberation", "fonts")
 
 
+# the converter the Gateway runs: build/econvert, or AERAPDF= (AERA-Gateway's
+# aerapdf built from its pdf/, which must write what build/econvert writes)
+AERAPDF = os.environ.get("AERAPDF") or os.path.join(TOP, "build", "econvert")
+
+
 def free_port():
     import socket
     s = socket.socket()
@@ -78,12 +83,12 @@ def gateway(work):
         with open(os.path.join(work, "SOURCE"), "w") as f:
             f.write("rig\n")
         p = subprocess.Popen([sys.executable, os.path.join(gate, "pdfgate.py"), "--bind", "127.0.0.1",
-                              "--port", str(port), "--aerapdf", os.path.join(TOP, "build", "econvert"),
+                              "--port", str(port), "--aerapdf", AERAPDF,
                               "--fonts", FONTS, "--source", os.path.join(work, "SOURCE"), "-v"],
                              stderr=open(log, "w"))
     else:
         p = subprocess.Popen([sys.executable, os.path.join(TOP, "tests", "pigate", "fakegate.py"),
-                              "--port", str(port), "--aerapdf", os.path.join(TOP, "build", "econvert"),
+                              "--port", str(port), "--aerapdf", AERAPDF,
                               "--fonts", FONTS, "--log", log])
     print("the Gateway: %s" % ("pdfgate.py from " + gate if gate else "EPDF's stand-in, tests/pigate/fakegate.py"))
     time.sleep(1)

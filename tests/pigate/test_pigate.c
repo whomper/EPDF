@@ -125,7 +125,7 @@ int main(int argc, char **argv)
 {
 	PGOPT o = { "mono", NULL, "screen", 640, 640, 1, NULL, 0, 0, 0, 0, NULL, NULL, 0 };
 	char err[200], q[1800];
-	unsigned char pens[16][3];
+	unsigned char pens[256][3];
 	int i;
 	int rc, fails = 0;
 
@@ -168,6 +168,18 @@ int main(int argc, char **argv)
 	}
 	o.source_path = getenv("SOURCE_PATH");	/* (the original's path added: run.sh) */
 	o.pen_n = getenv("PENS") ? 16 : 0;	/* (the conversion with them: run.sh) */
+	if (getenv("PENS") && atoi(getenv("PENS")) == 256) {
+		/* a screen of 256 colours (EPDF 2.51): /Colour at 8 bits a pixel,
+		   the same pens as run.sh's --pens-hex */
+		for (i = 0; i < 256; i++) {
+			pens[i][0] = (unsigned char)(i & 0xe0);
+			pens[i][1] = (unsigned char)((i & 0x1c) << 3);
+			pens[i][2] = (unsigned char)((i & 3) << 6);
+		}
+		o.pen_n = 256;
+	}
+	if (getenv("PAGES"))
+		o.pages = getenv("PAGES");	/* (colour pages: run.sh's 256 pens) */
 	o.keep = getenv("KEEP") != NULL;	/* (keep=1: run.sh) */
 	o.pen_aspect = 16;
 	pg_query(NULL, ".hidden", q, sizeof q);
