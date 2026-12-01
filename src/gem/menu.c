@@ -87,7 +87,10 @@ static const MBAR_ITEM help_items[] = {
 	{ NULL, NULL, CMD_NONE }
 };
 
-MBAR_ITEM menu_win_items[WIN_MENU + 1] = { { "No window", NULL, CMD_WIN }, { NULL, NULL, CMD_NONE } };
+/* (padded to a title's whole length, so the menu is built that wide and a
+   name is written into it in place: epdf.c's wins_menu) */
+MBAR_ITEM menu_win_items[WIN_MENU + 1] = { { "No window                              ", NULL, CMD_WIN },
+					   { NULL, NULL, CMD_NONE } };
 
 static const MBAR_TITLE titles[] = {
 	{ " EPDF ", desk_items },

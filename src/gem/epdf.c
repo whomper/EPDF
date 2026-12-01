@@ -378,7 +378,14 @@ static void handle_moved(short was, short now)
 		winset_add(&wins, now, d);
 }
 
-/* the Window menu as the windows are: their titles, the front one ticked */
+/* the Window menu as the windows are: their titles, the front one ticked.
+   Its entries are padded to a title's whole length when the bar is built,
+   so a name that changes is written into the tree in place; the bar is
+   built again only when the number of windows changes (a build and
+   menu_bar on an ST: 190 ms of the start, at its first two calls) */
+static char win_pad[WIN_MENU][WINSET_TITLE];
+static int win_built_n = 1;		/* entries in the bar as built (menu.c's one, "No window") */
+
 static void wins_menu(void)
 {
 	int front = -1, changed = 0, n, i;
@@ -387,16 +394,33 @@ static void wins_menu(void)
 		return;
 	epdoc_set_title(epdoc_current(), doc_is_open() || doc_opening() ? doc_name() : "");
 	n = winset_menu(&wins, menu_win_items, win_text, win_listed, WIN_MENU, CMD_WIN, win_title_of, &front, &changed);
-	if (changed) {
-		menu_rebuild();
-		win_ticked = -1;
+	for (i = 0; i < n; i++) {	/* (each its title padded: the menu as wide as a title can be) */
+		snprintf(win_pad[i], WINSET_TITLE, "%-*s", WINSET_TITLE - 1, win_text[i]);
+		menu_win_items[i].text = win_pad[i];
 	}
+	if (n != win_built_n) {
+		menu_rebuild();
+		win_built_n = n;
+		win_ticked = -1;
+	} else if (changed)
+		for (i = 0; i < n; i++) {
+			short o = mbar_object(&menu, CMD_WIN + i);
+			char *t = o >= 0 ? (char *)menu.tree[o].ob_spec : NULL;
+			size_t w = t ? strlen(t) : 0, l = strlen(win_text[i]);
+
+			if (w < 4)
+				continue;
+			memset(t + 2, ' ', w - 3);	/* ("  Title   ": its place between the margins) */
+			memcpy(t + 2, win_text[i], l < w - 3 ? l : w - 3);
+		}
 	for (i = 0; i < n; i++) {
 		short o = mbar_object(&menu, CMD_WIN + i);
 
 		if (o < 0)
 			continue;
-		if (!win_listed[i])	/* ("No window": greyed) */
+		if (win_listed[i])	/* ("No window": greyed) */
+			menu.tree[o].ob_state &= ~DISABLED;
+		else
 			menu.tree[o].ob_state |= DISABLED;
 		if (i == front && win_ticked != i)
 			menu_icheck(menu.tree, o, 1);
