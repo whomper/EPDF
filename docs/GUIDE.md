@@ -9,12 +9,14 @@ joined and wrapped to the window, or each line as it is on the page.
 | File | What it is |
 |---|---|
 | `EPDF.PRG` | the program, for every ST, STE, TT and Falcon |
+| `EPDFEDIT.OVL`, `EPDFNET.OVL` | printing and page editing, and the Gateway and translation: loaded from beside `EPDF.PRG` only when you use them |
 | `EPDF.HYP`, `EPDF.REF` | this guide, for EHypView or ST-Guide |
 | `NOTICES.TXT` | the licences of the parts EPDF is made with |
 | `icons/` | the desktop icons: `EPDF.RSC` for the program, `EPDFDOC.RSC` for PDF files, `ECONVERT.RSC` for EConvert (`EPDFNV.RSC`, `EPDFDNV.RSC` and `ECONVNV.RSC` under NVDI with its own palette) |
 | `econvert/` | EConvert, which prepares PDFs for EPDF on a Falcon or a TT: `ECONVERT.PRG` and the fonts it draws with (`fonts/`); see [EConvert](#econvert) |
 
-- **Install:** copy `EPDF.PRG` into a folder of its own, such as `C:\EPDF\`. It keeps its
+- **Install:** copy `EPDF.PRG`, `EPDFEDIT.OVL` and `EPDFNET.OVL` into a folder of their own, such
+  as `C:\EPDF\`. EPDF keeps its
   settings (`EPDF.INF`), the text of the document open (`EPDF.TXC`, removed when you close it)
   and any `CRASH.LOG` beside itself.
 - **This guide:** copy `EPDF.HYP` and `EPDF.REF` into `C:\GUIDES\`, or beside `EPDF.PRG`. **Help**
@@ -286,6 +288,10 @@ Atari meanwhile: EConvert works in turns.
   three or more, or columns that don't line up, are read line by line across the page.
 - **EPDF stopped with an alert about a crash.** What happened is in `CRASH.LOG` beside
   `EPDF.PRG`; EPDF offers to show it the next time it starts. Please send it with a bug report.
+- **"EPDFEDIT.OVL is missing"** (or `EPDFNET.OVL`). Printing and page editing are in
+  `EPDFEDIT.OVL`, the Gateway and translation in `EPDFNET.OVL`: copy them from the release's zip
+  beside `EPDF.PRG`. "Doesn't suit this EPDF" means they came from another release: take the ones
+  from the same zip as `EPDF.PRG`.
 - **The machine halts with "OUT OF INTERNAL MEMORY".** Put `FOLDR400.PRG` first in `AUTO` (see
   [Getting started](#getting-started)).
 

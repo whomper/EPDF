@@ -45,8 +45,9 @@ def files(d, src, lower, strip=False):
     os.makedirs(d, exist_ok=True)
     name = (lambda n: n.lower()) if lower else (lambda n: n)
     shutil.copy(os.path.join(src, "EPDF.PRG"), os.path.join(d, name("EPDF.PRG")))
-    if os.path.exists(os.path.join(src, "render.ovl")):
-        shutil.copy(os.path.join(src, "render.ovl"), os.path.join(d, "render.ovl"))
+    for o in ("render.ovl", "epdfnet.ovl", "epdfedit.ovl"):
+        if os.path.exists(os.path.join(src, o)):
+            shutil.copy(os.path.join(src, o), os.path.join(d, o))
     one = ["Page one, line %d of the text that is long enough to wrap in a narrow window." % i for i in range(1, 60)]
     make_pdf(os.path.join(d, name("TWO.PDF")), [one, ["The second page", "has two lines."]],
              pictures={1: (jpeg(160, 100), 160, 100, 240, 150)})

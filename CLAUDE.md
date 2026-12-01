@@ -716,6 +716,29 @@ at first. This section is kept up to date: the build, the tests, what a release 
   Known: the showcase can't be converted with colour pages on a 4 MB Falcon under NVDI, as 2.50 (its page
   3); such a Falcon converts through the Gateway. The Gateway's aerapdf needs src/rovl/pens.c and
   penssoft.c for 256-colour pages (AERA-Gateway rebuilds from EPDF's sources).
+  The cold code in overlays (decided 1 Dec 2026, the hub's plan): epdfnet.ovl (gwopen, pigate,
+  trview, trpara, common's translate and langs) and epdfedit.ovl (edjob, pdfcopy, pdfsave, prjob,
+  common's print) beside EPDF.PRG, in both zips (the FireBee's made by mkfirebee.py from the same
+  rules); EPDF.PRG 699,828 -> 651,404 bytes resident (text, data, BSS). src/gem/epovl.h lists each
+  overlay's entry points (an X-macro: ovhead.c's head, first in its text, magic and EP_OVL_ABI, the
+  headers' cksum); src/gem/epovl.c has functions of the same names that pass calls on while it is
+  loaded and else answer "nothing under way"; a command that needs one calls epovl_need first
+  (Print..., Insert PDF/Delete page/Save, Open on the Gateway, View > Translate on, Translate...,
+  Languages...), which loads it into the heap (common's ovl_load_tail with ovl_imports, AERA-Atari
+  4340b1c, mkovl.py's lists build/gen/ep*_imports.c, one list for both packages) or shows
+  render.ovl's words: "EPDFEDIT.OVL is missing: copy it from EPDF's release, beside EPDF.PRG.",
+  "... is damaged: copy it again ...", "... doesn't suit this EPDF: take the one from its release.",
+  "Not enough memory for EPDFEDIT.OVL." (tried again next time). The start's Translate settings
+  (host, port, language, the Gateway's folder) are kept in epovl.c and given to epdfnet.ovl when it
+  loads, so it loads at the start only with TRANSLATE=1. epdfnet.ovl stays once loaded;
+  epdfedit.ovl is given back when no job needs it (epovl_idle, the main loop when nothing is
+  pending). Log: "ovl-load FILE BYTES at ADDR room N", "ovl-free FILE room N", "ovl-failed FILE
+  missing|damaged|other|memory". No -lgcc in the overlays: the 68000 multilib's __divsi3 calls with
+  a 68020's bsr.l (an address error on an ST); they import common's tos.c helpers; make test checks
+  them for 68020 instructions. prjob_device/first/last live in epovl.c. The rigs get the overlays
+  from natfeats.on() beside each EPDF.PRG (binary/fb/'s beside the FireBee's; EPDF_OVL=none leaves
+  them out); tests/hatari/ovl.py: twice (loaded and given back, the heap's room the same), missing,
+  damaged, other, memory.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
