@@ -1194,7 +1194,9 @@ static void menu_states(void)
 	menus_due = 0;
 	if (!has_menu)
 		return;
-	now[0] = v && v->sel_p0 >= 0 && !job;
+	/* (the author's restrictions: Copy and Print greyed for a document that
+	   forbids them, decided 1 Dec 2026) */
+	now[0] = v && v->sel_p0 >= 0 && !job && doc_may_copy();
 	now[1] = v != NULL;
 	now[2] = v != NULL && !job;
 	now[3] = now[4] = v && find_text[0] && !job;
@@ -1203,7 +1205,7 @@ static void menu_states(void)
 	z = (signed char)(v && doc_pages_mode() && win_zoom_can(-1));	/* (a page zoomed) */
 	now[7] = z || (v && doc_pages_mode() && win_zoom_can(1));
 	now[8] = !job;
-	now[9] = v && !job;			/* Print...: a document open, no job (D19) */
+	now[9] = v && !job && doc_may_print();	/* Print...: a document open, no job (D19), printing allowed */
 	now[10] = v && !job;			/* Insert PDF... */
 	now[11] = v && !job && ed_changed;	/* Save: with changes */
 	now[12] = v && !job;			/* Save as... */
@@ -1820,6 +1822,8 @@ static void context_menu(short mx, short my)
 
 		if ((c == CMD_COPY || c == CMD_TRSEL) && (!v || v->sel_p0 < 0))
 			grey = 1;
+		if (c == CMD_COPY && !doc_may_copy())
+			grey = 1;	/* (its author's restriction) */
 		if (c == CMD_TRSEL && (!tr_to()[0] || !gate_host[0]))
 			grey = 1;		/* (no language or no Gateway yet: Settings) */
 		if (c == CMD_FINDNEXT && !find_text[0])
@@ -1900,6 +1904,8 @@ static void command(int c)
 		delete_pages();
 		break;
 	case CMD_PRINT:				/* File > Print... (decided 21 Nov 2026) */
+		if (!doc_may_print())
+			break;			/* (its author's restriction: greyed, ^P too) */
 		if (epovl_need(EPOVL_EDIT_ID) && prjob_begin())
 			menus_due = 1;
 		break;
@@ -1988,7 +1994,8 @@ static void command(int c)
 		page_step(doc_pages());
 		break;
 	case CMD_COPY:
-		copy();
+		if (doc_may_copy())	/* (its author's restriction: greyed, ^C too) */
+			copy();
 		break;
 	case CMD_SELALL:
 		if (doc_view())

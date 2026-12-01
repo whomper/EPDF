@@ -29,6 +29,15 @@ int doc_open(const char *path, int cols, int lines_mode, const char *cache);
    the file can't be read; doc_opening() 1 meanwhile */
 #define DOC_OPENED (-2)
 #define DOC_FAILED (-3)
+/* why an open failed (doc_open_why): a password is needed (or another
+   than the one given: pdf_password), or an encryption this can't read */
+#define DOC_WHY_PASSWORD 1
+#define DOC_WHY_CRYPT 2
+int doc_open_why(void);
+/* the open document's author's restrictions (decided 1 Dec 2026): 0 when
+   it may not be printed, or its text not copied */
+int doc_may_print(void);
+int doc_may_copy(void);
 int doc_opening(void);
 void doc_close(void);
 int doc_is_open(void);

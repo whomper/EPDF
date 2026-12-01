@@ -83,6 +83,7 @@ static struct dpaths {
 /* the PDF a copy shown was made from (the Gateway's: its name the
    window's, File > Save Optimised...'s and the page drawn bigger's) */
 static EPDOC int opening, open_ok, ocols, olines;
+static int open_why;			/* the last open that failed: DOC_WHY_* (0 not a PDF, damaged) */
 static long onpages EPDOC;
 static unsigned long slice_end;		/* tos_ms() when the slice is up */
 static PTEXT *rt EPDOC;			/* the page read (taken with the document) */
@@ -1896,6 +1897,7 @@ static long open_done(void)
 	rdone = 0;
 	if (!open_ok) {
 		log_event("open-failed", opath, odoc->err);
+		open_why = odoc->encrypted == 2 ? DOC_WHY_PASSWORD : odoc->encrypted == 3 ? DOC_WHY_CRYPT : 0;
 		pdf_close(odoc);
 		free(odoc);
 		odoc = NULL;
@@ -2185,4 +2187,24 @@ void doc_doc_free(void)
 {
 	free(dp);
 	dp = NULL;
+}
+
+/* why the last open failed (DOC_WHY_PASSWORD: it needs a password, or
+   another than the one given) */
+int doc_open_why(void)
+{
+	return open_why;
+}
+
+/* the document open: printing and copying its text allowed (the author's
+   restrictions, decided 1 Dec 2026: honoured unless opened with the
+   owner's password) */
+int doc_may_print(void)
+{
+	return !doc || pdf_may_print(doc);
+}
+
+int doc_may_copy(void)
+{
+	return !doc || pdf_may_copy(doc);
 }
