@@ -2685,7 +2685,7 @@ long win_grid_page(short mx, short my)
 /* a new document's window's first values (epdoc.h: the block is zero
    before); its title's block of its own (NULL: no memory, the window has
    no title) */
-void win_doc_init(void)
+int win_doc_init(void)
 {
 	win = -1;
 	sl_size = sl_pos = sl_px = -1;
@@ -2697,8 +2697,10 @@ void win_doc_init(void)
 	was_page = was_pages = -2;
 	was_opening = -1;
 	was_status[0] = '\377';
-	if ((wname = malloc(WNAME_N)) != NULL)
-		wname[0] = 0;
+	if (!(wname = malloc(WNAME_N)))
+		return -1;
+	wname[0] = 0;
+	return 0;
 }
 
 /* a closed document's window: its title's block (win_doc_init) */

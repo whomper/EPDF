@@ -33,7 +33,7 @@ static int npics = 8;
 
 /* each document's own (epdoc.h): its pictures and their bitmaps go with it
    when another document is in front, and are given back when it closes */
-static PICE cache[MAXPICS] EPDOC;
+static PICE *cache EPDOC;		/* MAXPICS of them, on the heap (pics_doc_init) */
 static PIC_PAL *pal;			/* taken at the first picture (not resident) */
 static int pal_planes = -1;
 static unsigned long tick EPDOC;
@@ -1528,7 +1528,16 @@ void pics_unwant_outside(long p0, long p1)
 			let_go(&cache[i]);
 }
 
-/* a new document's pictures: none (epdoc.h: the block is zero) */
-void pics_doc_init(void)
+/* a new document's pictures: none (epdoc.h); their slots on its heap, -1
+   no memory */
+int pics_doc_init(void)
 {
+	return (cache = calloc(MAXPICS, sizeof *cache)) ? 0 : -1;
+}
+
+/* the slots given back (its pictures already let go: doc_close) */
+void pics_doc_free(void)
+{
+	free(cache);
+	cache = NULL;
 }

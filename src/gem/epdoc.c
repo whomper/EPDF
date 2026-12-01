@@ -13,11 +13,24 @@
 extern char __appdoc_start[], __appdoc_end[];
 
 /* each file's first values for a new document (EPDOC variables are zero) */
-void doc_doc_init(void);
-void win_doc_init(void);
-void epdf_doc_init(void);
-void strip_doc_init(void);
-void pics_doc_init(void);
+int doc_doc_init(void);
+int win_doc_init(void);
+int epdf_doc_init(void);
+int strip_doc_init(void);
+int pics_doc_init(void);
+/* and each file's heap for it given back, the document current */
+void doc_doc_free(void);
+void win_doc_free(void);
+void epdf_doc_free(void);
+void pics_doc_free(void);
+
+static void parts_free(void)
+{
+	doc_doc_free();
+	win_doc_free();
+	epdf_doc_free();
+	pics_doc_free();
+}
 
 struct epdoc {
 	char *save;			/* the block, while another document is current */
@@ -79,12 +92,11 @@ EPDOC_T *epdoc_new(void)
 	if (cur)			/* (the one in front kept) */
 		memcpy(cur->save, __appdoc_start, n);
 	memset(__appdoc_start, 0, n);
-	doc_doc_init();
-	win_doc_init();
-	epdf_doc_init();
-	strip_doc_init();
-	pics_doc_init();
 	cur = d;
+	if (doc_doc_init() || win_doc_init() || epdf_doc_init() || strip_doc_init() || pics_doc_init()) {
+		epdoc_free(d);	/* (no memory: its parts given back; none current) */
+		return NULL;
+	}
 	return d;
 }
 
@@ -118,7 +130,8 @@ void epdoc_free(EPDOC_T *d)
 
 	if (!d)
 		return;
-
+	epdoc_use(d);			/* (its parts are in the block: given back with it current) */
+	parts_free();
 	for (pp = &all; *pp && *pp != d; pp = &(*pp)->next)
 		;
 	if (*pp)

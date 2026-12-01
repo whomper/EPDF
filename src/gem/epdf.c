@@ -436,7 +436,6 @@ static int new_window(void)
 		}
 	}
 	if (win_open(x, y, w, h) < 0) {
-		win_doc_free();
 		epdoc_free(d);
 		epdoc_use(was);
 		winset_no_window("EPDF");
@@ -444,7 +443,6 @@ static int new_window(void)
 	}
 	if (winset_add(&wins, win_handle(), d) < 0) {
 		win_close();
-		win_doc_free();
 		epdoc_free(d);
 		epdoc_use(was);
 		alert(1, "[1][Not enough memory to open another document.][ OK ]");
@@ -518,7 +516,6 @@ static int close_window(EPDOC_T *d)
 	doc_close();
 	winset_remove(&wins, win_handle());
 	win_close();
-	win_doc_free();
 	epdoc_free(d);
 	log_event("window-closed", NULL, NULL);
 	use_front();
@@ -743,13 +740,20 @@ static void save_optimised(void)
    under the document's own name. Save writes it over the document, Save
    as... where the user says (a copy to NAME.PD$ there, renamed over it once
    nothing has it open); closing or quitting with changes asks first */
-static char ed_origin[200] EPDOC;		/* the document's own path while an edit file is open */
+/* a document's edit paths, on its heap (epdf_doc_init): the switched
+   block (epdoc.h) kept small */
+static struct edpaths {
+	char ed_origin[200], ed_file[200], ed_target[200], ed_tmp[200];
+} *edp EPDOC;
+#define ed_origin (edp->ed_origin)
+#define ed_file (edp->ed_file)
+#define ed_target (edp->ed_target)
+#define ed_tmp (edp->ed_tmp)		/* the document's own path while an edit file is open */
 static char ed_title[64] EPDOC;
 static int ed_changed EPDOC;
 static int ed_next EPDOC;		/* (each document's own pair: ed_path) */
 static int ed_after EPDOC;			/* what the job's end does (ED_THEN_*) */
 static long ed_page EPDOC;			/* the page shown after an edit */
-static EPDOC char ed_file[200], ed_target[200], ed_tmp[200];
 enum { ED_THEN_OPEN = 1, ED_THEN_SAVED };
 
 static void open_here(const char *p);
@@ -2582,28 +2586,34 @@ static int read_on(void)
    front window's work first, the others when idle): the turn's whole, so a
    switch (epdoc.h: the block out and in, twice) comes once a turn at most,
    and none once each has read all it has */
+#define BEHIND_SLICES 2
 static EPDOC_T *last_behind;
 
 static void behind_turn(EPDOC_T *d)
 {
 	EPDOC_T *front = epdoc_current();
 	unsigned long t0;
-	int more, said = 0;
+	int more, said = 0, k;
 	char m[24];
 
 	t0 = tos_ms();
 	epdoc_use(d);
-	bg_begin();
-	do {
-		if (read_on()) {
-			if (arrived >= 0) {
-				win_page_ready(arrived);	/* (its window drawn as the page comes, behind or not) */
-				win_info();
-				arrived = -1;
-			} else
-				said = 1;	/* (opened, or not: its title) */
-		}
-	} while (doc_pending() && bg_more());
+	/* two slices a switch (the AERA Orchestrator, 1 Dec 2026: a longer
+	   turn behind, not more switches); the user waiting holds it back as
+	   any background work (bg_may_work) */
+	for (k = 0; k < BEHIND_SLICES && doc_pending(); k++) {
+		bg_begin();
+		do {
+			if (read_on()) {
+				if (arrived >= 0) {
+					win_page_ready(arrived);	/* (its window drawn as the page comes, behind or not) */
+					win_info();
+					arrived = -1;
+				} else
+					said = 1;	/* (opened, or not: its title) */
+			}
+		} while (doc_pending() && bg_more());
+	}
 	more = doc_pending() || arrived >= 0;
 	epdoc_use(front);
 	epdoc_set_behind_work(d, more);
@@ -3016,7 +3026,6 @@ int main(void)
 			ed_close_file();
 			doc_close();
 			win_close();
-			win_doc_free();
 			winset_remove(&wins, h);
 			epdoc_free(d);
 		}
@@ -3071,10 +3080,17 @@ int main(void)
 	return 0;
 }
 
-/* a new document's first values here (epdoc.h) */
-void epdf_doc_init(void)
+/* a new document's first values here (epdoc.h); -1 no memory */
+int epdf_doc_init(void)
 {
 	arrived = -1;
 	arrived_pic = -1;
 	rows_pic = -1;
+	return (edp = calloc(1, sizeof *edp)) ? 0 : -1;
+}
+
+void epdf_doc_free(void)
+{
+	free(edp);
+	edp = NULL;
 }

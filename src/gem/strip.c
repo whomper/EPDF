@@ -901,7 +901,8 @@ long strip_grid_hit(const GRECT *area, short mx, short my)
 }
 
 /* a new document's strip's first values (epdoc.h) */
-void strip_doc_init(void)
+int strip_doc_init(void)
 {
 	anchor = -1;
+	return 0;
 }

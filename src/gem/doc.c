@@ -71,10 +71,17 @@ static int abandon;			/* the document closes: stop the page and the picture */
 /* a document being opened, on the reader's stack (pdf_open_hook with the
    slices' hook): doc stays NULL until it is done */
 static PDOC *odoc EPDOC;
-static EPDOC char opath[256], ocache[256];
+/* a document's paths, on its heap (doc_doc_init): the block switched
+   between documents (epdoc.h) kept small */
+static struct dpaths {
+	char opath[256], ocache[256], orig[256], rdoc_from[200];
+} *dp EPDOC;
+#define opath (dp->opath)
+#define ocache (dp->ocache)
+#define orig (dp->orig)
+#define rdoc_from (dp->rdoc_from)
 /* the PDF a copy shown was made from (the Gateway's: its name the
    window's, File > Save Optimised...'s and the page drawn bigger's) */
-static char orig[256] EPDOC;
 static EPDOC int opening, open_ok, ocols, olines;
 static long onpages EPDOC;
 static unsigned long slice_end;		/* tos_ms() when the slice is up */
@@ -136,7 +143,7 @@ static EPDOC int pstore_open, pages_mode, pages_have;
 static int drawn EPDOC;
 static EPDOC long rbox_w, rbox_h;		/* the page read: its size in points, turned as shown */
 static void *rdoc EPDOC;			/* render.ovl's document, opened at the first page drawn */
-static char rdoc_from[200] EPDOC;		/* ... a page's own original's path while it is that ("" the document's) */
+/* (rdoc_from, in dp: a page's own original's path while it is that, "" the document's) */
 static long draw_page EPDOC;		/* the page render.ovl draws now, -1 none */
 static int draw_rows EPDOC;			/* its rows are being shown */
 static EPDOC long draw_y0, draw_br;		/* the band being drawn: its first row and rows (the progress's) */
@@ -2159,12 +2166,23 @@ void doc_set_name(const char *n)
 	}
 }
 
-/* a new document's first values (epdoc.h: the block is zero before) */
-void doc_doc_init(void)
+/* a new document's first values (epdoc.h: the block is zero before); -1
+   no memory for its paths */
+int doc_doc_init(void)
 {
+	if (!(dp = calloc(1, sizeof *dp)))
+		return -1;
 	rpage = -1;
 	rthumb = -1;
 	draw_page = -1;
 	retried_page = -1;
 	retried_obj = -1;
+	return 0;
+}
+
+/* its paths given back (epdoc_free, the document closed) */
+void doc_doc_free(void)
+{
+	free(dp);
+	dp = NULL;
 }
