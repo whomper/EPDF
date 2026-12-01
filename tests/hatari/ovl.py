@@ -77,6 +77,10 @@ def run(work, case):
             spoil(d, case)
         make_pdf(os.path.join(r.hd, "DOC.PDF"), book(4))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
+        # (NVDI's WDIALOG, as print.py: PRINTTO='s driver opened through it)
+        wd = os.path.join(os.environ.get("AERA_NVDI", os.path.expanduser("~/.aera/nvdi/x")), "auto", "wdialog.prg")
+        if os.path.exists(wd):
+            r.put(wd, "AUTO")
         r.write("EPDF/epdf.inf", "NATFEATS=1\nPRINTTO=91 C:\\PAGE.IMG\nPRINTRANGE=2 2\n")
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\DOC.PDF\n")
         if case == "missing":
