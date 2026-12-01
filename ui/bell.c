@@ -15,7 +15,9 @@
  *   started (decided 1 Dec 2026). With the matrix as TOS sets it, DMA
  *   playback feeds every destination, the DSP port's output too, so a
  *   digital audio interface there got the sample as noise on its
- *   channels.
+ *   channels. The chip reaches the port only where a program has given
+ *   the port the ADC (EXTOUT's source 3 in 0x8932, the ADC taking the
+ *   chip): then the bell is silent.
  * - Put everything back: what it changes (the DMA's mode) goes back once
  *   the bell has ended, at bell_poll. The volume is never touched: the
  *   sample itself peaks at -6 dBFS (8 bits).
@@ -135,6 +137,13 @@ void bell_init(void)
 		how = (snd & 4) ? FALCON_YM : YM;
 }
 
+/* the Falcon: is the DSP port's output (EXTOUT, 0x8932 bits 8-11, the
+   source in bits 9-10) fed from the ADC, which can carry the chip? */
+static void falcon_port_adc(void)
+{
+	why[0] = ((bell_regs[0x32] >> 1) & 3) == 3 ? 'b' : 0;
+}
+
 /* ---- the STE and TT: the DMA registers, the mode put back after ---- */
 
 static void dma_busy(void)
@@ -192,7 +201,12 @@ void bell_ring(short on)
 			note("BELL silent: busy\n");
 			return;
 		}
+		Supexec(falcon_port_adc);
 		Unlocksnd();
+		if (why[0]) {
+			note("BELL silent: busy\n");
+			return;
+		}
 		/* fall through */
 	case YM:
 		if (Dosound(-1L) > 0) {		/* a table still playing */
