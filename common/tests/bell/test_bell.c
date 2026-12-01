@@ -91,6 +91,14 @@ long bell_xbios(short fn, short a, short b, long c, long d)
 	return 0;
 }
 
+/* the matrix and prescale as TOS 4.04 leaves them */
+static void falcon_tos(void)
+{
+	regs[0x30] = 0x00;
+	regs[0x31] = 0x01;
+	regs[0x32] = regs[0x33] = regs[0x34] = regs[0x35] = 0x00;
+}
+
 static void machine(long snd, long mch)
 {
 	memset(regs, 0, sizeof(regs));
@@ -144,43 +152,53 @@ int main(void)
 	CHECK(!strcmp(last, "BELL silent: busy") && regs[0x21] == 0x02 && regs[0x03] == 0x12 && regs[0x01] == 3,
 	      "STE busy: %s, left alone", last);
 
-	/* a Falcon (_SND 0x3F): locked, the matrix saved and put back, unlocked */
+	/* a Falcon (_SND 0x3F) as TOS left it: locked, the sample played, the
+	   matrix never written, the mode put back, unlocked */
 	machine(0x3F, 0x30000);
-	regs[0x20] = 0x00;
+	falcon_tos();
 	regs[0x21] = 0x42;
-	regs[0x30] = 0x99;
-	regs[0x35] = 0x03;
 	bell_ring(1);
-	CHECK(!strcmp(last, "BELL dma") && locked && devconnects == 1 && regs[0x01] == 1,
-	      "Falcon: %s, locked %d", last, locked);
+	CHECK(!strcmp(last, "BELL dma") && locked && devconnects == 0 && regs[0x01] == 1 && regs[0x31] == 0x01,
+	      "Falcon as TOS left it: %s, locked %d, devconnect %d", last, locked, devconnects);
 	regs[0x01] = 0;
 	bell_poll();
-	CHECK(!locked && unlocks == 1 && regs[0x21] == 0x42 && regs[0x30] == 0x99 && regs[0x35] == 0x03,
-	      "Falcon: put back and unlocked: %x %x %x, unlocks %d", regs[0x21], regs[0x30], regs[0x35], unlocks);
+	CHECK(!locked && unlocks == 1 && regs[0x21] == 0x42 && regs[0x31] == 0x01,
+	      "Falcon: the mode put back and unlocked: %x, unlocks %d", regs[0x21], unlocks);
 	bell_poll();
 	CHECK(unlocks == 1, "Falcon: unlocked once");
 
+	/* a Falcon whose sound is set up otherwise (an audio interface's
+	   routing): the chime, the DMA and the matrix left as they are */
+	machine(0x3F, 0x30000);
+	falcon_tos();
+	regs[0x30] = 0x90;
+	regs[0x33] = 0x02;
+	bell_ring(1);
+	CHECK(!strcmp(last, "BELL ym: the Falcon's sound set up") && dosounds == 1 && regs[0x01] == 0 &&
+	      regs[0x30] == 0x90 && regs[0x33] == 0x02 && !locked && unlocks == 1 && devconnects == 0,
+	      "Falcon set up: %s, dosound %d, dma %x", last, dosounds, regs[0x01]);
+
 	/* a program ending while it rings: stopped, put back, unlocked */
 	machine(0x3F, 0x30000);
-	regs[0x30] = 0x55;
+	falcon_tos();
 	bell_ring(1);
 	bell_free();
-	CHECK(regs[0x01] == 0 && regs[0x30] == 0x55 && !locked, "Falcon: freed while ringing: %x %x %d",
-	      regs[0x01], regs[0x30], locked);
+	CHECK(regs[0x01] == 0 && regs[0x31] == 0x01 && !locked, "Falcon: freed while ringing: %x %d",
+	      regs[0x01], locked);
 
 	/* a Falcon whose sound another program holds (EPlay): silent */
 	machine(0x3F, 0x30000);
+	falcon_tos();
 	lock_answer = -128;		/* ESNDLOCKED */
-	regs[0x30] = 0x77;
 	bell_ring(1);
-	CHECK(!strcmp(last, "BELL silent: busy") && devconnects == 0 && regs[0x30] == 0x77 && !unlocks,
-	      "Falcon locked by another: %s", last);
+	CHECK(!strcmp(last, "BELL silent: busy") && dosounds == 0 && !unlocks, "Falcon locked by another: %s", last);
 
 	/* locked, but the DMA already playing: silent, unlocked again */
 	machine(0x3F, 0x30000);
+	falcon_tos();
 	regs[0x01] = 1;
 	bell_ring(1);
-	CHECK(!strcmp(last, "BELL silent: busy") && !locked && unlocks == 1 && devconnects == 0,
+	CHECK(!strcmp(last, "BELL silent: busy") && !locked && unlocks == 1 && dosounds == 0,
 	      "Falcon DMA busy: %s", last);
 
 	/* a machine with neither (a FireBee: its _SND says) */
