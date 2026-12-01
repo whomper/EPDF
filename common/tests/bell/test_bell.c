@@ -174,6 +174,21 @@ int main(void)
 	CHECK(!strcmp(last, "BELL ym") && dosounds == 1 && regs[0x01] == 0 && regs[0x30] == 0x90 &&
 	      regs[0x33] == 0x02 && devconnects == 0, "Falcon set up: %s, dma %x", last, regs[0x01]);
 
+	/* a Falcon whose DSP port takes the ADC, which can carry the chip: silent */
+	machine(0x3F, 0x30000);
+	falcon_tos();
+	regs[0x32] = 0x06;
+	bell_ring(1);
+	CHECK(!strcmp(last, "BELL silent: busy") && dosounds == 0 && unlocks == 1 && regs[0x32] == 0x06,
+	      "Falcon port from the ADC: %s, dosound %d, unlocks %d", last, dosounds, unlocks);
+
+	/* the port from the DSP: the chime */
+	machine(0x3F, 0x30000);
+	falcon_tos();
+	regs[0x32] = 0x02;
+	bell_ring(1);
+	CHECK(!strcmp(last, "BELL ym") && dosounds == 1, "Falcon port from the DSP: %s", last);
+
 	/* a Falcon whose sound another program holds (EPlay): silent */
 	machine(0x3F, 0x30000);
 	lock_answer = -128;		/* ESNDLOCKED */
