@@ -7,7 +7,8 @@ src/pdfcrypt.c), on common's speed rig:
     password.py WORK [MACHINE...]        (default: ST:mono Falcon-4:16)
 
 A book made here and protected by qpdf (AES-128 on an ST, AES-256
-elsewhere: the user's password
+elsewhere; PW_BITS=256 AES-256 on an ST too, its stretches with
+EPDF_PRG=build/aprof/EPDF.PRG): the user's password
 "userpw", the owner's "ownerpw", printing and copying forbidden), opened
 from EPDF's command line: the prompt comes ("password-asked first"), a
 wrong password brings it again ("again"), the user's opens the book (its
@@ -51,7 +52,8 @@ def run(work, machine):
         make_pdf(plain, book(4))
         # AES-128 on a 68000 (AES-256 revision 6 takes about 165 s a try on
         # an 8 MHz ST, and a wrong password tries three), AES-256 elsewhere
-        bits = ["--bits=128", "--use-aes=y"] if machine.startswith("ST") else ["--bits=256"]
+        bits = ["--bits=128", "--use-aes=y"] if machine.startswith("ST") and os.environ.get("PW_BITS") != "256" \
+            else ["--bits=256"]
         subprocess.run(["qpdf", "--encrypt", "--user-password=userpw", "--owner-password=ownerpw"] + bits +
                        ["--print=none", "--extract=n", "--", plain, os.path.join(r.hd, "LOCKED.PDF")], check=True)
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
