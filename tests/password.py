@@ -89,6 +89,13 @@ def main():
         protect(src, pdf, "סוד café", "o", ["--bits=256"], False)
         rc, out, err = read(pdf, "סוד café", 2)
         check(rc == 0 and out == plain, "a UTF-8 password (Hebrew and an accent)")
+        # an accented password on RC4 128 (revision 3: Latin-1 bytes)
+        weak = os.path.join(w, "weak.pdf")
+        subprocess.run(["qpdf", "--allow-weak-crypto", "--password-mode=bytes", "--encrypt",
+                        b"--user-password=caf\xe9", "--owner-password=o", "--bits=128", "--use-aes=n", "--",
+                        src, weak], check=True, capture_output=True)
+        rc, out, err = read(weak, "caf\u00e9", 2)
+        check(rc == 0 and out == plain, "an accented password on RC4 128: UTF-8 given, Latin-1 tried")
         # another security handler: can't be read, no password would help
         b = open(src, "rb").read()
         at = b.rindex(b"trailer")

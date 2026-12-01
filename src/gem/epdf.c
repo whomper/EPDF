@@ -14,6 +14,8 @@
 #include <string.h>
 #include "epdoc.h"
 #include "winset.h"
+#include "askpass.h"
+#include "charset.h"
 #include "tos.h"
 #include "gemui.h"
 #include "dialog.h"
@@ -291,6 +293,9 @@ static void ed_forget(int all);
 static void ed_reset(void);
 static int ed_quiet;
 
+static void pw_for(const char *path);
+static void pw_forget_all(void);
+
 static void open_here(const char *p)
 {
 	if (!ed_may_close())
@@ -320,6 +325,7 @@ static void open_here(const char *p)
 			if (dot && strlen(cp) + 2 < sizeof cp)
 				snprintf(dot, sizeof cp - (size_t)(dot - cp), "%d.txc", k);
 		}
+		pw_for(p);		/* (a protected PDF's password, if one is kept for it) */
 		if (doc_open(p, win_cols(), lines_mode, cp) != 0) {
 			open_failed();
 			return;
@@ -2572,6 +2578,7 @@ static void progress(void)
 static void crash_quit(const char *what)
 {
 	(void)what;
+	pw_forget_all();		/* (the passwords kept: never left in memory past EPDF) */
 	win_close();
 	if (has_menu)
 		menu_bar(menu.tree, 0);
@@ -2590,6 +2597,111 @@ static int tr_turn;			/* and the translation */
 /* the reading on for a piece of the slice; 1 when a page came, whose rows
    are drawn in a turn of their own (a page's rows and the slice that read
    it, together, made one stretch of 400 ms on an ST with TOS 1.04) */
+/* ---------------------------------------------------------------- passwords
+
+   A protected PDF (decided 1 Dec 2026): asked for when it needs one (the
+   family's askpass), tried by the reader as the user's and the owner's;
+   a password that opened a file is kept, in memory only, until EPDF
+   quits, so reopening that file asks nothing (never in the INF, the log,
+   the cache file or a copy). Each kept one is wiped at the end and in
+   crash_quit. */
+#define PW_TYPED 128			/* the most typed (askpass: 127) */
+#define PW_UTF8 384			/* and in UTF-8 (3 bytes a letter at most) */
+typedef struct pwent {
+	struct pwent *next;
+	char path[200];
+	char utf8[PW_UTF8];
+} PWENT;
+static PWENT *pwkept;
+static char pw_path[200];		/* the file the reader's password is for, "" none */
+static int pw_tries;			/* passwords asked for it so far (the next prompt says "wrong") */
+
+static PWENT *pw_find(const char *path)
+{
+	PWENT *e;
+
+	for (e = pwkept; e; e = e->next)
+		if (!strcasecmp(e->path, path))
+			return e;
+	return NULL;
+}
+
+/* every kept password wiped and given back (the end, crash_quit) */
+static void pw_forget_all(void)
+{
+	while (pwkept) {
+		PWENT *e = pwkept;
+
+		pwkept = e->next;
+		askpass_wipe(e, sizeof *e);
+		free(e);
+	}
+	pdf_password(NULL);
+}
+
+/* the reader's password for path, before its open: the one kept for it,
+   else none */
+static void pw_for(const char *path)
+{
+	PWENT *e = pw_find(path);
+
+	pdf_password(e ? e->utf8 : NULL);
+	if (strcasecmp(pw_path, path)) {
+		snprintf(pw_path, sizeof pw_path, "%s", path);
+		pw_tries = 0;
+	}
+}
+
+/* the open just ended: opened, the password it used kept (none past the
+   reader again); failed for a password, 1 when the user gave one to try */
+static int pw_after(int opened_ok)
+{
+	char typed[PW_TYPED], *u;
+	long n = 0;
+	const char *path = doc_path();
+	const char *base = strrchr(path, '\\');
+	int r;
+
+	if (opened_ok || doc_open_why() != DOC_WHY_PASSWORD) {
+		pdf_password(NULL);
+		pw_tries = 0;
+		return 0;
+	}
+	log_event("password-asked", pw_tries ? "again" : "first", NULL);	/* (that it was asked, nothing of it: the rigs) */
+	r = askpass("EPDF", base ? base + 1 : path, typed, sizeof typed, pw_tries > 0);
+	pw_tries++;
+	if (r != 1) {
+		pdf_password(NULL);
+		pw_tries = 0;
+		return 0;
+	}
+	/* the Atari's characters to UTF-8 (the reader's) */
+	u = atari_to_utf8(typed, (long)strlen(typed), &n);
+	askpass_wipe(typed, sizeof typed);
+	if (!u)
+		return 0;
+	{
+		PWENT *e = pw_find(path);
+
+		if (!e && (e = calloc(1, sizeof *e)) != NULL) {
+			snprintf(e->path, sizeof e->path, "%s", path);
+			e->next = pwkept;
+			pwkept = e;
+		}
+		if (e) {
+			askpass_wipe(e->utf8, sizeof e->utf8);
+			snprintf(e->utf8, sizeof e->utf8, "%.*s", (int)(n < PW_UTF8 ? n : PW_UTF8 - 1), u);
+		}
+		askpass_wipe(u, n);
+		free(u);
+		if (!e)
+			return 0;
+	}
+	return 1;
+}
+
+static void open_here(const char *p);
+
 static int read_on(void)
 {
 	long n = doc_slice(40);
@@ -2598,9 +2710,15 @@ static int read_on(void)
 		/* the window laid out and drawn: the turn ends there, the
 		   reading goes on in the next (its first page, read in the same
 		   turn, made it 880 ms on an ST) */
-		if (n == DOC_OPENED)
+		if (n == DOC_OPENED) {
+			pw_after(1);
 			opened();
-		else
+		} else if (pw_after(0)) {
+			char p[200];
+
+			snprintf(p, sizeof p, "%s", doc_path());
+			open_here(p);	/* (again, with the password: the reader tries it) */
+		} else
 			open_failed();
 		return 1;
 	}
@@ -3096,6 +3214,7 @@ int main(void)
 	while (gw_busy())
 		gw_slice(50);		/* (stopped at its next wait: its file closed) */
 	gw_forget(NULL);		/* (the Gateway's copies: kept only by Save Optimised...) */
+	pw_forget_all();		/* (the passwords kept: wiped) */
 	pics_exit();
 	font_exit();
 	inf_free(&inf);

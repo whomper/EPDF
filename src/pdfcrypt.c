@@ -17,21 +17,53 @@
 
 enum { M_NONE, M_RC4, M_AES128, M_AES256 };
 
-/* the password the next opens try (pdf_password): its bytes, at most 127
-   (revisions 5 and 6 take no more; 2 to 4 only 32) */
-static unsigned char pw[128];
-static int pwn;
+/* the password the next opens try (pdf_password): its bytes in UTF-8, at
+   most 127 (revisions 5 and 6 take no more), and the same in
+   PDFDocEncoding for revisions 2 to 4 (Latin-1 for the letters it has,
+   '?' past them; 32 bytes are used) */
+static unsigned char pw[128], pw1[128];
+static int pwn, pw1n;
+
+static void to_latin1(void)
+{
+	int i = 0;
+
+	pw1n = 0;
+	while (i < pwn && pw1n < (int)sizeof pw1 - 1) {
+		unsigned c = pw[i];
+
+		if (c < 0x80)
+			i++;
+		else if ((c & 0xE0) == 0xC0 && i + 1 < pwn) {
+			c = (c & 0x1F) << 6 | (pw[i + 1] & 0x3F);
+			i += 2;
+		} else {
+			c = '?';	/* (past Latin-1) */
+			i++;
+			while (i < pwn && (pw[i] & 0xC0) == 0x80)
+				i++;
+		}
+		pw1[pw1n++] = (unsigned char)(c < 256 ? c : '?');
+	}
+}
 
 void pdf_password(const char *p)
 {
 	size_t n = p ? strlen(p) : 0;
 
-	memset(pw, 0, sizeof pw);	/* (the old one's bytes gone) */
+	{
+		volatile unsigned char *v = pw, *v1 = pw1;	/* (the old one's bytes gone: kept by the compiler) */
+		size_t i;
+
+		for (i = 0; i < sizeof pw; i++)
+			v[i] = v1[i] = 0;
+	}
 	if (n > sizeof pw - 1)
 		n = sizeof pw - 1;
 	if (n)
 		memcpy(pw, p, n);
 	pwn = (int)n;
+	to_latin1();
 }
 
 int pdf_may_print(const PDOC *d)
@@ -463,10 +495,10 @@ int pc_open(PDOC *d, POBJ *enc, POBJ *id)
 		if (pwn) {
 			unsigned char up[32];
 
-			key_r24(d, pw, pwn, O, P, ID, idn, r, enc, n, c->key);
+			key_r24(d, pw1, pw1n, O, P, ID, idn, r, enc, n, c->key);
 			ok = user_ok(c->key, n, r, U, un, ID, idn);
 			if (!ok) {
-				owner_to_user(pw, pwn, r, n, O, up);
+				owner_to_user(pw1, pw1n, r, n, O, up);
 				key_r24(d, up, 32, O, P, ID, idn, r, enc, n, c->key);
 				ok = user_ok(c->key, n, r, U, un, ID, idn);
 				if (ok)

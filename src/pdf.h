@@ -186,8 +186,8 @@ typedef struct pdoc {
 int pdf_open(PDOC *d, const char *path);	/* 0 ok; sets err */
 /* the password the next opens try (decided 1 Dec 2026: password-protected
    PDFs): as the user's, then as the owner's; NULL or "" the empty one.
-   Bytes as typed: revisions 2 to 4 take them as they are, 5 and 6 as
-   UTF-8 (the caller gives UTF-8). Kept until changed; pdf_password(NULL)
+   In UTF-8: revisions 5 and 6 take it so, 2 to 4 in PDFDocEncoding
+   (Latin-1's letters; '?' past them). Kept until changed; pdf_password(NULL)
    forgets it (its bytes cleared) */
 void pdf_password(const char *pw);
 /* a document opened may be printed, and its text copied (its /P, or the
