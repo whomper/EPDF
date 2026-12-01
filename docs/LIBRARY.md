@@ -45,9 +45,34 @@ another server.
     PASS (anything, or --library-password's when it is set)
     230 the Library: 1234 documents
 
-Every other login works as before. The home-network rule (`--allow`) stands.
+`library` is taken in any letter case. Every other login works as before:
+a bare word can't be mistaken for a relayed login's `proto:user@host`. The home-network rule (`--allow`) stands.
 Paths are confined to ROOT: `..`, symbolic links out of ROOT, and `.aera` are
-refused with 550. The log names no path or document (7.3).
+refused with 550. Under `.aera` the Atari may only write its own edit's
+files, `/.aera/edit/TOKEN-N.pdf` with this session's TOKEN. A name with CR or
+LF is left out of listings and refused with 553. The log names no path or
+document (7.3).
+
+FEAT says what the Library has, as eftpgate's FEAT does, but without MFMT: a
+file's time is the Pi's, set at each store, so the index can tell a change
+made by other means.
+
+## Replies
+
+Every reply follows RFC 959. A long operation sends progress as replies of
+their own before its final one:
+
+    112 work 12 of 126
+    112 work 40 of 126
+    200 ready 318 4 2381337
+
+A 1xx reply is preliminary: the client reads on while the code's first digit
+is 1. Common's ftp.c needs a small patch to do that (the Library client
+reads 112 lines into its progress bar). A long step sends a 112 line at
+least every 30 seconds, so neither side times out. Lists that can be long,
+the search results and the edit's page list, go over the data connection,
+never as a multi-line reply: common's client keeps only 8 KB of a reply's
+lines, and a command line of at most 600 bytes.
 
 ## Browsing
 
@@ -66,46 +91,59 @@ MLSD adds three facts to a document:
 
 ## Searching
 
-    SITE SEARCH [IN /folder] [FROM n] [COUNT m] words...
+    PASV
+    SITE SEARCH FROM COUNT words...      (SITE SEARCH 0 50 atari internals)
+    150 the results
+    (the data connection: one line for each document, best first)
+    226 found 37
 
-It searches the titles and the full text (decided 1 Dec 2026). The reply is a
-multi-line reply, one line for each matching document, best first:
+It searches the titles and the full text (decided 1 Dec 2026), in the
+current folder and the folders under it: CWD to / to search everything.
+FROM (from 0) and COUNT (50 at most) are always given, numbers first, so a
+folder's name or a search for "in" can't be misread. Each line on the data
+connection is tab-separated, ending in CR LF:
 
-    211-found 37
-    211-318	4	126	12	/Manuals/Atari ST Internals.pdf
-    211-...
-    211 end
+    318	4	126	12	/Manuals/Atari ST Internals.pdf
 
-The fields are tab-separated: id, version, pages, the page of the best hit
-and the path.
-
-- `FROM` and `COUNT` page the results. COUNT is 50 at most, and 20 when not
-  given.
+The fields are the id, the version, the pages, the page of the best hit and
+the path. The final reply gives how many there are in all, for the next
+page.
 - A snippet of the text around the hit can be added as a sixth field if the
   screens show one. The results list itself is the owner's.
 
 ## Opening: the variant
 
-    SITE VARIANT pages=mono&pictures=screen&page_width=640&picture_width=640&pens=...&column=600&aspect=16
+    SITE VARIANT RESET
+    SITE VARIANT pages=mono&pictures=screen&page_width=640&picture_width=640&column=600&aspect=16
+    SITE VARIANT pens=000000ff0000...           (several lines, each under 512 bytes)
     200 variant set
 
 The options are pdfgate's names and checks: pages, pictures, page_width,
-picture_width, double, pens, column, aspect, thumbs and keep. The variant
-holds for the rest of the session, as TYPE does. `SITE VARIANT original`
-sends the masters as they are.
+picture_width, double, pens, column, aspect, thumbs and keep. They build up
+over as many lines as they need: pens for 256 colours is about 1.5 KB, and a
+line is at most 600 bytes. A value that runs on over several lines is given
+again with the same name, and its parts are joined. `SITE VARIANT RESET`
+clears them. A session starts with the variant **original**, the masters as
+they are, so an ordinary FTP client (EFTP) gets the files themselves. The
+variant holds for the rest of the session, as TYPE does.
 
     SITE PREPARE /Manuals/Atari ST Internals.pdf
-    211-work 12 of 126
-    211-work 40 of 126
-    ...
+    112 work 12 of 126
+    112 work 40 of 126
     200 ready 318 4 2381337
 
-- If the variant is in the cache, the answer is the last line at once.
-- Otherwise the Pi makes it, sending a progress line at most every half
-  second. The pages it has made go to the bar, as pdfgate's progress does.
-- The last line gives the id, the version and the variant's size.
-- Then `RETR` of the same path sends the variant, and `REST` resumes it.
-- An error is a 4xx or 5xx line in aerapdf's words, as pdfgate gives them.
+- If the variant is in the cache, the answer is the final line at once.
+- Otherwise the Pi makes it, with a 112 line at most every half second and
+  at least every 30 seconds. The pages it has made go to the bar, as
+  pdfgate's progress does.
+- The final line gives the id, the version and the variant's size.
+- Then PASV, REST if it resumes, and RETR of the same path send the
+  variant. PREPARE comes first: eftpgate's listener waits only 30 s for the
+  data connection.
+- RETR with a variant set that wasn't prepared for that path is refused:
+  `450 SITE PREPARE first`. With the variant original it sends the master.
+- An error is a 4xx or 5xx reply in aerapdf's words, as pdfgate gives
+  them.
 
 The Atari keeps the copy in its cache under the id and version. A Library
 document can only be opened while the Pi answers (decided 1 Dec 2026), so
@@ -118,19 +156,31 @@ to the Library in EPDF, or the Library as EConvert's destination (decided
 1 Dec 2026). Opening a file through the Pi never stores it.
 
     SITE BASE 4          (the version this save was based on; 0 for a new document)
+    200 base 4
+    PASV
     STOR /Manuals/Atari ST Internals.pdf
+    150 ready
     226 stored 318 5 master
+
+BASE is used up by the next STOR or EDIT, as REST is. A STOR without one
+stores as `SITE BASE ANY` does, which is what an ordinary client (EFTP)
+expects. REST then STOR, and APPE, are refused: `554 can't resume here: send
+it whole` (SIZE gives the master's, so a resume would start at the wrong
+place).
 
 - STOR writes to `ROOT/.aera/incoming/` and renames into place only when the
   file is whole, so a dropped line loses nothing.
-- If the master's version isn't BASE, nothing is stored, and the reply is
-  `450 changed elsewhere 6`. The Atari asks the user to choose:
+- BASE is checked before the 150 and again at the rename. If the master's
+  version isn't BASE, nothing is stored, and the reply is
+  `450 changed elsewhere 6` (its version now). The Atari asks the user to
+  choose:
   - save as a copy, under a new name with BASE 0;
   - or replace, with `SITE BASE ANY`.
 
   The words are the owner's. The Atari can check MLST's AERA.ver before it
   sends, to spare a long upload.
-- A new name whose file already exists, with BASE 0, is also 450.
+- A new name whose file already exists, with BASE 0, is
+  `450 already there 6`.
 - MKD makes folders: EConvert sends a folder tree as it found it.
 - RNFR/RNTO moves and renames, and keeps the id.
 - DELE moves the master to `ROOT/.aera/trash/`. RMD of a folder that isn't
@@ -158,17 +208,22 @@ A Library document whose pages were deleted or that had a PDF inserted is
 never stored from its optimised copy. The Atari sends the edit, and the Pi
 applies it to the master (decided 1 Dec 2026).
 
-1. Each inserted local PDF is sent with `STOR /.aera/edit/TOKEN-N.pdf`,
-   N = 1, 2, ... TOKEN comes from `SITE EDIT BEGIN` (`200 TOKEN`). These are
+1. `SITE EDIT BEGIN` gives the TOKEN (`200 TOKEN`). Each inserted local
+   PDF is sent with `STOR /.aera/edit/TOKEN-N.pdf`, N = 1, 2, ... These are
    originals, found by the same search as above.
-2. The page list is sent:
+2. The base and the page list:
 
-       SITE EDIT TOKEN BASE 4 /Manuals/Atari ST Internals.pdf
-       211-work 3 of 9
+       SITE BASE 4
+       200 base 4
+       PASV
+       SITE EDIT TOKEN /Manuals/Atari ST Internals.pdf
+       150 send the page list
+       (the list on the data connection, then the Atari closes it)
+       112 work 3 of 9
        226 stored 318 5 master
 
-   with the list on the data connection as text, one line for each run of
-   the new document's pages, in order:
+   The list is text, one line for each run of the new document's pages, in
+   order:
 
        M 1-2          the master's pages 1 to 2
        A1 1-3         pages 1 to 3 of the first sent file
@@ -187,6 +242,12 @@ be a package on the Pi, isn't needed. The Pi turns the list into its
 arguments. The sent files are deleted when the edit ends or the session
 closes.
 
+## A file that isn't a PDF
+
+Open (to the owner): a STOR of a file that isn't a PDF. EFTP proposes it be
+kept as a plain file, listed but not indexed or searched, with no variants;
+the other way is `553 the Library keeps PDFs`.
+
 ## What aerapdf needs (EPDF's sources, built by AERA-Gateway)
 
 - `--text`: each page's text for the index (the reader that build/pdftext
@@ -198,7 +259,8 @@ closes.
 
 ## On the Atari
 
-- `common/src/ftp.c`: EFTP's FTP client, moved to common unchanged.
+- `common/src/ftp.c`: EFTP's FTP client, in common (881ba98), with a patch to
+  read on through 1xx preliminary replies.
 - `common/src/repo.c` sits on top of it: login, the listings' facts, SEARCH,
   VARIANT, PREPARE with progress, the cache by id and version (its size in
   the INF), BASE and the 450 answer, and EDIT.
