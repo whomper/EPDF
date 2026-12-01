@@ -241,11 +241,11 @@ def run_epdf(work, machine, port, there=True):
             elif not sizes:
                 bad.append("no sizes logged")
             else:
-                # the copy is EPDF's own, beside the program (gate1.pdf or
-                # gate2.pdf), never beside the PDF (decided 8 Nov 2026: no
+                # the copy is EPDF's own, beside the program (gate1.pdf to
+                # gate8.pdf), never beside the PDF (decided 8 Nov 2026: no
                 # pre-save; File > Save Optimised... keeps it)
                 ed = os.path.join(r.hd, "EPDF")
-                copies = [os.path.join(ed, f) for f in os.listdir(ed) if re.fullmatch(r"(?i)gate[12]\.pdf", f)]
+                copies = [os.path.join(ed, f) for f in os.listdir(ed) if re.fullmatch(r"(?i)gate[1-8]\.pdf", f)]
                 if os.path.exists(os.path.join(r.hd, "DOCS", "atari")) or os.path.exists(os.path.join(r.hd, "DOCS", "ATARI")):
                     bad.append("a folder atari was made beside the PDF")
                 if len(copies) != 1:
