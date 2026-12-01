@@ -38,6 +38,7 @@ int doc_open_why(void);
    it may not be printed, or its text not copied */
 int doc_may_print(void);
 int doc_may_copy(void);
+int doc_encrypted(void);	/* page editing refused for it (decided 1 Dec 2026) */
 int doc_opening(void);
 void doc_close(void);
 int doc_is_open(void);

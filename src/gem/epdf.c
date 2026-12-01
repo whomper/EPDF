@@ -1212,14 +1212,16 @@ static void menu_states(void)
 	now[7] = z || (v && doc_pages_mode() && win_zoom_can(1));
 	now[8] = !job;
 	now[9] = v && !job && doc_may_print();	/* Print...: a document open, no job (D19), printing allowed */
-	now[10] = v && !job;			/* Insert PDF... */
+	/* page editing: not on a protected PDF (its copy would have no
+	   password: refused for now, decided 1 Dec 2026) */
+	now[10] = v && !job && !doc_encrypted();	/* Insert PDF... */
 	now[11] = v && !job && ed_changed;	/* Save: with changes */
-	now[12] = v && !job;			/* Save as... */
+	now[12] = v && !job && !doc_encrypted();	/* Save as... */
 	{
 		/* Delete page: not the only page, nor every page selected */
 		long np = doc_pages(), sel = strip_selected(NULL, np);
 
-		now[13] = v && !job && np > 1 && sel < np;
+		now[13] = v && !job && np > 1 && sel < np && !doc_encrypted();
 		{
 			/* "Delete pages" with several selected: the item's own
 			   text, the s in the padding after "page" (the key stays) */
@@ -1898,16 +1900,20 @@ static void command(int c)
 		save_optimised();
 		break;
 	case CMD_INSERT:			/* page editing (decided 29 Nov 2026) */
-		insert_pdf();
+		if (!doc_encrypted())	/* (not on a protected PDF: greyed, the keys too) */
+			insert_pdf();
 		break;
 	case CMD_SAVE:
-		save_doc(0);
+		if (!doc_encrypted())
+			save_doc(0);
 		break;
 	case CMD_SAVEAS:
-		save_doc(1);
+		if (!doc_encrypted())
+			save_doc(1);
 		break;
 	case CMD_DELPAGE:
-		delete_pages();
+		if (!doc_encrypted())
+			delete_pages();
 		break;
 	case CMD_PRINT:				/* File > Print... (decided 21 Nov 2026) */
 		if (!doc_may_print())

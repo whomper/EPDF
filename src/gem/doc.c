@@ -2208,3 +2208,10 @@ int doc_may_copy(void)
 {
 	return !doc || pdf_may_copy(doc);
 }
+
+/* the open document is encrypted (a protected PDF): no page editing yet
+   (decided 1 Dec 2026: a saved copy would have no password) */
+int doc_encrypted(void)
+{
+	return doc && doc->encrypted;
+}
