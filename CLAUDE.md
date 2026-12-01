@@ -704,6 +704,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   editing, the Gateway, translation, the network: about 62 KB) as overlays loaded when used, its design
   to the hub first (ovl.c's table of calls back into the app is the family's shape). The gate's runner
   keeps a tracked background task open: the container is reclaimed within 15 minutes of a session idle.
+  After 2.50 (for the next release; decided 30 Nov 2026): the Settings pages show the settings alone,
+  their explanations in the guide (EPDF and EConvert 16 rows); View > Pages shows the converted page and
+  the original (kept or found) is drawn only for a zoomed page (sharp_pages gone); a zoomed page's progress
+  the whole page's, band by band, never back; whole colour pages for a screen of 256 colours in its pens, 8
+  bits a pixel (CVOPT.pen_n > 16: EConvert's Faster display, the Gateway's pens=), through render.ovl's
+  pens.c (a colour near a pen is that pen: text keeps its strokes; a gradient in a few bands) and packed a
+  band at a time (deflate.c's zs_open/zs_write/zs_close, tables of about 190 KB; the page whole, 580 KB,
+  left a 4 MB Falcon's bands no room); EPDF shows a picture in pens smaller keeping each group's darkest
+  colour (dark_row: a 600-wide page at 592 lost its i's stems). Tests tests/zstream.py, tests/pages256.py.
+  Known: the showcase can't be converted with colour pages on a 4 MB Falcon under NVDI, as 2.50 (its page
+  3); such a Falcon converts through the Gateway. The Gateway's aerapdf needs src/rovl/pens.c and
+  penssoft.c for 256-colour pages (AERA-Gateway rebuilds from EPDF's sources).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
