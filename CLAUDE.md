@@ -739,6 +739,28 @@ at first. This section is kept up to date: the build, the tests, what a release 
   from natfeats.on() beside each EPDF.PRG (binary/fb/'s beside the FireBee's; EPDF_OVL=none leaves
   them out); tests/hatari/ovl.py: twice (loaded and given back, the heap's room the same), missing,
   damaged, other, memory.
+  2.51 went out on 1 Dec 2026 (v2.51 on f9cbb83d; the overlays). Then, for the next release, decided
+  1 Dec 2026, before the Library client (docs/LIBRARY.md): several documents, each in its own window
+  (the family's 3.1/3.2 through common's winset.c, AERA-Atari 03afdbe): opening a file while one is
+  shown opens another window (a command line, a drop or VA_START naming several: each its window);
+  File's Close window ^U (the last ends EPDF), Next window ^W, Quit ^Q; a Window menu after Page,
+  as EWeb's (its entries padded to a title's length when the bar is built, a name written in place,
+  the bar built again only when the windows' number changes: two builds had cost the ST's start
+  190 ms); winset_no_window's words the family's. Each file's per-document variables are marked
+  EPDOC (src/gem/epdoc.h) and kept in common link.ld's .bss.appdoc block (2,752 bytes; the picture
+  slots and the paths on each document's heap, a pointer in the block, their names macros), switched
+  by one copy out and in (epdoc_use) only between turns: 4.9 ms on ST:mono, 0.6 on Falcon-4:16;
+  make test checks the block NOBITS (common's appdoc_check.py). Each document its own reader and
+  picture stacks, pictures, text cache file (epdf.txc, epdf2.txc, ...) and edit files (edit1/2 the
+  first's, edit3/4 the second's); render.ovl kept while any document is open (doc.c's docs_open);
+  the Gateway's copies gate1-8.pdf, never one open in a window (doc_open_anywhere, epdoc's paths); a
+  conversion, a print or an edit the document's that began it (gw_owner, job_owner: its turns with
+  it current; a window closed stops its print or edit, as a quit does); the translation in flight
+  dropped when the front changes; the font, the page's lines, the page strip and Translate lay out
+  every window (relayout_all). The front window's work first; a document behind reads two slices
+  a turn when the front has none (behind_turn, "behind" lines; epdoc's behind_work flags stop it
+  once each is read). Rig tests/hatari/multiwin.py (ST:mono, Falcon-4:16: two files on the
+  command line, both read, ^W twice, ^U twice, "switches N in M ms" at the quit).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
