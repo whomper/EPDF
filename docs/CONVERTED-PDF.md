@@ -34,7 +34,7 @@ Each page dictionary has an entry `/AERA`, a dictionary:
 |---|---|
 | `/Text` | a stream (FlateDecode): the page's text as EPDF stores it (below) |
 | `/Mono` | when the batch made it (with colour only: on a page without colour): the page whole as a picture, 1 bit a pixel, as wide as EPDF's text column in a window the size of the converting machine's desktop (640 before EConvert 1.3) |
-| `/Colour` | when the batch made it: the page whole in 16 colours, 4 bits a pixel, as wide as `/Mono` |
+| `/Colour` | when the batch made it: the page whole in colour, as wide as `/Mono`: 16 colours, 4 bits a pixel, or, made for a screen of 256 colours (Optimise for: Faster display), in that screen's pens, 8 bits a pixel |
 | `/Double` | where the converting machine had the memory: `/Mono` at twice its width, shown when the page is clicked in View > Pages |
 | `/Translation` | in a translated file (the catalog's `/AERA /Translate`): a stream (FlateDecode), the page's text translated into `/To` (below) |
 | `/From` | in a translated file: the language the page's text was in, a name as `/To`'s; `/Same` when it was in `/To` already (then the page has no `/Translation`, and `/Text` is shown) |
@@ -105,7 +105,11 @@ picture itself as before. Another viewer ignores the key.
 ### Whole pages
 
 `/Mono` is `/DeviceGray`, 1 bit a pixel (0 black), dithered, FlateDecode. `/Colour` is `/Indexed /DeviceRGB 15`,
-4 bits a pixel, with the page's own 16 colours, FlateDecode. Both are 640 pixels wide. Their height follows
+4 bits a pixel, with the page's own 16 colours, FlateDecode; made for a screen of more than 16 pens (the
+converter given them: EConvert's Faster display on its own screen, the Gateway's `pens=` for EPDF's), it is
+`/Indexed /DeviceRGB 255` (or the pens' count less one) in those pens, 8 bits a pixel: a colour near a pen
+is that pen, the colours between them diffused, so text keeps its strokes (decided 30 Nov 2026). EPDF copies
+such a page as it is where the screen's pens are the same, and fits its colours as any picture's elsewhere. Both are 640 pixels wide. Their height follows
 the page's shape (an A4 page 905 rows).
 
 EPDF shows them with View > Pages, one page after another. The menu item is greyed out for a file without
@@ -161,13 +165,15 @@ pages has no catalog `/AERA`.
   them, and it decodes no JPEG unless the batch chose `/Photos /JPEG`. A picture's `/AERAShown` copy made
   for its screen (Faster display) it copies as it is, with no dither.
 - It draws the badge on each page's heading line.
-- With View > Pages it shows `/Colour` on a screen with 16 colours or more, else `/Mono`.
+- With View > Pages it shows `/Colour` on a screen with 16 colours or more, else `/Mono`. It draws a page
+  from the original (the file `/Source` names, or the kept `/Original`) only when the page is zoomed
+  (decided 30 Nov 2026).
 - With View > Translate ticked and the file's `/Translate /To` its target, it shows each page's
   `/Translation` in the text view (`/Text` where the page is `/Same` or has none).
 
 ## Versions
 
 Version 1 is this document; `/Original`, `/AERARotate` and a page's own `/Source` were added to it on 29 Nov
-2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026
+2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), `/Translate`, `/Translation` and `/From` on 8 Nov 2026
 (a reader that doesn't know them shows `/Text`, as before). A later version adds keys. A reader of version 1 ignores keys it doesn't know,
 and a file whose `/Version` it doesn't know is read as a standard PDF.
