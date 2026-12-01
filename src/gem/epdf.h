@@ -152,6 +152,10 @@ void doc_set_pages(int on);
 /* textwin.c: the window */
 int win_open(short x, short y, short w, short h);
 void win_close(void);
+/* several documents (epdoc.h): the window's handle changed when it was
+   made again (a zoom; -1 none), and a closed document's title given back */
+extern void (*win_handle_moved)(short was, short now);
+void win_doc_free(void);
 short win_handle(void);
 int win_iconified(void);
 int win_rows(void);

@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "epdoc.h"
+#include "winset.h"
 #include "tos.h"
 #include "gemui.h"
 #include "dialog.h"
@@ -76,7 +78,9 @@ static unsigned short gate_port = GATE_PORT;
 /* Settings' Gateway page (decided 20 Nov 2026: by default as before it) */
 static GWCONV gwc = { GWP_AUTO, 0, 1, GWV_STRIP, 0 };
 static char open_dir[160] = "";		/* where Open looks first (FOLDER=) */
-static int find_dir;			/* a search runs: 1 forwards, -1 back; 0 none */
+static int find_dir EPDOC;			/* a search runs: 1 forwards, -1 back; 0 none */
+static EPDOC_T *gw_owner;		/* the document the Gateway's conversion is of (several documents) */
+static EPDOC_T *job_owner;		/* the one a print or a page edit is of */
 static void menu_states(void);
 static int menus_due;			/* menu_states() in the next idle turn */
 static void command(int c);
@@ -287,7 +291,7 @@ static void ed_forget(int all);
 static void ed_reset(void);
 static int ed_quiet;
 
-static void open_doc(const char *p)
+static void open_here(const char *p)
 {
 	if (!ed_may_close())
 		return;
@@ -295,14 +299,31 @@ static void open_doc(const char *p)
 		ed_reset();
 		ed_forget(0);
 	}
-	gw_stop();			/* (another document's conversion: given up) */
+	if (gw_owner == epdoc_current()) {
+		gw_stop();		/* (this window's old document's conversion: given up) */
+		gw_owner = NULL;
+	}
 	win_zoom_end();
 	win_zoom_forget();
 	copy_end(NULL);			/* a copy of the old document's text: given up */
 	tr_stop();			/* (the old document's page under translation) */
-	if (doc_open(p, win_cols(), lines_mode, cache_path) != 0) {
-		open_failed();
-		return;
+	{
+		/* each document its own text cache file (several documents):
+		   epdf.txc the first's, epdf2.txc, epdf3.txc, ... the others' */
+		char cp[sizeof cache_path];
+		int k = epdoc_number(epdoc_current());
+
+		snprintf(cp, sizeof cp, "%s", cache_path);
+		if (k > 1) {
+			char *dot = strrchr(cp, '.');
+
+			if (dot && strlen(cp) + 2 < sizeof cp)
+				snprintf(dot, sizeof cp - (size_t)(dot - cp), "%d.txc", k);
+		}
+		if (doc_open(p, win_cols(), lines_mode, cp) != 0) {
+			open_failed();
+			return;
+		}
 	}
 	gw_forget(p);			/* (the Gateway's copies but the one open: never kept) */
 	find_dir = 0;
@@ -312,6 +333,237 @@ static void open_doc(const char *p)
 	menu_states();
 	win_layout();
 	win_draw_all();
+}
+
+/* ---------------------------------------------------------------- several documents
+
+   Each document in a window of its own (decided 1 Dec 2026; the family's
+   3.1 and 3.2 through common's winset.c): opening a file while one is shown
+   opens another window; ^U closes the one in front (the last: EPDF ends),
+   ^W brings the next forward, the Window menu lists them. The one in front
+   is the current document (epdoc.h): its state in the variables, the keys,
+   the menus and the commands its; a message for another window is done with
+   that window's document current for the time it takes. */
+static WINSET wins;
+static char win_text[WIN_MENU][WINSET_TITLE];
+static void *win_listed[WIN_MENU];
+static short win_ticked = -1;		/* the Window menu's entry ticked */
+static void menu_rebuild(void);
+
+static const char *win_title_of(void *d)
+{
+	return epdoc_title(d);
+}
+
+/* the document in front made current (the menus its) */
+static void use_front(void)
+{
+	EPDOC_T *d = winset_front(&wins);
+
+	if (d && d != epdoc_current()) {
+		tr_stop();		/* (the page being translated is the old front's: its own again when it comes back) */
+		epdoc_use(d);
+		menus_due = 1;
+		log_event("front", epdoc_title(d), NULL);
+	}
+}
+
+/* textwin.c's: a window made again (a zoom) has a new handle */
+static void handle_moved(short was, short now)
+{
+	void *d = winset_find(&wins, was);
+
+	winset_remove(&wins, was);
+	if (d && now >= 0)
+		winset_add(&wins, now, d);
+}
+
+/* the Window menu as the windows are: their titles, the front one ticked */
+static void wins_menu(void)
+{
+	int front = -1, changed = 0, n, i;
+
+	if (!has_menu)
+		return;
+	epdoc_set_title(epdoc_current(), doc_is_open() || doc_opening() ? doc_name() : "");
+	n = winset_menu(&wins, menu_win_items, win_text, win_listed, WIN_MENU, CMD_WIN, win_title_of, &front, &changed);
+	if (changed) {
+		menu_rebuild();
+		win_ticked = -1;
+	}
+	for (i = 0; i < n; i++) {
+		short o = mbar_object(&menu, CMD_WIN + i);
+
+		if (o < 0)
+			continue;
+		if (!win_listed[i])	/* ("No window": greyed) */
+			menu.tree[o].ob_state |= DISABLED;
+		if (i == front && win_ticked != i)
+			menu_icheck(menu.tree, o, 1);
+		else if (i != front && i == win_ticked)
+			menu_icheck(menu.tree, o, 0);
+	}
+	win_ticked = (short)front;
+}
+
+/* a window for another document, opened in front of the one there and
+   made current; 0 when there's no memory or the AES has no window (the
+   one in front as it was, said so) */
+static int new_window(void)
+{
+	EPDOC_T *was = epdoc_current(), *d;
+	short x, y, w, h;
+
+	win_where(&x, &y, &w, &h);	/* (the one in front's place, a step down and right) */
+	if (!(d = epdoc_new())) {
+		alert(1, "[1][Not enough memory to open another document.][ OK ]");
+		return 0;
+	}
+	if (w > 0) {
+		/* a step down and right, as much smaller where it would go past
+		   the desktop (the windows cascade: each one's title bar seen) */
+		x += gl_wchar * 2;
+		y += gl_hchar + 3;
+		if (x + w > desk_x + desk_w)
+			w = (short)(desk_x + desk_w - x);
+		if (y + h > desk_y + desk_h)
+			h = (short)(desk_y + desk_h - y);
+		if (w < gl_wchar * 30 || h < gl_hchar * 8) {
+			x = desk_x;	/* (too small: the first place again) */
+			y = desk_y;
+			w = desk_w;
+			h = desk_h;
+		}
+	}
+	if (win_open(x, y, w, h) < 0) {
+		win_doc_free();
+		epdoc_free(d);
+		epdoc_use(was);
+		winset_no_window("EPDF");
+		return 0;
+	}
+	if (winset_add(&wins, win_handle(), d) < 0) {
+		win_close();
+		win_doc_free();
+		epdoc_free(d);
+		epdoc_use(was);
+		alert(1, "[1][Not enough memory to open another document.][ OK ]");
+		return 0;
+	}
+	log_event("window-new", NULL, NULL);
+	return 1;
+}
+
+/* a file the user opens (Open..., a drop, VA_START, the command line):
+   in the window shown when it has no document, else in a new one */
+static void open_doc(const char *p)
+{
+	if ((doc_is_open() || doc_opening()) && !new_window())
+		return;
+	open_here(p);
+	wins_menu();
+}
+
+/* each file a VA_START string names (a command line, a drop, another
+   program's), in turn: the first in the window with no document, the rest
+   each in a new one */
+static void open_docs(const char *list)
+{
+	char f[256];
+
+	while ((list = av_arg(list, f, sizeof f)) != NULL && !quit_now)
+		open_doc(f);
+}
+
+static void copy_end(const char *say);
+static void ed_close_file(void);
+static void ed_stop_now(void);
+
+/* document d's window closed (its closer, ^U, the Window menu's): asked
+   first when it has changes; the last one's closing ends EPDF. 1 when it
+   closed */
+static int close_window(EPDOC_T *d)
+{
+	EPDOC_T *was = epdoc_current();
+
+	epdoc_use(d);
+	if (!ed_may_close()) {
+		epdoc_use(was);
+		return 0;
+	}
+	if (winset_count(&wins) <= 1) {
+		quit_now = 1;		/* (the last window: EPDF ends, 3.2) */
+		return 1;
+	}
+	if (gw_owner == d) {
+		gw_stop();		/* (its conversion given up) */
+		gw_owner = NULL;
+	}
+	if (job_owner == d) {
+		/* its print or page edit stopped, as at a quit */
+		if (prjob_on()) {
+			prjob_stop();
+			while (prjob_on())
+				prjob_slice(50);
+		}
+		ed_stop_now();
+		job_owner = NULL;
+	}
+	win_zoom_end();
+	win_zoom_forget();
+	copy_end(NULL);
+	tr_stop();
+	ed_close_file();
+	ed_forget(0);
+	doc_close();
+	winset_remove(&wins, win_handle());
+	win_close();
+	win_doc_free();
+	epdoc_free(d);
+	log_event("window-closed", NULL, NULL);
+	use_front();
+	if (!epdoc_current()) {	/* (another program's window in front: the last of EPDF's) */
+		EPDOC_T *f = winset_count(&wins) ? winset_front(&wins) : NULL;
+
+		if (f)
+			epdoc_use(f);
+	}
+	menus_due = 1;
+	wins_menu();
+	return 1;
+}
+
+/* a setting every window shows (the font, the page's lines, the page
+   strip, Translate): each window laid out and drawn again, its own
+   document current for it; the one in front last */
+static void relayout_all(void)
+{
+	EPDOC_T *front = epdoc_current();
+	int i;
+
+	for (i = winset_count(&wins) - 1; i >= 0; i--)
+		if (wins.w[i].app != front) {
+			epdoc_use(wins.w[i].app);
+			win_layout();
+			win_draw_all();
+		}
+	epdoc_use(front);
+	win_layout();
+	win_draw_all();
+}
+
+/* ^Q, AP_TERM: each document with changes asked first; 1 when all may close */
+static int all_may_close(void)
+{
+	EPDOC_T *was = epdoc_current();
+	int i, ok = 1;
+
+	for (i = 0; ok && i < winset_count(&wins); i++) {
+		epdoc_use(wins.w[i].app);
+		ok = ed_may_close();
+	}
+	epdoc_use(was);
+	return ok;
 }
 
 static int settings_dialog(void);
@@ -331,6 +583,8 @@ static void gateway_begin(void)
 	r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
 	if (r == GW_NO_ADDRESS && settings_dialog())
 		r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
+	if (r == GW_STARTED)
+		gw_owner = epdoc_current();	/* (its copy opens in this document's window) */
 	if (r == GW_NO_NETWORK)
 		alert(1, "[1][The Gateway is reached through STinG, MiNTnet or MagiC-Net, and none of them is running.][ OK ]");
 	else if (r == GW_NO_MEMORY)
@@ -346,17 +600,25 @@ static void gateway_end(void)
 	int r = gw_result(copy, sizeof copy, why, sizeof why);
 	char q[8];
 
+	if (r != 0)
+		gw_owner = NULL;
+
 	menus_due = 1;			/* (D19: the commands back after the conversion) */
 	snprintf(q, sizeof q, "%d", r);
 	log_event("gateway-done", q, NULL);
-	if (r == 0) {
+	if (r == 0 && gw_owner) {
 		char src[256];
+		EPDOC_T *was = epdoc_current();
 
 		snprintf(src, sizeof src, "%s", gw_source());
-		open_doc(copy);
+		epdoc_use(gw_owner);	/* (in the window of the document converted) */
+		open_here(copy);
 		if (doc_is_open() || doc_opening())
 			doc_set_original(src);	/* (its name the PDF's: the copy is EPDF's own) */
 		win_title();
+		gw_owner = NULL;
+		epdoc_use(was);
+		wins_menu();
 	}
 	else if (r == -3)
 		alert(1, "[1][The Gateway at %.24s doesn't answer. Check that it is on and that the PDF converter is installed on it.][ OK ]",
@@ -481,15 +743,16 @@ static void save_optimised(void)
    under the document's own name. Save writes it over the document, Save
    as... where the user says (a copy to NAME.PD$ there, renamed over it once
    nothing has it open); closing or quitting with changes asks first */
-static char ed_origin[200];		/* the document's own path while an edit file is open */
-static char ed_title[64];
-static int ed_changed, ed_next;
-static int ed_after;			/* what the job's end does (ED_THEN_*) */
-static long ed_page;			/* the page shown after an edit */
-static char ed_file[200], ed_target[200], ed_tmp[200];
+static char ed_origin[200] EPDOC;		/* the document's own path while an edit file is open */
+static char ed_title[64] EPDOC;
+static int ed_changed EPDOC;
+static int ed_next EPDOC;		/* (each document's own pair: ed_path) */
+static int ed_after EPDOC;			/* what the job's end does (ED_THEN_*) */
+static long ed_page EPDOC;			/* the page shown after an edit */
+static EPDOC char ed_file[200], ed_target[200], ed_tmp[200];
 enum { ED_THEN_OPEN = 1, ED_THEN_SAVED };
 
-static void open_doc(const char *p);
+static void open_here(const char *p);
 
 static int ed_busy(void)
 {
@@ -503,16 +766,24 @@ static void ed_reset(void)
 	ed_title[0] = 0;
 }
 
-/* the next edit file's path: beside the program, the one not open */
+/* the next edit file's path: beside the program, the one not open; each
+   document its own pair (several documents, epdoc.h): edit1.pdf and
+   edit2.pdf the first's, edit3.pdf and edit4.pdf the second's, ... */
+static int ed_base(void)
+{
+	return (epdoc_number(epdoc_current()) - 1) * 2;
+}
+
 static void ed_path(char *p, size_t n)
 {
 	ed_next = ed_next == 1 ? 2 : 1;
-	snprintf(p, n, "%s%sedit%d.pdf", start_dir, start_dir[0] ? "\\" : "", ed_next);
+	snprintf(p, n, "%s%sedit%d.pdf", start_dir, start_dir[0] ? "\\" : "", ed_base() + ed_next);
 }
 
 /* an edit made since the start: edit1.pdf or edit2.pdf may be there (a
    run without one asks GEMDOS nothing of them: files.py's budget, 6.5) */
 static int ed_made;
+#define ED_MOST 16			/* (the edit files of eight documents) */
 
 static void ed_forget(int all)
 {
@@ -521,11 +792,19 @@ static void ed_forget(int all)
 
 	if (!ed_made)
 		return;
-	for (k = 1; k <= 2; k++) {
+	/* this document's pair; at the end (all) every document's */
+	for (k = all ? 1 : ed_base() + 1; k <= (all ? ED_MOST : ed_base() + 2); k++) {
 		snprintf(p, sizeof p, "%s%sedit%d.pdf", start_dir, start_dir[0] ? "\\" : "", k);
 		if (all || strcasecmp(p, doc_is_open() ? doc_path() : ""))
 			pf_remove(p);
 	}
+}
+
+/* an edit file open (the document's changes): closed before it is removed */
+static void ed_close_file(void)
+{
+	if (ed_origin[0])
+		doc_close();
 }
 
 /* the document's own path and name (the edit file's are EPDF's) */
@@ -760,7 +1039,7 @@ static void ed_ended(int r, const char *why)
 
 		snprintf(was, sizeof was, "%s", doc_path());
 		ed_quiet = 1;
-		open_doc(ed_file);
+		open_here(ed_file);
 		ed_quiet = 0;
 		doc_set_name(ed_title);
 		ed_changed = 1;
@@ -781,7 +1060,7 @@ static void ed_ended(int r, const char *why)
 			snprintf(a, sizeof a, "[1][%.40s can't be replaced.][ OK ]", ed_target);
 			alert(1, a);
 			ed_quiet = 1;
-			open_doc(cur);
+			open_here(cur);
 			ed_quiet = 0;
 			if (ed_title[0])
 				doc_set_name(ed_title);
@@ -795,7 +1074,7 @@ static void ed_ended(int r, const char *why)
 		ed_title[0] = 0;
 		ed_changed = 0;
 		ed_quiet = 1;
-		open_doc(ed_target);
+		open_here(ed_target);
 		ed_quiet = 0;
 		doc_want(ed_page);
 		win_goto_page(ed_page);
@@ -808,6 +1087,22 @@ static void ed_ended(int r, const char *why)
 
 /* closing the document (a quit, another opened) with changes: asked
    first. 1 go on (saved, or not wanted), 0 stay */
+/* a page edit or save under way stopped (a window closed, the end): only
+   its file removed */
+static void ed_stop_now(void)
+{
+	char why[96];
+	int r = 0;
+
+	if (!edjob_on())
+		return;
+	edjob_stop();
+	while (edjob_on() && !(r = edjob_slice(50, why, (int)sizeof why)))
+		;
+	ed_after = ED_THEN_OPEN;
+	ed_ended(r ? r : ED_STOPPED, why);
+}
+
 static int ed_may_close(void)
 {
 	char a[160];
@@ -843,19 +1138,23 @@ static int ed_may_close(void)
 /* ---------------------------------------------------------------- the selection, Find, Copy */
 
 static char find_text[65];
-static long find_page, find_from;	/* where it goes on */
-static long find_left;			/* pages it may still look at */
+static EPDOC long find_page, find_from;	/* where it goes on */
+static long find_left EPDOC;			/* pages it may still look at */
 
 /* Copy and Find next greyed where they can't be used (the guidelines, 4.4);
    an item's menu_ienable only when its state changes (an AES call each, on
    every step of a selection dragged) */
+/* what the menu tree shows (menu_states: set only when it changes); -1 not
+   known (a tree just built: menu_rebuild) */
+static signed char ms_was[14] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+static signed char ms_tick = -1, ms_ztick = -1, ms_plural = -1;
+
 static void menu_states(void)
 {
 	static const short cmd[14] = { CMD_COPY, CMD_SELALL, CMD_FIND, CMD_FINDNEXT, CMD_FINDPREV, CMD_PAGES,
 				       CMD_SAVEOPT, CMD_ZOOMTOGGLE, CMD_OPEN, CMD_PRINT,
 				       CMD_INSERT, CMD_SAVE, CMD_SAVEAS, CMD_DELPAGE };
-	static signed char was[14] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
-	static signed char tick = -1, ztick = -1;
+	signed char *was = ms_was;
 	DOCVIEW *v = doc_view();
 	signed char now[14], z;
 	/* a job the user started (a copy, a search, the Gateway's conversion):
@@ -888,15 +1187,14 @@ static void menu_states(void)
 		{
 			/* "Delete pages" with several selected: the item's own
 			   text, the s in the padding after "page" (the key stays) */
-			static signed char plural = -1;
 			signed char want = sel >= 2;
 
-			if (want != plural) {
+			if (want != ms_plural) {
 				char *t = (char *)menu.tree[mbar_object(&menu, CMD_DELPAGE)].ob_spec, *q = t ? strstr(t, "Delete page") : NULL;
 
 				if (q && (q[11] == ' ' || q[11] == 's') && q[12] == ' ')
 					q[11] = want ? 's' : ' ';
-				plural = want;
+				ms_plural = want;
 			}
 		}
 	}
@@ -910,15 +1208,53 @@ static void menu_states(void)
 			*st = (unsigned short)(now[i] ? *st & ~DISABLED : *st | DISABLED);
 			was[i] = now[i];
 		}
-	if (doc_pages_mode() != tick) {
-		tick = (signed char)doc_pages_mode();
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_PAGES), tick);
-		log_event("pages-tick", tick ? "1" : "0", NULL);	/* (the rigs: prepared.py) */
+	if (doc_pages_mode() != ms_tick) {
+		ms_tick = (signed char)doc_pages_mode();
+		menu_icheck(menu.tree, mbar_object(&menu, CMD_PAGES), ms_tick);
+		log_event("pages-tick", ms_tick ? "1" : "0", NULL);	/* (the rigs: prepared.py) */
 	}
-	if (z != ztick) {
-		ztick = z;
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_ZOOMTOGGLE), ztick);
+	if (z != ms_ztick) {
+		ms_ztick = z;
+		menu_icheck(menu.tree, mbar_object(&menu, CMD_ZOOMTOGGLE), ms_ztick);
 	}
+}
+
+/* the settings' ticks, on a tree just built (unticked as built: an AES
+   call less each, 15 ms of an ST's start) */
+static void menu_ticks(void)
+{
+	menu_icheck(menu.tree, mbar_object(&menu, CMD_LINES), lines_mode);
+	if (strip_on())
+		menu_icheck(menu.tree, mbar_object(&menu, CMD_STRIP), 1);
+	menu_icheck(menu.tree, mbar_object(&menu, CMD_GATEWAY), gw_on);
+	menu_icheck(menu.tree, mbar_object(&menu, CMD_TRANSLATE), tr_on());
+	if (log_on)
+		menu_icheck(menu.tree, mbar_object(&menu, CMD_LOG), 1);
+}
+
+/* the menu bar made again (the Window menu's entries changed: a window
+   opened or closed, a document's name), its ticks and states as they were;
+   the old one kept when there's no room for the new */
+static void menu_rebuild(void)
+{
+	MBAR old = menu;
+
+	if (!has_menu || menu_build(&menu, gl_wchar, gl_hchar, scr_w, scr_h) != 0) {
+		menu = old;
+		return;
+	}
+	menu_bar(old.tree, 0);
+	if (!menu_bar(menu.tree, 1)) {
+		mbar_free(&menu);
+		menu = old;
+		menu_bar(menu.tree, 1);
+		return;
+	}
+	mbar_free(&old);
+	memset(ms_was, -1, sizeof ms_was);
+	ms_tick = ms_ztick = ms_plural = -1;
+	menu_ticks();
+	menu_states();
 }
 
 static void select_span(long p0, long o0, long p1, long o1)
@@ -1044,7 +1380,7 @@ static struct {
 	unsigned long said;		/* tos_ms() when the progress was last shown */
 	char *piece;			/* a step's text, line ends made CR LF: COPY_STEP * 2 + 2 bytes,
 					   taken while a copy goes on (not resident: 1 Nov 2026) */
-} cp;
+} cp EPDOC;
 
 /* a job the user started runs: a copy, a search, the Gateway's conversion */
 static int job_running(void)
@@ -1570,8 +1906,7 @@ static void command(int c)
 		if (has_menu)
 			menu_icheck(menu.tree, mbar_object(&menu, CMD_TRANSLATE), tr_on());
 		log_event("translate", tr_on() ? "on" : "off", tr_to());
-		win_layout();
-		win_draw_all();
+		relayout_all();
 		break;
 	case CMD_GATEWAY:
 		gw_on = !gw_on;
@@ -1590,10 +1925,18 @@ static void command(int c)
 		settings_dialog();
 		font_touch();
 		break;
-	case CMD_CLOSE:
+	case CMD_CLOSE:		/* ^U: the window in front (the last: EPDF ends, 3.2) */
+		close_window(epdoc_current());
+		break;
 	case CMD_QUIT:
-		if (ed_may_close())	/* (changes: asked first) */
+		if (all_may_close())	/* (changes: asked first, each document's) */
 			quit_now = 1;
+		break;
+	case CMD_NEXTWIN:		/* ^W: the next window (one window: nothing, 3.2) */
+		if (winset_next(&wins)) {
+			use_front();
+			wins_menu();
+		}
 		break;
 	case CMD_KEYS:
 		keys_dialog();
@@ -1640,8 +1983,7 @@ static void command(int c)
 		log_event("dialog", "font", NULL);	/* the rigs type into it once it is open */
 		if (font_dialog()) {
 			setting("FONT", font_setting(), "the text's font and its size: \"System font,16\", or a fixed-width GDOS font's name and points");
-			win_layout();
-			win_draw_all();
+			relayout_all();
 		}
 		break;
 	case CMD_PAGES:
@@ -1665,8 +2007,7 @@ static void command(int c)
 			menu_icheck(menu.tree, mbar_object(&menu, CMD_STRIP), strip_on());
 		setting("PAGESTRIP", strip_on() ? "1" : "0", "1: the page strip, the pages' column at the window's left; 0: none");
 		log_event("pagestrip", strip_on() ? "1" : "0", NULL);
-		win_layout();
-		win_draw_all();
+		relayout_all();
 		break;
 	case CMD_LINES:
 		lines_mode = !lines_mode;
@@ -1674,8 +2015,7 @@ static void command(int c)
 			menu_icheck(menu.tree, mbar_object(&menu, CMD_LINES), lines_mode);
 		snprintf(n, sizeof n, "%d", lines_mode);
 		setting("LINES", n, "1: each line as it is on the page; 0: the paragraphs joined and wrapped to the window");
-		win_layout();
-		win_draw_all();
+		relayout_all();
 		break;
 	default:
 		break;
@@ -1980,8 +2320,8 @@ static void key(short kstate, short k)
 		case 0x18: command(CMD_OPEN); return;		/* ^O */
 		case 0x19: command(CMD_PRINT); return;		/* ^P */
 		case 0x33: command(CMD_SETTINGS); return;	/* ^, */
-		case 0x16: command(CMD_CLOSE); return;		/* ^U: one window, so quit (3.2) */
-		case 0x11: return;				/* ^W: one window, so nothing */
+		case 0x16: command(CMD_CLOSE); return;		/* ^U: the window in front (3.2) */
+		case 0x11: command(CMD_NEXTWIN); return;	/* ^W: the next window (3.2) */
 		case 0x10: command(CMD_QUIT); return;		/* ^Q */
 		case 0x1f: command(shift(kstate) ? CMD_SAVEAS : CMD_SAVE); return;	/* ^S, Shift+^S */
 		case 0x2e: command(CMD_COPY); return;		/* ^C */
@@ -2053,9 +2393,9 @@ static void message(const short *msg)
 	switch (av_message(msg, &s)) {
 	case AV_START:			/* a file, or nothing: the window to the front */
 		if (av_arg(s, f, sizeof f))
-			open_doc(f);
+			open_docs(s);	/* (each file named, in a window of its own) */
 		else if (win_handle() >= 0)
-			wind_set(win_handle(), WF_TOP, win_handle(), 0, 0, 0);
+			wind_set(win_handle(), WF_TOP, win_handle(), 0, 0, 0);	/* (the one in front: EPDF's front) */
 		return;
 	case AV_NONE:
 		break;
@@ -2068,29 +2408,63 @@ static void message(const short *msg)
 
 		if (r != DD_NONE) {
 			if (r == DD_FILES && av_arg(d.data, f, sizeof f))
-				open_doc(f);
+				open_docs(d.data);
 			dd_done(&d);
 			return;
 		}
 	}
-	if (win_message(msg)) {
-		if (msg[0] == WM_CLOSED && ed_may_close())
-			quit_now = 1;
-		return;
+	/* a window's message: done with that window's document current
+	   (several documents, epdoc.h); then the one in front current again */
+	if (msg[0] >= WM_REDRAW && msg[0] <= WM_ALLICONIFY) {
+		EPDOC_T *d = winset_find(&wins, msg[3]);
+
+		if (d) {
+			EPDOC_T *was = epdoc_current();
+
+			epdoc_use(d);
+			if (msg[0] == WM_CLOSED) {
+				if (!close_window(d))
+					epdoc_use(was);
+				return;
+			}
+			win_message(msg);
+			if (msg[0] == WM_TOPPED)
+				winset_topped(&wins, msg[3]);
+			else
+				epdoc_use(was);
+			use_front();
+			if (msg[0] == WM_TOPPED || msg[0] == WM_NEWTOP || msg[0] == WM_ONTOP)
+				wins_menu();
+			return;
+		}
 	}
 	switch (msg[0]) {
 	case MN_SELECTED:
-		command(mbar_command(&menu, msg[4]));
-		menu_tnormal(menu.tree, msg[3], 1);
-		break;
-	case WM_CLOSED:
-		if (ed_may_close())
-			quit_now = 1;
+		{
+			int c = mbar_command(&menu, msg[4]);
+
+			menu_tnormal(menu.tree, msg[3], 1);
+			if (c >= CMD_WIN && c < CMD_WIN + WIN_MENU) {
+				/* the Window menu: that document's window in front */
+				EPDOC_T *d = win_listed[c - CMD_WIN];
+				int i;
+
+				for (i = 0; d && i < winset_count(&wins); i++)
+					if (wins.w[i].app == d) {
+						wind_set(wins.w[i].h, WF_TOP, 0, 0, 0, 0);
+						winset_topped(&wins, wins.w[i].h);
+						break;
+					}
+				use_front();
+				wins_menu();
+			} else
+				command(c);
+		}
 		break;
 	case AP_TERM:
 		/* a shutdown (MiNT, MagiC) with changes: asked as at a quit; on
 		   Cancel the shutdown stopped (AP_TFAIL: the AES waits for it) */
-		if (ed_may_close())
+		if (all_may_close())
 			quit_now = 1;
 		else {
 			short m[8] = { 51, 0, 0, 0, 0, 0, 0, 0 };	/* AP_TFAIL, no error */
@@ -2171,9 +2545,9 @@ static void crash_quit(const char *what)
 }
 
 /* the reading on for a piece of the slice; a page it finished shown */
-static long arrived = -1;		/* a page read, its rows still to draw */
-static long arrived_pic = -1;		/* a picture made, its rows still to draw */
-static long rows_pic = -1, rows_from, rows_to;	/* a picture being made: its new rows, to draw */
+static long arrived EPDOC;		/* a page read, its rows still to draw */
+static long arrived_pic EPDOC;		/* a picture made, its rows still to draw */
+static EPDOC long rows_pic, rows_from, rows_to;	/* a picture being made: its new rows, to draw */
 static int pic_turn;			/* pictures and pages take turns */
 static int gw_turn;			/* the Gateway's exchange and the reading take turns */
 static int tr_turn;			/* and the translation */
@@ -2203,6 +2577,44 @@ static int read_on(void)
 	return 1;
 }
 
+/* a document behind the front window, its reading on for a turn of its
+   own when the one in front has nothing to do (decided 1 Dec 2026: the
+   front window's work first, the others when idle): the turn's whole, so a
+   switch (epdoc.h: the block out and in, twice) comes once a turn at most,
+   and none once each has read all it has */
+static EPDOC_T *last_behind;
+
+static void behind_turn(EPDOC_T *d)
+{
+	EPDOC_T *front = epdoc_current();
+	unsigned long t0;
+	int more, said = 0;
+	char m[24];
+
+	t0 = tos_ms();
+	epdoc_use(d);
+	bg_begin();
+	do {
+		if (read_on()) {
+			if (arrived >= 0) {
+				win_page_ready(arrived);	/* (its window drawn as the page comes, behind or not) */
+				win_info();
+				arrived = -1;
+			} else
+				said = 1;	/* (opened, or not: its title) */
+		}
+	} while (doc_pending() && bg_more());
+	more = doc_pending() || arrived >= 0;
+	epdoc_use(front);
+	epdoc_set_behind_work(d, more);
+	last_behind = d;
+	menus_due = 1;			/* (the one in front's again) */
+	if (said)
+		wins_menu();
+	snprintf(m, sizeof m, "%lu ms %d", tos_ms() - t0, more);
+	log_event("behind", epdoc_title(d), m);
+}
+
 /* main to the compiler (its code as before), app_main to the linker: common's
    cpucheck.c (cpucheck_cf.S in the FireBee's edition) is the program's main
    and calls this after its check (fbalert.c's alerts) */
@@ -2219,6 +2631,10 @@ int main(void)
 	   with NVDI needs room to save the screen under a menu's drop-down,
 	   and 0.5's first candidate left too little (the hub's acc_all) */
 	heap_grain = 64L * 1024;
+	/* the first document's state (epdoc.h): its window's first values,
+	   before anything looks at them */
+	if (!epdoc_new())
+		return 1;
 	ap_id = appl_init();
 	if (ap_id < 0)
 		return 1;
@@ -2327,15 +2743,8 @@ int main(void)
 			snprintf(m, sizeof m, "%ld", (long)Malloc(-1L) / 1024);
 			log_event("menu-bar-failed", m, NULL);
 		}
-		if (has_menu) {
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_LINES), lines_mode);
-			if (strip_on())		/* (unticked as built: an AES call less, 15 ms of an ST's start) */
-				menu_icheck(menu.tree, mbar_object(&menu, CMD_STRIP), 1);
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_GATEWAY), gw_on);
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_TRANSLATE), tr_on());
-			if (log_on)
-				menu_icheck(menu.tree, mbar_object(&menu, CMD_LOG), 1);
-		}
+		if (has_menu)
+			menu_ticks();
 		menu_states();
 	}
 	/* the arrow: the desktop leaves the busy bee it showed while EPDF
@@ -2344,13 +2753,16 @@ int main(void)
 	if (win_open(x, y, w, h) != 0) {
 		alert(1, "[3][No window is free.|Close one and start EPDF again.][ OK ]");
 		quit_now = 1;
-	}
+	} else if (winset_add(&wins, win_handle(), epdoc_current()) < 0)
+		quit_now = 1;	/* (no memory for a few bytes: as if no window) */
+	win_handle_moved = handle_moved;
+	wins_menu();
 	cmd = av_command();
 	if (!quit_now && cmd[0]) {
 		char f[256];
 
 		if (av_arg(cmd, f, sizeof f))
-			open_doc(f);
+			open_docs(cmd);	/* (several files dropped on EPDF's icon: each its window) */
 	}
 	crash_offer("EPDF", "next to EPDF.PRG");
 	log_event("started", app_version, NULL);
@@ -2378,16 +2790,24 @@ int main(void)
 		int strip_now;
 		int pending = doc_pending() || find_dir || doc_pic_busy() || pics_waiting() || cp.on || gw_busy() ||
 			      tr_busy() || ljob_on || prjob_on() || edjob_on();
+		/* a document behind with reading left (several documents) */
+		EPDOC_T *behind = winset_count(&wins) > 1 ? epdoc_next_with_work(last_behind, epdoc_current()) : NULL;
 
 		if (!pending)
 			epovl_idle();	/* (epdfedit.ovl given back once its job is over) */
+		/* a print or an edit is the document's that began it (several
+		   documents): its turns with that one current */
+		if (!prjob_on() && !edjob_on())
+			job_owner = NULL;
+		else if (!job_owner)
+			job_owner = epdoc_current();
 		progress();
 
 		/* the sliders after a scroll, once no key waits; the reading
 		   on while nothing else does */
 		strip_now = strip_turn_due() && !win_iconified();	/* the page strip's cells, a turn each */
 		if (win_sliders_due() || menus_due || pending || arrived >= 0 || arrived_pic >= 0 || rows_pic >= 0 ||
-		    win_progress_due() || win_ahead_due() || strip_now || about_due)
+		    win_progress_due() || win_ahead_due() || strip_now || about_due || behind)
 			flags |= MU_TIMER;
 		/* no pace while the picture on the page in view is made: the
 		   user waits for it, as for its rows (a scan's row is 30 ms on
@@ -2395,7 +2815,7 @@ int main(void)
 		   left it a third of the machine: 35.5 -> 50.6 s) */
 		t = win_sliders_due() || menus_due || arrived >= 0 || arrived_pic >= 0 || rows_pic >= 0 ||
 		    win_progress_due() || strip_now || (doc_pic_busy() && pics_focus_busy() && bg_may_work())
-			? 0 : bg_timer(pending || win_ahead_due(), 1000);
+			? 0 : bg_timer(pending || win_ahead_due() || behind, 1000);
 		{
 			long pw = win_progress_wait();	/* the row to go once nothing has run for a while */
 
@@ -2444,21 +2864,31 @@ int main(void)
 				about_due = 0;
 				about_ready();
 			} else if (edjob_on()) {
-				/* page editing's file work: the turn's whole */
+				/* page editing's file work: the turn's whole, its end the
+				   document's that began it (several documents) */
 				char why[96];
 				int r;
+				EPDOC_T *f = epdoc_current();
 
 				bg_begin();
 				r = edjob_slice(bg_room(BG_SLICE_030 + 10) ? BG_SLICE_000 : BG_SLICE_030, why, (int)sizeof why);
-				if (r)
+				if (r) {
+					epdoc_use(job_owner);
 					ed_ended(r, why);
+					epdoc_use(f);
+					wins_menu();
+				}
 			} else if (prjob_on()) {
 				/* File > Print...: a band (or some lines) a turn, the
-				   turn's whole; its end closes the printer's job */
+				   turn's whole; its end closes the printer's job. The pages
+				   the document's that began it, in front or not */
 				int was = prjob_on();
+				EPDOC_T *f = epdoc_current();
 
 				bg_begin();
+				epdoc_use(job_owner);
 				prjob_slice(bg_room(BG_SLICE_030 + 10) ? BG_SLICE_000 : BG_SLICE_030);
+				epdoc_use(f);
 				if (was && !prjob_on())
 					menus_due = 1;	/* (D19: the commands back) */
 			} else if (cp.on) {
@@ -2549,6 +2979,8 @@ int main(void)
 						;
 			} else if (win_ahead_due() && bg_may_work()) {
 				win_ahead();	/* pictures ahead of the view, queued quietly */
+			} else if (behind && bg_may_work()) {
+				behind_turn(behind);	/* a document behind: its reading, the turn's whole */
 			}
 		}
 	}
@@ -2565,6 +2997,36 @@ int main(void)
 				;
 			ed_after = ED_THEN_OPEN;	/* (only its file removed) */
 			ed_ended(r ? r : ED_STOPPED, why);
+		}
+	}
+	{
+		/* the documents behind (several documents): each closed, its
+		   window and its files, before the edit files go */
+		EPDOC_T *front = epdoc_current();
+		int i;
+
+		for (i = winset_count(&wins) - 1; i >= 0; i--) {
+			EPDOC_T *d = wins.w[i].app;
+			short h = wins.w[i].h;
+
+			if (d == front)
+				continue;
+			epdoc_use(d);
+			copy_end(NULL);
+			ed_close_file();
+			doc_close();
+			win_close();
+			win_doc_free();
+			winset_remove(&wins, h);
+			epdoc_free(d);
+		}
+		epdoc_use(front);
+		log_event("quit", "the windows behind closed", NULL);
+		{
+			char m[48];
+
+			snprintf(m, sizeof m, "%lu in %lu ms, %ld bytes", epdoc_switches(), epdoc_switch_ms(), epdoc_bytes());
+			log_event("switches", m, NULL);
 		}
 	}
 	if (ed_origin[0])
@@ -2607,4 +3069,12 @@ int main(void)
 	log_event("quit", "out of the AES", NULL);
 	conn_log_flush();
 	return 0;
+}
+
+/* a new document's first values here (epdoc.h) */
+void epdf_doc_init(void)
+{
+	arrived = -1;
+	arrived_pic = -1;
+	rows_pic = -1;
 }
