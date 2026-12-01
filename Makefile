@@ -45,8 +45,8 @@ build/pdfmeasure: tools/pdfmeasure.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $
 build/textgold: tools/textgold.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
 	$(CC) $(HCFLAGS) -o $@ tools/textgold.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
 
-build/pdftext: tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
-	$(CC) $(HCFLAGS) -o $@ tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
+build/pdftext: tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC) $(HDRS) | build
+	$(CC) $(HCFLAGS) -o $@ tools/pdftext.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC)
 
 # pages of PDFs written as one, as EPDF's Save does (decided 29 Nov 2026: page editing; tests/pdfedit.py)
 COPY_SRC = src/pdfcopy.c src/pdfsave.c
@@ -60,9 +60,9 @@ build/zstream: tests/zstream.c src/conv/deflate.c src/conv/deflate.h common/src/
 
 # pdftext under ASan with a realloc that refuses past REALLOC_MAX (tests/filtmem.py: a decoder that
 # writes past a refused growth, RFC 2616's LZW on a 1 MB ST, 2.38)
-build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
+build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC) $(HDRS) | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -Wl,--wrap=realloc -o $@ tools/pdftext.c tests/oomwrap.c src/pdfio_host.c \
-	  $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
+	  $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC)
 
 HPIC_SRC = src/pdfimg.c src/ccitt.c src/jbig2.c src/mq.c src/jpx.c src/rscale.c common/src/pic.c common/src/png.c common/src/jpegdc.c \
            common/third_party/tjpgd/tjpgd.c common/third_party/nsgif/src/gif.c common/third_party/nsgif/src/lzw.c
@@ -153,6 +153,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	python3 tests/pdfedit.py
 	python3 tests/jpg2pdf.py
 	python3 tests/keeporig.py
+	python3 tests/libindex.py
 	python3 tests/zstream.py
 	python3 tests/pages256.py
 	python3 tests/missedpic.py build/missedpic
