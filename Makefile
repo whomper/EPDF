@@ -154,6 +154,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	python3 tests/jpg2pdf.py
 	python3 tests/keeporig.py
 	python3 tests/libindex.py
+	python3 tests/password.py
 	python3 tests/zstream.py
 	python3 tests/pages256.py
 	python3 tests/missedpic.py build/missedpic

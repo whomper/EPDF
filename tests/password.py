@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 AERA | Erez Yaary
+"""Password-protected PDFs (decided 1 Dec 2026; src/pdfcrypt.c), on the
+host: a book made here, protected by qpdf in every kind EPDF reads (RC4 40
+and 128 bit, AES-128, AES-256 revisions 5 and 6), each with a user and an
+owner password:
+
+  - no password, or a wrong one: "needs a password" (refused, not damaged);
+  - the user's: opened, its text the book's own, the author's restrictions
+    kept (no printing, no copying: pdf_may_print, pdf_may_copy);
+  - the owner's: opened, the restrictions lifted;
+  - an empty user password with restrictions: opened with none asked, the
+    restrictions kept; with them allowed, print and copy;
+  - a password with letters past ASCII (UTF-8, AES-256);
+  - an unknown security handler: "can't read", not "needs a password".
+
+Needs build/pdftext and qpdf (make test)."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOP = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(HERE, "hatari"))
+from pdfgen import make_pdf, book  # noqa: E402
+
+PT = os.path.join(TOP, "build", "pdftext")
+fails = 0
+KINDS = (("RC4 40", ["--bits=40", "--print=n", "--extract=n"], True),
+         ("RC4 128", ["--bits=128", "--print=none", "--extract=n", "--use-aes=n"], True),
+         ("AES-128", ["--bits=128", "--print=none", "--extract=n", "--use-aes=y"], False),
+         ("AES-256 r5", ["--bits=256", "--print=none", "--extract=n", "--force-R5"], False),
+         ("AES-256 r6", ["--bits=256", "--print=none", "--extract=n"], False))
+
+
+def check(ok, what):
+    global fails
+    print("%s  %s" % ("ok  " if ok else "FAIL", what))
+    if not ok:
+        fails += 1
+
+
+def protect(src, out, user, owner, opts, weak):
+    cmd = ["qpdf"] + (["--allow-weak-crypto"] if weak else []) + \
+          ["--encrypt", "--user-password=" + user, "--owner-password=" + owner] + opts + ["--", src, out]
+    subprocess.run(cmd, check=True, capture_output=True)
+
+
+def read(pdf, pw, page=1):
+    env = dict(os.environ, PDF_PASSWORD=pw)
+    r = subprocess.run([PT, pdf, str(page)], capture_output=True, env=env)
+    return r.returncode, r.stdout, r.stderr.decode("latin-1")
+
+
+def main():
+    if not shutil.which("qpdf"):
+        print("password: SKIPPED (no qpdf)")
+        return 0
+    if not os.path.exists(PT):
+        sys.exit("password: build/pdftext first")
+    with tempfile.TemporaryDirectory() as w:
+        src = os.path.join(w, "book.pdf")
+        make_pdf(src, book(3))
+        plain = read(src, "", 2)[1]
+        for name, opts, weak in KINDS:
+            pdf = os.path.join(w, "e.pdf")
+            protect(src, pdf, "userpw", "ownerpw", opts, weak)
+            for pw in ("", "wrong"):
+                rc, out, err = read(pdf, pw)
+                check(rc == 1 and "needs a password" in err, "%s, password %r: needs a password" % (name, pw))
+            rc, out, err = read(pdf, "userpw", 2)
+            check(rc == 0 and out == plain, "%s, the user's: opened, the book's text" % name)
+            check("owner 0 print 0 copy 0" in err, "%s, the user's: no printing, no copying (%s)" % (name, err.strip()))
+            rc, out, err = read(pdf, "ownerpw", 2)
+            check(rc == 0 and out == plain and "owner 1 print 1 copy 1" in err,
+                  "%s, the owner's: opened, the restrictions lifted" % name)
+        # an empty user password: nothing asked, the restrictions as set
+        pdf = os.path.join(w, "e.pdf")
+        protect(src, pdf, "", "ownerpw", ["--bits=256", "--print=none", "--extract=n"], False)
+        rc, out, err = read(pdf, "x")
+        check(rc == 0 and "owner 0 print 0 copy 0" in err, "an empty user password, restricted: opened, kept")
+        protect(src, pdf, "", "ownerpw", ["--bits=256"], False)
+        rc, out, err = read(pdf, "x")
+        check(rc == 0 and "print 1 copy 1" in err, "an empty user password, nothing restricted: print and copy")
+        # a password past ASCII (UTF-8: revisions 5 and 6)
+        protect(src, pdf, "סוד café", "o", ["--bits=256"], False)
+        rc, out, err = read(pdf, "סוד café", 2)
+        check(rc == 0 and out == plain, "a UTF-8 password (Hebrew and an accent)")
+        # another security handler: can't be read, no password would help
+        b = open(src, "rb").read()
+        at = b.rindex(b"trailer")
+        bad = os.path.join(w, "bad.pdf")
+        open(bad, "wb").write(b[:at] + b"5000 0 obj\n<< /Filter /Other /V 2 /R 3 /O (x) /U (y) /P -4 >>\nendobj\n" +
+                              b[at:].replace(b"<<", b"<< /Encrypt 5000 0 R", 1))
+        rc, out, err = read(bad, "")
+        check(rc == 1 and "needs a password" not in err, "another handler: not taken for a password (%s)" % err.strip())
+    print("password: %s" % ("FAILED" if fails else "all passed"))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

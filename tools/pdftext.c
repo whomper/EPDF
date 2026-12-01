@@ -3,7 +3,7 @@
 /*
  * pdftext - a page's text as EPDF's text view has it, on the host:
  *
- *     pdftext FILE.pdf PAGE [marks]
+ *     [PDF_PASSWORD=...] pdftext FILE.pdf PAGE [marks]
  *
  * the paragraphs joined (a soft break is a space); with "marks" every
  * soft break shows as " ~ " instead, to see where the paragraphs were taken
@@ -98,6 +98,7 @@ static int index_of(const char *path)
 	POBJ *info;
 	long n;
 
+	pdf_password(getenv("PDF_PASSWORD"));
 	if (pdf_open(&d, path) != 0) {
 		fprintf(stderr, "pdftext: %s\n", d.err);
 		return 1;
@@ -158,10 +159,14 @@ int main(int argc, char **argv)
 		fprintf(stderr, "usage: pdftext FILE.pdf PAGE [marks] | pdftext --index FILE.pdf\n");
 		return 2;
 	}
+	pdf_password(getenv("PDF_PASSWORD"));	/* (a protected PDF: tests/password.py) */
 	if (pdf_open(&d, argv[1]) != 0) {
 		fprintf(stderr, "pdftext: %s\n", d.err);
 		return 1;
 	}
+	if (getenv("PDF_PASSWORD"))	/* (what it opened as, and what it allows: tests/password.py) */
+		fprintf(stderr, "crypt encrypted %d owner %d print %d copy %d\n", d.encrypted, d.crypt_owner,
+			pdf_may_print(&d), pdf_may_copy(&d));
 	if (getenv("PDFTEXT_SOURCE"))	/* (a converted PDF's /Source as EPDF reads it: tests/pigate/run.sh) */
 		fprintf(stderr, "source prepared %d name \"%s\" path \"%s\" bytes %ld\n", d.prepared, d.src_name, d.src_path,
 			d.src_bytes);
