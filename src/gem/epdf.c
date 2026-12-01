@@ -2313,6 +2313,21 @@ static void key(short kstate, short k)
 		command(scan == 0x4e ? CMD_ZOOMIN : CMD_ZOOMOUT);	/* the keypad's + and - */
 		return;
 	}
+	if (doc_opening() && (scan == 0x01 || scan == 0x61)) {
+		/* Esc or Undo: the document being opened given up (an AES-256
+		   file's password check is minutes on an 8 MHz ST, in the
+		   reader's slices); the window left empty */
+		doc_close();
+		pdf_password(NULL);
+		log_event("open-stopped", NULL, NULL);
+		menus_due = 1;
+		win_title();
+		win_info();
+		win_layout();
+		win_draw_all();
+		wins_menu();
+		return;
+	}
 	if (tr_busy() && scan == 0x01 && !cp.on && !find_dir && !gw_busy()) {
 		tr_halt();		/* Esc: the document's translation given up */
 		log_event("translate-stopped", NULL, NULL);

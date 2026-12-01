@@ -14,7 +14,8 @@ from EPDF's command line: the prompt comes ("password-asked first"), a
 wrong password brings it again ("again"), the user's opens the book (its
 pages read); Copy then refused (the author's restriction: no clipboard
 written). Then the same file dropped again (VA_START through LAUNCH: a
-second window): opened with no prompt, the password kept. ^Q, out of the
+second window): opened with no prompt, the password kept. PW_ESC=1: Esc
+while it opens stops it ("open-stopped"). ^Q, out of the
 AES, no CRASH.LOG; the log never holds the password.
 """
 import os
@@ -66,6 +67,23 @@ def run(work, machine):
             raise RuntimeError
         time.sleep(3)
         r.shot("prompt")
+        if os.environ.get("PW_ESC") == "1":
+            # Esc while it opens with the password (AES-256 on an ST: minutes
+            # of hashing in the reader's slices): stopped within a turn or two
+            r.type("userpw")
+            r.key("Return")
+            time.sleep(8)
+            a = len(r.console())
+            t0 = time.time()
+            r.key("Escape")
+            if not wait(r, "EPDF open-stopped", 30, a):
+                bad.append("Esc while opening: not stopped")
+            else:
+                print("  Esc: stopped in %.1f s (the emulator's)" % (time.time() - t0))
+            r.key("ctrl+q")
+            if not wait(r, "EPDF quit out of the AES", 120):
+                bad.append("^Q: not out of the AES")
+            raise RuntimeError
         r.type("nope")
         r.key("Return")
         if not wait(r, "EPDF password-asked again", 900):
