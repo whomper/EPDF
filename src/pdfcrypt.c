@@ -450,10 +450,11 @@ int pc_open(PDOC *d, POBJ *enc, POBJ *id)
 			free(c);
 			return 1;
 		}
-		/* the empty password as the user's; then the one given, as the
-		   user's, then as the owner's */
-		k = key_r56(d, r, NULL, 0, 0, U, O, UE, OE, Pm, pn, c->key);
-		if (k == 1 && pwn) {
+		/* the one given, as the user's, then as the owner's, and only then
+		   the empty one (one is given after the empty one failed: a hash
+		   each is 165 s on an 8 MHz ST, revision 6) */
+		k = 1;
+		if (pwn) {
 			k = key_r56(d, r, pw, pwn, 0, U, O, UE, OE, Pm, pn, c->key);
 			if (k == 1 && oen >= 32) {
 				k = key_r56(d, r, pw, pwn, 1, U, O, UE, OE, Pm, pn, c->key);
@@ -461,6 +462,8 @@ int pc_open(PDOC *d, POBJ *enc, POBJ *id)
 					d->crypt_owner = 1;
 			}
 		}
+		if (k == 1)	/* (none given, or it isn't this file's: the empty one) */
+			k = key_r56(d, r, NULL, 0, 0, U, O, UE, OE, Pm, pn, c->key);
 		if (k != 0) {
 			free(c);
 			return k == 1 ? 2 : 1;

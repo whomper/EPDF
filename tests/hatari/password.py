@@ -6,7 +6,8 @@ src/pdfcrypt.c), on common's speed rig:
 
     password.py WORK [MACHINE...]        (default: ST:mono Falcon-4:16)
 
-A book made here and protected by qpdf (AES-256: the user's password
+A book made here and protected by qpdf (AES-128 on an ST, AES-256
+elsewhere: the user's password
 "userpw", the owner's "ownerpw", printing and copying forbidden), opened
 from EPDF's command line: the prompt comes ("password-asked first"), a
 wrong password brings it again ("again"), the user's opens the book (its
@@ -48,8 +49,11 @@ def run(work, machine):
         shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(d, "EPDF.PRG"))
         plain = os.path.join(r.work, "plain.pdf")
         make_pdf(plain, book(4))
-        subprocess.run(["qpdf", "--encrypt", "--user-password=userpw", "--owner-password=ownerpw", "--bits=256",
-                        "--print=none", "--extract=n", "--", plain, os.path.join(r.hd, "LOCKED.PDF")], check=True)
+        # AES-128 on a 68000 (AES-256 revision 6 takes about 165 s a try on
+        # an 8 MHz ST, and a wrong password tries three), AES-256 elsewhere
+        bits = ["--bits=128", "--use-aes=y"] if machine.startswith("ST") else ["--bits=256"]
+        subprocess.run(["qpdf", "--encrypt", "--user-password=userpw", "--owner-password=ownerpw"] + bits +
+                       ["--print=none", "--extract=n", "--", plain, os.path.join(r.hd, "LOCKED.PDF")], check=True)
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         r.write("EPDF/epdf.inf", "NATFEATS=1\n")
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\LOCKED.PDF\n")
@@ -62,14 +66,14 @@ def run(work, machine):
         r.shot("prompt")
         r.type("nope")
         r.key("Return")
-        if not wait(r, "EPDF password-asked again", 300):
+        if not wait(r, "EPDF password-asked again", 900):
             bad.append("a wrong password: not asked again")
             raise RuntimeError
         time.sleep(3)
         r.shot("again")
         r.type("userpw")
         r.key("Return")
-        if not wait(r, "EPDF opened LOCKED.PDF", 600):
+        if not wait(r, "EPDF opened LOCKED.PDF", 900):
             bad.append("the user's password: not opened")
             raise RuntimeError
         wait(r, "EPDF page 4 ", 300)
