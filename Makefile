@@ -811,6 +811,9 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 EP_OVL_ABI := $(shell cat VERSION $(sort $(HDRS)) | cksum | cut -d' ' -f1)UL
 EP_OVL_CPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68000/src/gem/epovl.o: XFLAGS += -DEP_OVL_ABI=$(EP_OVL_ABI)
+# (its EP_OVL_ABI is VERSION's too: made again with the overlays' heads when
+# VERSION changes, or EPDF.PRG refuses its own overlays as "other")
+build/m68000/src/gem/epovl.o: VERSION
 build/m68000/ovhead_net.o build/m68000/ovhead_edit.o: src/gem/ovhead.c $(HDRS) VERSION | build/m68000
 	$(XCC) $(XFLAGS) -DDLG_CLICK -Isrc/gem -Isrc/rovl -Isrc/view -Icommon/ui -DEP_OVL_ABI=$(EP_OVL_ABI) -DOVHEAD_$(if $(findstring _net,$@),NET,EDIT) -c -o $@ $<
 build/m68000/ovhead_net.o build/m68000/ovhead_edit.o build/m68000/epdfnet.elf build/m68000/epdfedit.elf $(EP_NET_OBJ) $(EP_EDIT_OBJ): XCPU = $(EP_OVL_CPU)
