@@ -166,6 +166,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	build/test_search
 	@if [ -f build/m68000/epdf.elf ]; then python3 common/tools/oddaccess.py build/m68000/epdf.elf; fi
 	tools/nofpu.sh build/m68000/epdf.elf build/m68030/measure.elf build/m68030/fttest.elf
+	python3 common/tools/appdoc_check.py build/m68000/epdf.elf	# (several documents: the switched block NOBITS, its size)
 	@if [ -f build/m68030/econvert.elf ]; then tools/nofpu.sh build/m68030/econvert.elf; fi
 	@if [ -f build/m68030ovl/render.elf ]; then tools/nofpu.sh build/m68030ovl/render.elf; fi
 	@# (EPDF.PRG's overlays run on a 68000: no 68020 instruction in them, as
