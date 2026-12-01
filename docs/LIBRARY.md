@@ -42,8 +42,13 @@ The Library is a site that eftpgate serves itself. It doesn't relay to
 another server.
 
     USER library
-    PASS (anything, or --library-password's when it is set)
+    PASS (anything, or the Library's password when it has one)
     230 the Library: 1234 documents
+
+The password is never on eftpgate's command line or in its unit (7.3):
+`aera-gateway install ftp --library DIR --library-password` writes a salted
+PBKDF2 hash to a file, which eftpgate reads with `--library-password-file`.
+The Atari side is the same, its PASS.
 
 `library` is taken in any letter case. Every other login works as before:
 a bare word can't be mistaken for a relayed login's `proto:user@host`. The home-network rule (`--allow`) stands.
@@ -114,16 +119,24 @@ page.
 ## Opening: the variant
 
     SITE VARIANT RESET
+    200 variant original
     SITE VARIANT pages=mono&pictures=screen&page_width=640&picture_width=640&column=600&aspect=16
+    200 variant set
     SITE VARIANT pens=000000ff0000...           (several lines, each under 512 bytes)
     200 variant set
+
+Each line has its own reply, as the client sends one command at a time. An
+option that isn't one, or a value it can't have, is refused at its own line
+(501, in pdfgate's words), and the variant is as it was before that line.
 
 The options are pdfgate's names and checks: pages, pictures, page_width,
 picture_width, double, pens, column, aspect, thumbs and keep. They build up
 over as many lines as they need: pens for 256 colours is about 1.5 KB, and a
 line is at most 600 bytes. A value that runs on over several lines is given
 again with the same name, and its parts are joined. `SITE VARIANT RESET`
-clears them. A session starts with the variant **original**, the masters as
+clears them. Since a value given again is joined to the one before, a
+changed value (column 600 to 640) needs RESET and all the options again.
+A session starts with the variant **original**, the masters as
 they are, so an ordinary FTP client (EFTP) gets the files themselves. The
 variant holds for the rest of the session, as TYPE does.
 
@@ -242,20 +255,44 @@ be a package on the Pi, isn't needed. The Pi turns the list into its
 arguments. The sent files are deleted when the edit ends or the session
 closes.
 
+## Stop
+
+eftpgate reads no command while a PREPARE or an EDIT runs, so the Atari's
+Stop closes the control connection (common's conn_stop). The Pi then stops
+aerapdf or pdfedit and keeps nothing half made: no partial variant in the
+cache, no new master. The session's edit files are deleted, as for any
+closed session.
+
+## The trash
+
+DELE and RMD move to `ROOT/.aera/trash/` under a name of their own there
+(the id, or the time it came), so two documents of one name can both be
+there.
+
 ## A file that isn't a PDF
 
-Open (to the owner): a STOR of a file that isn't a PDF. EFTP proposes it be
-kept as a plain file, listed but not indexed or searched, with no variants;
-the other way is `553 the Library keeps PDFs`.
+Open (to the owner): a STOR of a file that isn't a PDF. The recommendation
+(EFTP and the AERA Orchestrator) is to keep it as a plain file, listed but
+not indexed or searched, with no variants; the other way is
+`553 the Library keeps PDFs`. eftpgate has both behind
+`--library-other refuse|keep`, refuse until the owner answers. Whether the
+Library window shows such files is the owner's, with the screens.
 
-## What aerapdf needs (EPDF's sources, built by AERA-Gateway)
+## What EPDF's sources give the Pi (built by AERA-Gateway from pdf/)
 
-- `--text`: each page's text for the index (the reader that build/pdftext
-  uses).
-- pdfedit (tools/pdfedit.c) built beside it, for SITE EDIT.
-- A way to tell master, master-pages and optimised apart (the catalog's
-  `/AERA` entry), and a conversion of a master-pages file from its
-  `/Original` forms.
+- `build/pdftext --index FILE.pdf`: the index's text and facts in one run.
+  stdout, UTF-8: a first line `pages N kind K title T` (K master,
+  master-pages or optimised, from the catalog's /AERA; T the /Info /Title,
+  maybe empty, to the end of the line), then each page's text after a form
+  feed, pictures left out. A master-pages copy is read from its kept
+  originals, an optimised one from its prepared text. Exit 0, or 1 with the
+  reader's words on stderr. tests/libindex.py.
+- aerapdf converts a master-pages file from the original pages it keeps,
+  with no flag: the result is byte for byte the master's conversion, its
+  /Source naming the master (mono, 256-colour pages, and the originals kept
+  again; tests/libindex.py). A variant of an optimised file is the file as
+  it is.
+- `build/pdfedit` (tools/pdfedit.c), for SITE EDIT.
 
 ## On the Atari
 
