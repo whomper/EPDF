@@ -111,6 +111,9 @@ int  ftp_quote(FTP *f, const char *cmd);
 /* the next reply with no command sent, after a 1yz one: read on while
    code / 100 == 1 (the Library's progress); 0 when the line is gone */
 int  ftp_reply_next(FTP *f);
+/* a command whose words after the first `words` (1 or 2) are secret: they
+   reach the server but neither ftp_watch nor the connection log */
+int  ftp_quote_secret(FTP *f, const char *cmdline, int words);
 
 /* a file: from offset on (resume), into/from a local file. ascii: TYPE
    A (texts); the Atari's CR LF is what the line carries, so no

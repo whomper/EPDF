@@ -1224,3 +1224,43 @@ int ftp_reply_next(FTP *f)
 	}
 	return reply(f);
 }
+
+/* any command, with what follows its first `words` words kept out of the
+   log pane (ftp_watch) and the connection log (conn_cmd's secret): the
+   Library's "SITE VARIANT password=..." with words 2 shows "SITE VARIANT
+   ********". The line is wiped once sent. Its code, its text in f->reply */
+int ftp_quote_secret(FTP *f, const char *cmdline, int words)
+{
+	char line[600], shown[48];
+	const char *sp = cmdline;
+	int i, keep, ok;
+	if (!ftp_alive(f)) {
+		fail(f, "not connected");
+		return 0;
+	}
+	str_copy(line, cmdline, sizeof(line));
+	for (i = 0; i < words && sp; i++) {
+		sp = strchr(sp, ' ');		/* the end of word i + 1 */
+		if (sp && i + 1 < words)
+			sp++;
+	}
+	keep = sp ? (int)(sp - cmdline) : (int)strlen(cmdline);
+	if (keep > (int)sizeof(shown) - 10)
+		keep = (int)sizeof(shown) - 10;
+	snprintf(shown, sizeof(shown), "%.*s ********", keep, cmdline);
+	watch(">", shown);
+	f->used = pf_ms();
+	ok = conn_cmd(f->c, words > 1 ? 2 : 1, "%s", line);
+	{
+		volatile char *v = line;	/* (a memset here the compiler may leave out) */
+		for (i = 0; i < (int)sizeof(line); i++)
+			v[i] = 0;
+	}
+	if (!ok) {
+		if (!conn_stop)
+			f->c->dead = 1;
+		fail(f, "%s", f->c->err);
+		return 0;
+	}
+	return reply(f);
+}
