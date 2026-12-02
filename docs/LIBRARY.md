@@ -338,5 +338,21 @@ Library window shows such files is the owner's, with the screens.
     "Storing in the Library: 62%, 1 min left", "Making it for this Atari:
     page 31 of 126" (the 112 replies). Esc stops either, and a stopped
     store leaves the Library as it was.
+- **Long names** (decided 2 Dec 2026). The Library keeps a document's name
+  as it is given, up to 127 characters of UTF-8 (Hebrew included); 8+3 is
+  only the Atari's own disks'. Saving to the Library proposes the PDF's
+  title (/Info /Title, else the XMP's dc:title), cut at a character the
+  Library refuses, and the file's name only where it has none. The Save as
+  field scrolls past its 31 cells, and the 8+3 check is left out in the
+  Library. EConvert's folder uploads name each file the same way, without
+  asking; a name already in the folder gets " 2", " 3".
+- **From a PC or Mac** (decided 2 Dec 2026): the Library's folder is shared
+  on the home network by Samba on the Pi (a new package there), so files
+  and folders are dropped in with their own names. The Pi notices them
+  (inotify, then a scan at its start for anything missed) and adds each to
+  the index within a minute: its id, its text and its title; a file still
+  being copied is taken only once its size has held still. A file moved or
+  renamed in the share keeps its id when its contents are the same. Files
+  that aren't PDFs follow the non-PDF rule above.
 - The Library window (recent, favourites) goes to the owner as screens
   before it is built.
