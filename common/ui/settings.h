@@ -120,7 +120,7 @@ typedef void (*SET_BUILD)(SETTINGS *s, short x, short y, void *user);
 typedef void (*SET_ACT)(SETTINGS *s, void *user);
 
 typedef struct {
-	const char *name;	/* the page's name: one word of at most 11 characters */
+	const char *name;	/* the page's name: one word of at most 11 characters (list_w - 2 in a list wider than 13) */
 	SET_BUILD build;
 } SET_PAGE;
 
