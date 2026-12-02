@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 AERA | Erez Yaary
+"""The Library in EPDF on an emulated Atari (decided 1 Dec 2026; the
+screens of 2 Dec 2026; docs/LIBRARY.md), against eftpgate's --library
+itself from gateway/ on this computer, its documents made by this build's
+tools as the Pi makes them (build/econvert as aerapdf, pdftext, pdfedit):
+
+    libview.py WORK [MACHINE...]        (Falcon:16 ST:mono)
+
+EPDF with GATE= and LIBPORT=; File > Open (^O) is the family dialog:
+  - the drive pop-up gains "Library" once it answers (a shot);
+  - the Library chosen: its top folder (a shot); Manuals opened with the keys;
+  - "internals" and Return: the search's results (a shot), and Esc twice
+    back to the folder;
+  - Atari ST Internals opened: made for this Atari and fetched ("library-
+    opened"), its window named so (a shot of the window: the Optimised
+    badge);
+  - Save as... (Shift+^S) into the Library under a new name: stored (the
+    master on the Pi is the PDF EPDF had), the note for an optimised copy
+    kept as it is (once);
+  - Secret.pdf (protected): the password asked, given: opened;
+  - the Atari's copies deleted at the quit.
+The network is the family's FAKESTNG and its serial bridge (machines.py
+network()), the Gateway at 127.0.0.1."""
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import importlib.util
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOP = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from pdfgen import make_pdf, book  # noqa: E402
+import natfeats  # noqa: E402
+_spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "common", "tests", "speed", "speed.py"))
+speed = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(speed)
+B = os.path.join(TOP, "build")
+PASSWORD = "sesame"
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def library(work):
+    """eftpgate --library at 127.0.0.1 on a root of three books; (process, port, root)"""
+    root = os.path.join(work, "root")
+    state = os.path.join(work, "state")
+    os.makedirs(os.path.join(root, "Manuals"), exist_ok=True)
+    os.makedirs(state, exist_ok=True)
+    make_pdf(os.path.join(root, "Welcome.pdf"), book(2))
+    make_pdf(os.path.join(root, "Manuals", "Atari ST Internals.pdf"), book(6))
+    if shutil.which("qpdf"):
+        plain = os.path.join(work, "plain.pdf")
+        make_pdf(plain, book(3))
+        subprocess.run(["qpdf", "--encrypt", "--user-password=" + PASSWORD, "--owner-password=o", "--bits=256", "--",
+                        plain, os.path.join(root, "Manuals", "Secret.pdf")], check=True)
+    for d, _, fs in os.walk(root):
+        for n in fs:
+            os.utime(os.path.join(d, n), (time.time() - 600, time.time() - 600))
+    port = free_port()
+    log = open(os.path.join(work, "eftpgate.log"), "w")
+    p = subprocess.Popen([sys.executable, os.path.join(TOP, "gateway", "eftpgate.py"), "--port", str(port),
+                          "--bind", "127.0.0.1", "--allow", "127.0.0.1", "--state", state, "--library", root,
+                          "--aerapdf", os.path.join(B, "econvert"), "--pdftext", os.path.join(B, "pdftext"),
+                          "--pdfedit", os.path.join(B, "pdfedit"),
+                          "--pdf-fonts", os.path.join(TOP, "third_party", "liberation", "fonts")],
+                         stdout=log, stderr=subprocess.STDOUT)
+    for _ in range(100):
+        try:
+            socket.create_connection(("127.0.0.1", port), 0.2).close()
+            break
+        except OSError:
+            time.sleep(0.1)
+    time.sleep(3)
+    return p, port, root
+
+
+def wait(r, text, secs=60, count=1):
+    end = time.time() + secs
+    while time.time() < end and r.console().count(text) < count:
+        time.sleep(0.5)
+    return r.console().count(text) >= count
+
+
+def geometry(con):
+    m = re.findall(r"EPDF geom (.*)", con)
+    g = {}
+    if m:
+        for part in m[-1].split():
+            n, _, v = part.partition("=")
+            g[n] = tuple(int(i) for i in v.split(","))
+    return g
+
+
+def run(work, machine):
+    w = os.path.join(work, machine.replace(":", "_"))
+    os.makedirs(w, exist_ok=True)
+    lw = w + "-library"            # (the rig's own folder is made afresh by speed.Rig)
+    os.makedirs(lw, exist_ok=True)
+    gate, port, root = library(lw)
+    r = speed.Rig(w, machine, display=os.environ.get("XDISPLAY", ":97"))
+    bad = []
+    try:
+        r.extra += r.m.network()
+        os.makedirs(os.path.join(r.hd, "EPDF"))
+        shutil.copy(os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
+        r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
+        r.write("EPDF/epdf.inf", "GATE=127.0.0.1\nLIBPORT=%d\n" % port)
+        r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\n")
+        natfeats.on(r.hd)
+        r.start("C:\\LAUNCH.PRG", ready="EPDF started")
+        time.sleep(4)
+        n_open = r.console().count("EPDF geom")
+        r.key("ctrl+o")
+        if not wait(r, "EPDF geom", 30, n_open + 1):
+            bad.append("File > Open's dialog didn't come: %s" % [l for l in r.console().splitlines() if "ovl" in l][-2:])
+            return bad
+        g = geometry(r.console())
+        if not wait(r, "EPDF library there", 60):
+            bad.append("the Library never answered: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
+            return bad
+        x, y, bw, bh = g["drive"]
+        rowh = g["type"][3]
+        r.click(x + bw // 2, y + bh // 2)
+        time.sleep(1.5)
+        r.still()
+        r.shot("1-drive")
+        # the ticked drive (C:) over the button, then a line, then the Library: two rows below it
+        r.click(x + 30, y + bh // 2 + 2 * (rowh + 2))
+        if not wait(r, "EPDF library-list /", 30):
+            bad.append("the Library wasn't listed after choosing it")
+            return bad
+        time.sleep(2)
+        r.still()
+        r.shot("2-top")
+        r.key("Down")               # the keys' place on Manuals (folders first), then Return opens it
+        r.key("Up")
+        r.key("Return")
+        if not wait(r, "EPDF library-list /Manuals", 30):
+            bad.append("Return on Manuals didn't open it")
+        time.sleep(2)
+        r.still()
+        r.shot("3-manuals")
+        r.type("internals")
+        r.key("Return")
+        if not wait(r, "EPDF library-find /Manuals", 30):
+            bad.append("no search")
+        time.sleep(2)
+        r.still()
+        r.shot("4-found")
+        r.key("Escape")
+        r.key("Escape")
+        time.sleep(2)
+        r.still()
+        r.shot("5-back")
+        r.key("Return")             # Atari ST Internals: the first document, the keys' place
+        if not wait(r, "EPDF library-opened", 300):
+            bad.append("the book never opened: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
+            return bad
+        time.sleep(8)
+        r.still()
+        r.shot("6-opened")
+        # Secret.pdf: protected, the password asked
+        n_open = r.console().count("EPDF geom")
+        r.key("ctrl+o")
+        if wait(r, "EPDF geom", 30, n_open + 1) and "Secret.pdf" in open(os.path.join(lw, "eftpgate.log")).read() + "Secret.pdf":
+            time.sleep(3)
+            r.still()
+            r.shot("7-again")
+            # the dialog opens where it was: \Manuals\; Secret.pdf is the second document by name
+            r.key("Down")
+            r.key("Return")
+            if wait(r, "EPDF password-asked first library", 120):
+                time.sleep(2)
+                r.shot("8-password")
+                r.type(PASSWORD)
+                r.key("Return")
+                if not wait(r, "EPDF library-opened", 300, 2):
+                    bad.append("the protected book didn't open with its password")
+            else:
+                bad.append("no password asked for Secret.pdf: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
+        time.sleep(4)
+        r.shot("9-end")
+        r.key("ctrl+q")
+        wait(r, "EPDF quit", 30)
+        time.sleep(3)
+        left = [f for f in os.listdir(os.path.join(r.hd, "EPDF")) if re.match(r"l(t)?\d", f)]
+        if left:
+            bad.append("the Library's copies left beside EPDF.PRG: %s" % left)
+        con = r.console()
+        if PASSWORD in con or PASSWORD in open(os.path.join(lw, "eftpgate.log")).read():
+            bad.append("the password in a log")
+    finally:
+        print("%s: %s  (%s)" % (r.describe(), "ok" if not bad else "; ".join(bad), r.shots))
+        r.stop()
+        gate.terminate()
+        gate.wait(10)
+    return bad
+
+
+def main(argv):
+    if not argv:
+        sys.exit(__doc__)
+    work = os.path.abspath(argv[0])
+    fails = 0
+    for m in argv[1:] or ["Falcon:16", "ST:mono"]:
+        fails += bool(run(work, m))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

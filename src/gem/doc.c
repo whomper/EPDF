@@ -1736,6 +1736,49 @@ void doc_set_original(const char *path)
 	name[sizeof name - 1] = '\0';
 }
 
+/* the document's /Info /Title in the Atari's set, for Save as... into the
+   Library to propose (decided 2 Dec 2026): the characters the Library
+   refuses and the controls left out, spaces made single; "" when it has
+   none or the reader is busy with it */
+void doc_title(char *out, int n)
+{
+	POBJ *info, *t;
+	const unsigned char *p;
+	long i, k = 0, len;
+
+	out[0] = 0;
+	if (!doc || !doc->trailer || doc_opening())
+		return;
+	info = pd_get(doc, doc->trailer, "Info");
+	t = info && info->t == PO_DICT ? pd_get(doc, info, "Title") : NULL;
+	if (!t || t->t != PO_STR)
+		return;
+	p = (const unsigned char *)t->u.p;
+	len = t->a;
+	for (i = len >= 2 && p[0] == 0xFE && p[1] == 0xFF ? 2 : 0; i < len && k < n - 1;) {
+		unsigned long u;
+		char a[4];
+
+		if (len >= 2 && p[0] == 0xFE && p[1] == 0xFF) {
+			if (i + 1 >= len)
+				break;
+			u = (unsigned long)p[i] << 8 | p[i + 1];
+			i += 2;
+		} else
+			u = p[i++];
+		if (u < 0x20 || strchr("\\/:*?\"<>|", (int)(u < 0x80 ? u : 1)) || uni_to_atari(u, a) != 1)
+			u = ' ';
+		else
+			u = (unsigned char)a[0];
+		if (u == ' ' && (!k || out[k - 1] == ' '))
+			continue;
+		out[k++] = (char)u;
+	}
+	while (k && out[k - 1] == ' ')
+		k--;
+	out[k] = 0;
+}
+
 const char *doc_original(void)
 {
 	return orig[0] ? orig : opath;

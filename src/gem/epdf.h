@@ -44,6 +44,7 @@ void doc_close(void);
 int doc_is_open(void);
 const char *doc_path(void);
 const char *doc_name(void);
+void doc_title(char *out, int n);	/* its /Info /Title, the Atari's set, as a name in the Library may be */
 void doc_set_name(const char *n);	/* the name shown (an edit file's: the document's own) */
 /* View > Translate: each page's translation (doc.c keeps them, in memory
    only), the page's state */

@@ -9,7 +9,7 @@ made in lowercase (6.6). The test programs (ROVLTEST, CONVTEST, MEASURE...)
 and the rigs' builds (build/aprof, build/times) have NatFeats on in their code.
 
 Each EPDF.PRG also gets the overlays it loads when a command needs them,
-epdfnet.ovl and epdfedit.ovl (src/gem/epovl.h), beside it as a release has
+epdfnet.ovl, epdfedit.ovl and epdflib.ovl (src/gem/epovl.h), beside it as a release has
 them, where the rig hasn't put its own: the FireBee's from binary/fb/ beside
 the FireBee's EPDF.PRG, else binary/'s. EPDF_OVL=none leaves them out (the
 rigs' "missing" case).
@@ -18,7 +18,7 @@ import filecmp
 import os
 
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OVLS = ("epdfnet.ovl", "epdfedit.ovl")
+OVLS = ("epdfnet.ovl", "epdfedit.ovl", "epdflib.ovl")
 
 
 def overlays(root, prg):

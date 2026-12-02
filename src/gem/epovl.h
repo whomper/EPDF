@@ -10,6 +10,8 @@
  *                 (common's langs.c)
  *   epdfedit.ovl  page editing (edjob.c, pdfcopy.c, pdfsave.c) and printing
  *                 (prjob.c, common's print.c)
+ *   epdflib.ovl   the Library (libcli.c, common's repo.c and ftp.c; decided
+ *                 1 Dec 2026), into TT RAM where the machine has it
  *
  * Each overlay's text starts with its head (ovhead.c): a magic, EP_OVL_ABI
  * and the addresses of its entry points, in the order of the lists below.
@@ -29,9 +31,11 @@
 #include "langs.h"
 #include "edjob.h"
 #include "prjob.h"
+#include "libcli.h"
 
 #define EPOVL_NET_MAGIC 0x45504E31UL	/* "EPN1" */
 #define EPOVL_EDIT_MAGIC 0x45504531UL	/* "EPE1" */
+#define EPOVL_LIB_MAGIC 0x45504C31UL	/* "EPL1" */
 
 /* X(name, the type it returns, its parameters) */
 #define EPOVL_NET_LIST(X) \
@@ -84,6 +88,21 @@
 	X(prjob_slice, void, (unsigned long)) \
 	X(prjob_stop, void, (void))
 
+#define EPOVL_LIB_LIST(X) \
+	X(lib_busy, int, (void)) \
+	X(lib_close, void, (void)) \
+	X(lib_open, int, (const char *, const char *)) \
+	X(lib_place, const FP_PLACE *, (void)) \
+	X(lib_result, int, (char *, int, long *, long *, char *, int, char *, int)) \
+	X(lib_set_conv, void, (int, int, int, int, int, int)) \
+	X(lib_set_save, void, (int, const char *)) \
+	X(lib_setup, void, (const char *, unsigned short, const char *, const char *)) \
+	X(lib_slice, int, (int)) \
+	X(lib_stop, void, (void)) \
+	X(lib_store, int, (const char *, const char *, long)) \
+	X(lib_title, void, (const char *, char *, int)) \
+	X(lib_words, const char *, (char *, int, long *, long *))
+
 #define EPOVL_MEMBER(name, ret, args) ret (*name) args;
 typedef struct {
 	unsigned long magic, abi;
@@ -93,8 +112,12 @@ typedef struct {
 	unsigned long magic, abi;
 	EPOVL_EDIT_LIST(EPOVL_MEMBER)
 } EPOVL_EDIT;
+typedef struct {
+	unsigned long magic, abi;
+	EPOVL_LIB_LIST(EPOVL_MEMBER)
+} EPOVL_LIB;
 
-enum { EPOVL_NET_ID, EPOVL_EDIT_ID };
+enum { EPOVL_NET_ID, EPOVL_EDIT_ID, EPOVL_LIB_ID, EPOVL_N };
 
 /* (epovl.c) where the overlays are: the program's folder */
 void epovl_at(const char *dir);

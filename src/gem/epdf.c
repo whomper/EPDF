@@ -58,6 +58,7 @@
 #include "conn.h"
 #include "prjob.h"
 #include "epovl.h"
+#include "repo.h"
 
 short ap_id;
 short pix_aspect = 16;
@@ -76,6 +77,7 @@ static int lines_mode;
 static int gw_on;
 static unsigned short tr_port = TR_PORT;	/* translategate's */
 static char gate_host[64];
+static unsigned short lib_port = 2121;	/* the Library's (eftpgate's: LIBPORT= in the INF) */
 static unsigned short gate_port = GATE_PORT;
 /* Settings' Gateway page (decided 20 Nov 2026: by default as before it) */
 static GWCONV gwc = { GWP_AUTO, 0, 1, GWV_STRIP, 0 };
@@ -182,6 +184,8 @@ static void settings_read(void)
 		filepick_system = v[0] == '1';	/* (the file named at the start: log_set) */
 	if ((v = inf_get(&inf, "GATE")) != NULL && strlen(v) < sizeof gate_host)
 		strcpy(gate_host, v);
+	if ((v = inf_get(&inf, "LIBPORT")) != NULL && atol(v) > 0 && atol(v) < 65536)
+		lib_port = (unsigned short)atol(v);	/* (the Library's: eftpgate's port, 2121 by default) */
 	if ((v = inf_get(&inf, "GATEPORT")) != NULL && atol(v) > 0 && atol(v) < 65536)
 		gate_port = (unsigned short)atol(v);
 	/* Settings' Gateway page (decided 20 Nov 2026) */
@@ -681,30 +685,241 @@ static void opened(void)
 	win_draw_all();
 }
 
+/* a document's edit paths, on its heap (epdf_doc_init): the switched
+   block (epdoc.h) kept small */
+static struct edpaths {
+	char ed_origin[200], ed_file[200], ed_target[200], ed_tmp[200];
+	char lib_from[FP_PATH + FP_LONG];	/* opened from the Library: its path there ("LIB:\\..."), else "" */
+	long lib_ver;				/* ... and the version opened (a store's base) */
+	int lib_told;				/* "kept as it is" said once */
+} *edp EPDOC;
+static char ed_title[64] EPDOC;
+static int ed_changed EPDOC;
+
+/* ---------------------------------------------------------------- the Library
+   (decided 1 Dec 2026; docs/LIBRARY.md): the family dialog's place beside
+   the drives where the Gateway's address is set (epdflib.ovl, loaded for
+   the dialog); a document opened from it is made for this Atari by the Pi
+   and fetched (lib_open), shown under its Library name; Save as... into it
+   stores the document (its original, where an optimised copy has one) */
+#define PW_TYPED 128			/* the most typed (askpass: 127) */
+static char lib_job[FP_PATH + FP_LONG];	/* the job's path in the Library */
+static char lib_src[200];		/* a store's file */
+static long lib_base;
+static int lib_tries;
+static EPDOC_T *lib_owner;		/* the document a store is for */
+
+static const FP_PLACE *lib_offer(void)
+{
+	if (!gate_host[0] || !epovl_need(EPOVL_LIB_ID))
+		return NULL;
+	lib_setup(gate_host, lib_port, "", start_dir);
+	lib_set_conv(gwc.pages, gwc.photos, gwc.optimise, gwc.previews, gwc.keep, strip_on());
+	return lib_place();
+}
+
+static int lib_is(const char *p)
+{
+	return !strncmp(p, "LIB:", 4);
+}
+
+static void lib_open_doc(const char *path, const char *pw)
+{
+	if (lib_busy()) {
+		alert(1, "[1][EPDF is still opening|another document from|the Library.][ OK ]");
+		return;
+	}
+	if (path != lib_job)
+		snprintf(lib_job, sizeof lib_job, "%s", path);
+	if (!lib_open(lib_job, pw))
+		alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
+	menus_due = 1;
+}
+
+/* the job's end: the copy opened under its Library name, or the password
+   asked, or what went wrong said */
+static void lib_ended(void)
+{
+	char local[256], kept[24], why[200], title[64];
+	long id = 0, ver = 0;
+	int r = lib_result(local, sizeof local, &id, &ver, kept, sizeof kept, why, sizeof why);
+	int storing = lib_src[0] != 0;
+
+	menus_due = 1;
+	if (r == REPO_STOPPED) {
+		log_event(storing ? "library-store" : "library-open", "stopped", NULL);
+		lib_src[0] = 0;
+		return;
+	}
+	if (r == REPO_OLD) {
+		alert(1, "[1][The Gateway needs updating to|open a protected PDF from the|Library.][ OK ]");
+		return;
+	}
+	if (r == REPO_PASSWORD) {
+		char typed[PW_TYPED], *u;
+		long n = 0;
+		int a;
+
+		lib_title(lib_job, title, sizeof title);
+		log_event("password-asked", lib_tries ? "again" : "first", "library");
+		a = askpass("EPDF", title, typed, sizeof typed, lib_tries > 0);
+		lib_tries++;
+		if (a != 1)
+			return;
+		u = atari_to_utf8(typed, (long)strlen(typed), &n);
+		askpass_wipe(typed, sizeof typed);
+		if (u) {
+			lib_open_doc(lib_job, u);
+			askpass_wipe(u, n);
+			free(u);
+		}
+		return;
+	}
+	if (r == REPO_CHANGED && storing) {
+		/* the Library's copy is newer than the one opened (decided 2 Dec 2026's words) */
+		char a2[200];
+		int k;
+
+		lib_title(lib_job, title, sizeof title);
+		snprintf(a2, sizeof a2, "[2][%.30s was changed|in the Library since you opened|it (on another Atari, or here|in another window).][Save a copy|Replace|Cancel]", title);
+		k = alert(2, a2);
+		log_event("library-changed", k == 1 ? "copy" : k == 2 ? "replace" : "cancel", NULL);
+		if (k == 1) {
+			char *dot = strrchr(lib_job, '.');
+			char np[sizeof lib_job];
+
+			snprintf(np, sizeof np, "%.*s 2%s", dot ? (int)(dot - lib_job) : (int)strlen(lib_job), lib_job, dot ? dot : "");
+			snprintf(lib_job, sizeof lib_job, "%s", np);
+			lib_store(lib_src, lib_job, 0);
+		} else if (k == 2)
+			lib_store(lib_src, lib_job, -1);
+		else
+			lib_src[0] = 0;
+		return;
+	}
+	if (r == REPO_THERE && storing) {	/* (the dialog asked already: replaced) */
+		lib_store(lib_src, lib_job, -1);
+		return;
+	}
+	if (r != 1) {
+		log_event(storing ? "library-store" : "library-open", "failed", why);
+		if (!why[0] || strstr(why, "connect") || strstr(why, "reach") || strstr(why, "not connected") ||
+		    strstr(why, "timed out"))
+			alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
+		else
+			alert(1, "[1][%.100s][ OK ]", why);
+		lib_src[0] = 0;
+		return;
+	}
+	lib_tries = 0;
+	if (storing) {
+		EPDOC_T *was = epdoc_current();
+
+		log_event("library-stored", kept, lib_job);
+		lib_src[0] = 0;
+		if (lib_owner) {
+			epdoc_use(lib_owner);
+			snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
+			edp->lib_ver = ver;
+			if (!strcmp(kept, "optimised") && !edp->lib_told) {
+				edp->lib_told = 1;
+				alert(1, "[1][This optimised PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][ OK ]");
+			}
+			epdoc_use(was);
+		}
+		win_status(NULL);
+		return;
+	}
+	/* opened: the copy in a window of its own, under its Library name */
+	lib_title(lib_job, title, sizeof title);
+	log_event("library-opened", title, local);
+	open_doc(local);
+	doc_set_name(title);
+	snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
+	edp->lib_ver = ver;
+	win_title();
+}
+
+/* Save as... into the Library: what is stored is the document's original
+   where it is an optimised copy that has one (LIBRARY.md), else the file */
+static void lib_save(const char *path)
+{
+	if (lib_busy()) {
+		alert(1, "[1][EPDF is still busy with|the Library.][ OK ]");
+		return;
+	}
+	snprintf(lib_job, sizeof lib_job, "%s", path);
+	snprintf(lib_src, sizeof lib_src, "%s", ed_changed ? doc_path() : doc_original());
+	lib_owner = epdoc_current();
+	lib_base = edp->lib_from[0] && !strcasecmp(edp->lib_from, path) ? edp->lib_ver : 0;
+	if (!lib_store(lib_src, lib_job, lib_base)) {
+		lib_src[0] = 0;
+		alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
+	}
+	menus_due = 1;
+}
+
+static const DL_TYPE open_types[] = { { "PDF files", "PDF" }, { "All files", "" } };
+static const FP_SPEC open_spec = { "Open a PDF", "Open", "No folder opened from yet", "EPDF", open_types, 2 };
+#define OPEN_MOST 8
+static char (*picked)[FP_PATH + FP_LONG];
+static int npicked;
+
+static void took(const char *p)
+{
+	if (npicked < OPEN_MOST)
+		snprintf(picked[npicked++], sizeof picked[0], "%s", p);
+}
+
 static void open_dialog(void)
 {
-	static char name[16];
-	char dir[200], full[256], *s;
-	short button;
+	char dir[FP_PATH], (*recent)[FP_PATH];
+	int i;
 
-	if (open_dir[0])
-		snprintf(dir, sizeof dir, "%s\\*.PDF", open_dir);
-	else
-		snprintf(dir, sizeof dir, "%c:\\*.PDF", (char)('A' + Dgetdrv()));
-	if (!fsel_exinput(dir, name, &button, "Open a PDF") || !button || !name[0])
+	/* the family dialog (decided 1 Dec 2026: the Library beside the drives;
+	   Settings' "Use the system file selector" gives the AES's) */
+	if (!(recent = calloc(FP_RECENT, FP_PATH)) || !(picked = calloc(OPEN_MOST, sizeof picked[0]))) {
+		free(recent);
+		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
 		return;
-	strcpy(full, dir);
-	s = strrchr(full, '\\');
-	if (!s)
-		return;
-	*s = '\0';
-	if (strcmp(full, open_dir)) {
-		strncpy(open_dir, full, sizeof open_dir - 1);
-		setting("FOLDER", open_dir, "the folder File > Open shows first");
 	}
-	strcat(full, "\\");
-	strcat(full, name);
-	open_doc(full);
+	snprintf(dir, sizeof dir, "%s%s", open_dir, open_dir[0] && open_dir[strlen(open_dir) - 1] != '\\' ? "\\" : "");
+	if (open_dir[0])
+		snprintf(recent[0], FP_PATH, "%s", dir);
+	filepick_system = settings_fsel;
+	filepick_place = lib_offer();
+	npicked = 0;
+	filepick_run(&open_spec, dir, recent, took, NULL);
+	filepick_place = NULL;
+	free(recent);
+	log_event("open-dialog", npicked ? "ok" : "cancel", NULL);
+	for (i = 0; i < npicked; i++) {
+		if (lib_is(picked[i]) && i) {
+			alert(1, "[1][EPDF opens one document from|the Library at a time.][ OK ]");
+			break;
+		}
+		{
+			char *s = strrchr(picked[i], '\\');
+
+			if (s && s - picked[i] < (long)sizeof open_dir) {
+				char d[sizeof open_dir];
+
+				snprintf(d, sizeof d, "%.*s", (int)(s - picked[i]), picked[i]);
+				if (strcmp(d, open_dir)) {
+					snprintf(open_dir, sizeof open_dir, "%s", d);
+					setting("FOLDER", open_dir, "the folder File > Open shows first");
+				}
+			}
+		}
+		if (lib_is(picked[i])) {	/* (the dialog opens there next time, as on a drive) */
+			lib_tries = 0;
+			lib_open_doc(picked[i], NULL);
+			continue;
+		}
+		open_doc(picked[i]);
+	}
+	free(picked);
+	picked = NULL;
 }
 
 /* File > Save Optimised... (decided 8 Nov 2026): the converted PDF open (an
@@ -786,17 +1001,10 @@ static void save_optimised(void)
    under the document's own name. Save writes it over the document, Save
    as... where the user says (a copy to NAME.PD$ there, renamed over it once
    nothing has it open); closing or quitting with changes asks first */
-/* a document's edit paths, on its heap (epdf_doc_init): the switched
-   block (epdoc.h) kept small */
-static struct edpaths {
-	char ed_origin[200], ed_file[200], ed_target[200], ed_tmp[200];
-} *edp EPDOC;
 #define ed_origin (edp->ed_origin)
 #define ed_file (edp->ed_file)
 #define ed_target (edp->ed_target)
 #define ed_tmp (edp->ed_tmp)		/* the document's own path while an edit file is open */
-static char ed_title[64] EPDOC;
-static int ed_changed EPDOC;
 static int ed_next EPDOC;		/* (each document's own pair: ed_path) */
 static int ed_after EPDOC;			/* what the job's end does (ED_THEN_*) */
 static long ed_page EPDOC;			/* the page shown after an edit */
@@ -1015,8 +1223,8 @@ static const FP_SPEC sv_spec = { "Save the PDF as", "Save", "No folder saved to 
 
 static int save_doc(int ask)
 {
-	static char name[FP_NAMEW];
-	char dir[FP_PATH], full[256], *s, (*recent)[FP_PATH];
+	static char name[FP_LONG];
+	char dir[FP_PATH], full[FP_PATH + FP_LONG + 8], *s, (*recent)[FP_PATH];
 	const char *own = ed_own_path();
 	size_t k;
 
@@ -1035,11 +1243,31 @@ static int save_doc(int ask)
 			alert(1, "[1][Not enough memory for the dialog.][ OK ]");
 			return 0;
 		}
+		filepick_place = lib_offer();
+		if (filepick_place)	/* (the line under the list, and the name proposed: the PDF's title) */
+		{
+			char t[FP_LONG];
+
+			doc_title(t, sizeof t);
+			if (!t[0]) {	/* (no title: the file's name without its extension) */
+				char *dot;
+
+				snprintf(t, sizeof t, "%s", ed_title[0] ? ed_title : doc_name());
+				if ((dot = strrchr(t, '.')) != NULL && !strcasecmp(dot, ".pdf"))
+					*dot = 0;
+			}
+			lib_set_save(doc_prepared() && !strcasecmp(doc_original(), doc_path()), t);
+		}
 		k = (size_t)filepick_save(&sv_spec, dir, recent, name, (int)sizeof name, full, (int)sizeof full, NULL);
+		filepick_place = NULL;
 		free(recent);
 		log_event("saveas-dialog", k ? "ok" : "cancel", NULL);
 		if (!k)
 			return 0;
+		if (lib_is(full)) {
+			lib_save(full);
+			return 1;
+		}
 	} else
 		snprintf(full, sizeof full, "%s", own);
 	snprintf(ed_target, sizeof ed_target, "%s", full);
@@ -1439,7 +1667,7 @@ static struct {
 /* a job the user started runs: a copy, a search, the Gateway's conversion */
 static int job_running(void)
 {
-	return cp.on || find_dir || gw_busy() || prjob_on() || edjob_on();
+	return cp.on || find_dir || gw_busy() || prjob_on() || edjob_on() || lib_busy();
 }
 
 static void copy_end(const char *say)
@@ -2349,6 +2577,11 @@ static void key(short kstate, short k)
 		log_event("translate-stopped", NULL, NULL);
 		return;
 	}
+	if (lib_busy() && (scan == 0x01 || scan == 0x61) && !cp.on && !find_dir) {
+		lib_stop();		/* Esc or Undo: the Library's opening or storing given up (the Pi keeps nothing half made) */
+		log_event("library-stopped", NULL, NULL);
+		return;
+	}
 	if (gw_busy() && scan == 0x01 && !cp.on && !find_dir) {
 		gw_stop();		/* Esc: the Gateway's conversion given up */
 		log_event("gateway-stopped", NULL, NULL);
@@ -2587,6 +2820,11 @@ static void progress(void)
 		win_progress(3, w, n + 1 - find_left, n);
 	} else if (doc_opening()) {
 		win_progress(5, "Opening the document", 0, 0);
+	} else if (lib_busy()) {
+		long d, t;
+
+		lib_words(w, sizeof w, &d, &t);	/* (the screens of 2 Dec 2026) */
+		win_progress(10, w, d, t);
 	} else if (gw_busy()) {
 		long d, t;
 
@@ -2629,6 +2867,7 @@ static long arrived_pic EPDOC;		/* a picture made, its rows still to draw */
 static EPDOC long rows_pic, rows_from, rows_to;	/* a picture being made: its new rows, to draw */
 static int pic_turn;			/* pictures and pages take turns */
 static int gw_turn;			/* the Gateway's exchange and the reading take turns */
+static int lib_turn;			/* and the Library's */
 static int tr_turn;			/* and the translation */
 
 /* the reading on for a piece of the slice; 1 when a page came, whose rows
@@ -2993,7 +3232,7 @@ int main(void)
 		pics_focus = doc_view() ? dv_page_at_top(doc_view()) : -1;
 		int strip_now;
 		int pending = doc_pending() || find_dir || doc_pic_busy() || pics_waiting() || cp.on || gw_busy() ||
-			      tr_busy() || ljob_on || prjob_on() || edjob_on();
+			      tr_busy() || ljob_on || prjob_on() || edjob_on() || lib_busy();
 		/* a document behind with reading left (several documents) */
 		EPDOC_T *behind = winset_count(&wins) > 1 ? epdoc_next_with_work(last_behind, epdoc_current()) : NULL;
 
@@ -3145,6 +3384,12 @@ int main(void)
 						}
 					}
 				}
+			} else if (lib_busy() && (bg_may_work() || !doc_is_open()) && ((lib_turn ^= 1) || !doc_pending())) {
+				/* (with no document yet: the first may be the Library's) */
+				/* the Library's exchange (opening or storing), every other turn with the reading */
+				bg_begin();
+				if (lib_slice(40))
+					lib_ended();
 			} else if (gw_busy() && bg_may_work() && ((gw_turn ^= 1) || !doc_pending())) {
 				/* the Gateway's exchange, every other turn with the reading */
 				bg_begin();
@@ -3259,6 +3504,10 @@ int main(void)
 	while (gw_busy())
 		gw_slice(50);		/* (stopped at its next wait: its file closed) */
 	gw_forget(NULL);		/* (the Gateway's copies: kept only by Save Optimised...) */
+	lib_stop();
+	while (lib_busy())
+		lib_slice(50);
+	lib_close();			/* (the Library's session, and its copies deleted) */
 	pw_forget_all();		/* (the passwords kept: wiped) */
 	pics_exit();
 	font_exit();
