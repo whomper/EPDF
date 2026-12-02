@@ -18,7 +18,10 @@ here (tests/hatari/pdfgen.py), one of them protected (qpdf).
     and under a taken name (REPO_THERE);
   - an edit: a page deleted and a local PDF's pages inserted; the master
     the Pi builds has the pages in that order;
-  - the password and its Base64 nowhere in the connection log.
+  - the password and its Base64 nowhere in the connection log;
+  - a PDF dropped into the Library's folder by other means (the Samba
+    share): listed with its id within a minute, and renamed there, its id
+    kept.
 
     tests/library.py [REPOTEST]     (make library-test)
 
@@ -193,6 +196,27 @@ def main():
             glog = open(os.path.join(w, "eftpgate.log"), "rb").read()
             check(PASSWORD.encode() not in glog and base64.b64encode(PASSWORD.encode()) not in glog,
                   "nor in eftpgate's")
+        # dropped in by other means (the Samba share, decided 2 Dec 2026): found within a minute, its
+        # copying waited out; a rename keeps its id
+        drop = os.path.join(root, "Manuals", "Dropped in.pdf")
+        make_pdf(drop, book(2))
+        found = None
+        end = time.time() + 90
+        while time.time() < end and not found:
+            time.sleep(5)
+            out = run("list /Manuals 0 0\n")
+            found = [l for l in out if l.startswith("E Dropped in.pdf|0|")]
+        check(bool(found) and found[0].split("|")[2] != "0", "a PDF dropped into the folder: listed with its id (%s)" % found)
+        if found:
+            did = found[0].split("|")[2]
+            os.rename(drop, os.path.join(root, "Manuals", "Renamed.pdf"))
+            got = None
+            end = time.time() + 90
+            while time.time() < end and not got:
+                time.sleep(5)
+                out = run("list /Manuals 0 0\n")
+                got = [l for l in out if l.startswith("E Renamed.pdf|0|")]
+            check(bool(got) and got[0].split("|")[2] == did, "renamed there: its id kept (%s, %s)" % (did, got))
     finally:
         gate.terminate()
         gate.wait(10)
