@@ -2169,7 +2169,7 @@ static int pick_language(char *to, int tocap, char *name, int namecap, short bx,
 	const char *gh = gate_dialog_host();
 
 	if (!gh[0]) {
-		alert(1, "[1][Type the Gateway's address first:|the Secure page.][ OK ]");
+		alert(1, "[1][Type the Gateway's address first:|the Gateway page.][ OK ]");
 		return 0;
 	}
 	if (gw_busy()) {
@@ -2235,7 +2235,7 @@ static void languages_dialog(void)
 	const char *gh = gate_dialog_host();
 
 	if (!gh[0]) {
-		alert(1, "[1][Type the Gateway's address first:|the Secure page.][ OK ]");
+		alert(1, "[1][Type the Gateway's address first:|the Gateway page.][ OK ]");
 		return;
 	}
 	if (gw_busy()) {

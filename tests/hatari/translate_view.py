@@ -98,9 +98,9 @@ def settings_while_translating(r):
 
     def settings():
         n = r.console().count("EPDF dialog settings")
-        r.click(284, 8)
+        r.click(364, 8)         # Options (after Window, since 1 Dec 2026)
         time.sleep(1.5)
-        r.click(304, 28)
+        r.click(384, 28)
         e = time.time() + 30
         while time.time() < e and r.console().count("EPDF dialog settings") <= n:
             time.sleep(0.5)
@@ -109,7 +109,7 @@ def settings_while_translating(r):
 
     def into(x, y):
         n = r.console().count("EPDF languages ")
-        r.click(x + 30 * 8 + 20, y + 4 * rh + rh)  # (Translate into's button: the page's column 15, its first row, since 30 Nov 2026)
+        r.click(x + 31 * 8 + 20, y + 4 * rh + rh)  # (Translate into's button: the page's column 15, its first row, since 30 Nov 2026; the list 14 wide since 2 Dec)
         e = time.time() + 30
         while time.time() < e and r.console().count("EPDF languages ") <= n:
             time.sleep(0.5)
@@ -120,14 +120,14 @@ def settings_while_translating(r):
 
     def cancel(x, y):
         # (the buttons' row is the dialog's height less two: 16 rows since 30 Nov 2026, the words in the guide)
-        r.click(x + 33 * 8 + 40, y + 14 * rh + rh // 2)
+        r.click(x + 34 * 8 + 40, y + 14 * rh + rh // 2)
         time.sleep(2)
 
     def languages(x, y):
         """General's Languages... (under Translate into's button: x + 296, y + 92 on ST:mono), the Gateway's list
         asked, then Esc: "languages-dialog cancel" (2.39: its 4 KB taken while it is up)"""
         n = r.console().count("EPDF languages-dialog ")
-        r.click(x + 37 * 8, y + 5 * rh + 3 * rh // 4)
+        r.click(x + 38 * 8, y + 5 * rh + 3 * rh // 4)
         time.sleep(8)
         r.key("Escape")
         e = time.time() + 30

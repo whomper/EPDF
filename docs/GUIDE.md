@@ -77,8 +77,8 @@ gives way to you at once.
 - **Page:** the previous and the next page (^Left, ^Right), the first and the last (^Clr/Home,
   ⇧^Clr/Home).
 - **Options:** Settings... (^,): three pages, **General** (the language View > Translate translates
-  into, and Languages...: see [Translating](#translating)), **Gateway** (how a PDF opened on the
-  Gateway is converted) and **Secure** (the Gateway's address and port: see
+  into, and Languages...: see [Translating](#translating)), **Optimisation** (how a PDF opened on
+  the Gateway is converted) and **Gateway** (the Gateway's address and port: see
   [The Gateway](#the-gateway)). Font...: the system font in its two sizes, or
   a fixed-width GDOS font, kept in `EPDF.INF`. Open on the Gateway (ticked: see
   [The Gateway](#the-gateway)). Write a log (ticked: see [The log](#the-log)).
@@ -151,8 +151,8 @@ Each setting has a note above it in the file:
 - `LINES=` 1 when **View > The page's lines** is ticked;
 - `PAGESTRIP=` 1 when **View > Page strip** is ticked;
 - `GATEWAY=` 1 when **Options > Open on the Gateway** is ticked;
-- `GATE=` and `GATEPORT=` the Gateway's address and port (**Options > Settings...**, Secure);
-- `GWPAGES=`, `GWPHOTOS=`, `GWOPTIMISE=` and `GWPREVIEWS=` the **Gateway** page's choices, once
+- `GATE=` and `GATEPORT=` the Gateway's address and port (**Options > Settings...**, Gateway);
+- `GWPAGES=`, `GWPHOTOS=`, `GWOPTIMISE=` and `GWPREVIEWS=` the **Optimisation** page's choices, once
   you change them;
 - `LOG=` 1 when **Options > Write a log** is ticked.
 
@@ -174,7 +174,7 @@ The Gateway (AERA-Gateway, on a Raspberry Pi at home) can convert PDFs for EPDF 
 an Atari can, and for every Atari, an ST included. On the Raspberry Pi, `sudo aera-gateway install
 pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-Net.
 
-- **Options > Settings...** (^,), **Secure**: the Gateway's address and port (8380).
+- **Options > Settings...** (^,), **Gateway**: the Gateway's address and port (8380).
 - **Options > Open on the Gateway:** ticked, a PDF you open that isn't converted yet is shown as it
   is, while the Gateway converts it; the status bar says "Converting on the Gateway" (or "Waiting
   for the Gateway", while it converts another Atari's), and when the converted PDF has come, EPDF
@@ -182,7 +182,7 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
   only: a page without colour comes in black and white). Nothing is written beside the PDF: the converted PDF
   is kept only while it is open (beside `EPDF.PRG`); **File > Save Optimised...** keeps it where
   you choose. Esc stops it.
-- **Options > Settings...**, **Gateway**: how the Gateway converts a PDF you open, with EConvert's
+- **Options > Settings...**, **Optimisation**: how the Gateway converts a PDF you open, with EConvert's
   choices. **Whole pages:** Automatic (at first: in colour on a screen of 16 colours or more, else
   in black and white), None, Mono, Colour, or Mono and colour. **Photos:** 256 colours or JPEG.
   **Optimise for:** Faster display (at first) or Smaller files. **Page previews:** With the page

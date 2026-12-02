@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
-"""EPDF's Options > Settings... > Gateway (decided 20 Nov 2026: EConvert's
-choices for a PDF opened on the Gateway, by default as before), on common's
-speed rig:
+"""EPDF's Options > Settings... > Optimisation (decided 20 Nov 2026: EConvert's
+choices for a PDF opened on the Gateway, by default as before; the page named
+Optimisation, and Secure named Gateway, since 2 Dec 2026), on common's speed
+rig:
 
     gwsettings.py WORK [MACHINE...]        (default the reference configuration and ST:mono)
 
-EPDF with a book; Settings opened from the menu, the Gateway page chosen in
-the list (a shot), Whole pages' pop-up opened (a shot) and Mono and colour
+EPDF with a book; Settings opened from the menu: "settings-crowded 0" (no
+page's setting in the row of air above Cancel and OK); each page opened fresh,
+then from the fullest (Optimisation), each the same to the pixel (nothing of
+the page before left); the Optimisation page chosen in the list (a shot), Whole pages' pop-up opened (a shot) and Mono and colour
 chosen with the keys, OK: epdf.inf gets GWPAGES=both and nothing else of
 the page. Settings again, Cancel: the INF as it was. The first OK with
 nothing changed writes no GW key (6.1).
@@ -40,14 +43,27 @@ def inf(r):
 
 def open_settings(r):
     n = r.console().count("EPDF dialog settings")
-    r.click(284, 8)             # Options
+    r.click(364, 8)             # Options (after Window, since several documents: 1 Dec 2026)
     time.sleep(1.5)
-    r.click(304, 28)            # Settings...
+    r.click(384, 28)            # Settings...
     end = time.time() + 30
     while time.time() < end and r.console().count("EPDF dialog settings") <= n:
         time.sleep(0.5)
     time.sleep(2)
     return tuple(map(int, re.findall(r"EPDF dialog settings (-?\d+) (-?\d+)", r.console())[-1]))
+
+
+def same(a, b):
+    """two screenshots the same to the pixel"""
+    from PIL import Image, ImageChops
+    return ImageChops.difference(Image.open(a).convert("RGB"), Image.open(b).convert("RGB")).getbbox() is None
+
+
+def page(r, x, y, k, ch=8, rh=16):
+    """the list's k'th page (rows 2, 4, ...; each a half character lower than the one before)"""
+    r.click(x + 6 * ch, y + (2 + 2 * k) * rh + k * (rh // 2) + rh // 2)
+    time.sleep(2)
+    r.still()
 
 
 def run(work, machine):
@@ -70,19 +86,39 @@ def run(work, machine):
         time.sleep(3)
         if re.search(r"^GW", inf(r), re.M):
             bad.append("OK with nothing changed wrote a GW key: %r" % inf(r))
+        if "EPDF settings-crowded 0" not in r.console():
+            bad.append("a page's setting in the row above Cancel and OK: %s" %
+                       re.findall(r"settings-crowded \S+", r.console()))
+        # each page opened fresh, then from the fullest page: the same, nothing of the page before left
+        fresh = {}
+        for k in range(3):
+            x, y = open_settings(r)
+            page(r, x, y, k)
+            fresh[k] = r.shot("fresh-%d" % k)
+            r.key("Undo")           # (Esc would empty a field the page's click went to: Undo cancels)
+            time.sleep(2)
+        for k in (0, 2):
+            x, y = open_settings(r)
+            page(r, x, y, 1)
+            page(r, x, y, k)
+            sw = r.shot("switched-%d" % k)
+            if not same(fresh[k], sw):
+                bad.append("page %d after the Optimisation page isn't as it is opened fresh" % k)
+            r.key("Undo")
+            time.sleep(2)
         x, y = open_settings(r)
         # the list's second name (rows 2, 4, ...; each a half character lower)
         r.click(x + 6 * ch, y + 4 * rh + rh // 2 + rh // 2)
         time.sleep(2)
         r.still()
         r.shot("gateway-page")
-        # Whole pages' pop-up: the page from column 15, its first row on row 4,
+        # Whole pages' pop-up: the page from column 16 (the list 14 wide), its first row on row 4,
         # the button at the page's column 15
-        r.click(x + (15 + 15 + 6) * ch, y + 4 * rh + rh // 2)
+        r.click(x + (16 + 15 + 6) * ch, y + 4 * rh + rh // 2)
         time.sleep(2)
         r.shot("pages-popup")
         # Mono and colour, the fifth row (rows of 18 pixels, Automatic over the button)
-        r.click(x + (15 + 15 + 6) * ch, y + 4 * rh + rh // 2 + 4 * 18)
+        r.click(x + (16 + 15 + 6) * ch, y + 4 * rh + rh // 2 + 4 * 18)
         time.sleep(1.5)
         r.still()
         r.shot("chosen")
