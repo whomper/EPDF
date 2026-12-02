@@ -308,6 +308,35 @@ Library window shows such files is the owner's, with the screens.
   client and has a Gateway set. Local drives are drawn at once, and the
   Library entry is added when the Pi answers: a dead Pi costs a short
   timeout, never the first draw.
-- The dialog's look and words, the Library window, recent, favourites, the
-  "changed elsewhere" choice and the note for an optimised file without its
-  original all go to the owner as screens before they are built.
+- The dialog's screens, approved as drawn (decided 2 Dec 2026):
+  - **The place.** "Library" is the last entry of the drive pop-up, below a
+    line, added once the Library answers. The drive button reads "Lib" and
+    the folder line shows the Library's folder. The dialog opens where it was
+    last.
+  - **A folder.** Documents are listed by their Library names, without
+    ".pdf", with their pages and date in place of size and date. One
+    document at a time: All and None are hidden.
+  - **Find** takes the Name field's place: Return or the Find button
+    searches titles and full text in this folder and every folder under it.
+    Each result row gives the name, `p.N` (the page of the best hit) and the
+    last name of its folder, best first. Rows come 50 at a time, and
+    scrolling to the end fetches the next 50. The line under the list says
+    "37 found, best first. Esc: back to \". Open goes to that page.
+  - **Save.** The save dialog with the Library chosen. The line under the
+    list says what will be kept: "Kept: the original, made for each Atari"
+    or "Kept: this optimised copy, as it is". An existing name asks the
+    family's "NAME is there already. Replace it?".
+  - **Alerts:**
+    - `[2][NAME was changed|in the Library since you opened|it (on another Atari, or here|in another window).][Save a copy|Replace|Cancel]`,
+      Cancel the default. Save a copy stores it as "NAME 2".
+    - `[1][This optimised PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][OK]`,
+      once a document, after the `optimised` answer.
+    - `[1][The Library isn't answering.|Check that the Gateway is on.][OK]`.
+    - `[1][The Gateway needs updating to|open a protected PDF from the|Library.][OK]` (the 501 answer).
+    - A protected document asks with askpass, as a local one does.
+  - **The status bar:** "Opening from the Library: 45%, 216 KB of 480 KB",
+    "Storing in the Library: 62%, 1 min left", "Making it for this Atari:
+    page 31 of 126" (the 112 replies). Esc stops either, and a stopped
+    store leaves the Library as it was.
+- The Library window (recent, favourites) goes to the owner as screens
+  before it is built.
