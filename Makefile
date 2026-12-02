@@ -629,6 +629,13 @@ binary/fb/ECONVERT.PRG: binary/ECONVERT.PRG common/tools/mkfirebee.py
 fb-test: binary/fb/EPDF.PRG binary/fb/ECONVERT.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/fbalert.py build/fbalert
 .PHONY: fb-test
+# the Library end to end (docs/LIBRARY.md): common's client (tests/repo's
+# repotest) against gateway/'s eftpgate --library, its variants and edits
+# made by these tools as the Pi makes them. For a change to the Library's
+# client or to what the Pi builds from pdf/
+library-test: build/econvert build/pdftext build/pdfedit
+	python3 tests/library.py
+.PHONY: library-test
 # the FireBee's code against the shipped one's under qemu-m68k (-cpu cfv4e):
 # the reader (68000) and the converter and render.c (68030) on the corpus,
 # byte for byte (tests/coldfire/run.py; build/pdfs: tools/fetch-corpus.py)
