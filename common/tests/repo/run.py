@@ -312,6 +312,17 @@ def main():
     check("variant -5 " in "\n".join(out), "a Gateway that takes no password: REPO_OLD")
     Lib.old = False
 
+    # a line break in a path or in the words: refused before anything is sent (it would end the command
+    # early and start another)
+    SEEN.clear()
+    out, _, _ = session(exe, port, "fetch\t/Manuals/A\\rDELE /Welcome.pdf\t0\n"
+                        "search /Manuals 0 50 atari\\nDELE\nstore\t%s\t/X\\r.pdf\t0\n" % new)
+    o = "\n".join(out)
+    check("fetch 0 " in o and "search 0 " in o and "store 0 " in o and "line break" in o,
+          "a CR or LF in a path or the words: refused (%s)" % [l for l in out if l[:5] in ("fetch", "searc", "store")])
+    check(not any("DELE" in l or "PREPARE" in l or "SEARCH" in l or "STOR" in l for l in SEEN),
+          "... nothing of it sent (%s)" % [l for l in SEEN if l[:4] not in ("USER", "PASS", "FEAT", "OPTS", "PWD", "SYST", "QUIT")])
+
     # the cache's limit: the oldest copy goes
     GOT.clear()
     out, left, _ = session(exe, port, "cachemax 22000\nfetch /Welcome.pdf 0\nfetch\t/Manuals/Atari ST Internals.pdf\t0\n"
