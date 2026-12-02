@@ -761,6 +761,36 @@ at first. This section is kept up to date: the build, the tests, what a release 
   a turn when the front has none (behind_turn, "behind" lines; epdoc's behind_work flags stop it
   once each is read). Rig tests/hatari/multiwin.py (ST:mono, Falcon-4:16: two files on the
   command line, both read, ^W twice, ^U twice, "switches N in M ms" at the quit).
+  Password-protected PDFs (decided 1 Dec 2026): src/pdfcrypt.c's user and owner passwords (revisions
+  2-6, UTF-8 with Latin-1 tried for 2-4), common's askpass ("Wrong password: try again."), kept until
+  EPDF quits (pw_forget_all, in crash_quit too), never in the INF, log, cache or a copy; the author's
+  restrictions honoured (Copy and Print greyed: doc_may_copy, doc_may_print), page editing refused
+  for a protected PDF; Esc stops an open (an AES-256 r6 hash on an ST is about 165 s). EConvert and
+  Open on the Gateway warn first ("The optimised copy of NAME won't need a password: anyone with the
+  file can read it.", Cancel/Convert) and send it as X-PDF-Password; aerapdf --password-fd (exit 5
+  needs one); pdftext --index exits 5 for one (the Library's AERA.locked). Rigs: tests/password.py
+  (make test), tests/hatari/password.py.
+  The Library (decided 1 Dec 2026; its screens 2 Dec 2026; docs/LIBRARY.md, docs/PI-GATEWAY.md):
+  the family's Document Repository on the Pi (eftpgate --library, AERA-Gateway 1.70), over
+  common's repo.c and ftp.c. epdflib.ovl (src/gem/libcli.c with repo.c, ftp.c, ctime.c and
+  pigate.o's pg_query) loaded into TT RAM where there is some (epovl.c's pf_ovl_alloc, common's
+  ovl_load_tail_pf). File > Open is the family dialog (filepick built with FP_PLACES), the Library
+  beside the drives where GATE= is set (LIBPORT=, 2121), shown once its session answers (opened
+  in turns, never waiting). A document is made for this Atari (the Optimisation page's choices as
+  SITE VARIANT lines, photos= since 1.70) and fetched in the main loop's turns, shown under its
+  Library name; a protected one asks with askpass, its password only with its PREPARE. Save as...
+  into it stores the original where an optimised copy has one (the PDF's /Info /Title proposed:
+  doc_title); a Library document's edits keep each page's origin (edpaths' lib_map) and ^S sends
+  them as SITE EDIT's page list; another name for an unedited one stores its master again (RETR
+  with the variant original, STOR). Known: an edited Library document saved under another name is
+  stored as the Atari's copy. Rigs: tests/library.py (make library-test: eftpgate from gateway/
+  with this build's tools), tests/hatari/libview.py (Falcon:16, ST:mono through FAKESTNG); common's
+  tests/repo and tests/filepick/place.py. Resident 675,264 (2.51: 651,404); under NVDI on
+  Falcon-4:256 alone "free-kb 1471 554 32" (2.51: 1489 560 24).
+  The Settings standard (the family's, 2 Dec 2026): General, Optimisation (how Open on the Gateway
+  and the Library make a PDF), Gateway (the address and port, Secure before); EConvert General and
+  Gateway; the list 14 wide for "Optimisation"; settings_crowded logged ("settings-crowded 0");
+  gwsettings.py and econv_settings.py compare each page after the fullest with it opened fresh.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
