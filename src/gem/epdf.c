@@ -86,6 +86,22 @@ static int find_dir EPDOC;			/* a search runs: 1 forwards, -1 back; 0 none */
 static EPDOC_T *gw_owner;		/* the document the Gateway's conversion is of (several documents) */
 static EPDOC_T *job_owner;		/* the one a print or a page edit is of */
 static void menu_states(void);
+/* a menu item's tick, its tree's own CHECKED bit: seen when its menu drops,
+   no AES call (each menu_icheck was 1.6 ms of a Falcon-4's start under TOS
+   4.04, and the start made six; as menu_states' DISABLED, 2.50) */
+static void menu_tick(short o, int on)
+{
+	if (o >= 0) {
+		unsigned short *st = &menu.tree[o].ob_state;
+
+		*st = (unsigned short)(on ? *st | CHECKED : *st & ~CHECKED);
+	}
+}
+
+static void menu_tick_cmd(int cmd, int on)
+{
+	menu_tick(mbar_object(&menu, cmd), on);
+}
 static int menus_due;			/* menu_states() in the next idle turn */
 static void command(int c);
 static int job_running(void);	/* a copy, a search or the Gateway's conversion (D19) */
@@ -261,7 +277,7 @@ static void log_tick(int on)
 	}
 	setting("LOG", on ? "1" : "0", "1: epdf.log written beside EPDF.PRG (Options > Write a log)");
 	if (has_menu)
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_LOG), on);
+		menu_tick_cmd(CMD_LOG, on);
 }
 
 static void window_place_save(void)
@@ -434,9 +450,9 @@ static void wins_menu(void)
 		else
 			menu.tree[o].ob_state |= DISABLED;
 		if (i == front && win_ticked != i)
-			menu_icheck(menu.tree, o, 1);
+			menu_tick(o, 1);
 		else if (i != front && i == win_ticked)
-			menu_icheck(menu.tree, o, 0);
+			menu_tick(o, 0);
 	}
 	win_ticked = (short)front;
 }
@@ -1642,12 +1658,12 @@ static void menu_states(void)
 		}
 	if (doc_pages_mode() != ms_tick) {
 		ms_tick = (signed char)doc_pages_mode();
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_PAGES), ms_tick);
+		menu_tick_cmd(CMD_PAGES, ms_tick);
 		log_event("pages-tick", ms_tick ? "1" : "0", NULL);	/* (the rigs: prepared.py) */
 	}
 	if (z != ms_ztick) {
 		ms_ztick = z;
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_ZOOMTOGGLE), ms_ztick);
+		menu_tick_cmd(CMD_ZOOMTOGGLE, ms_ztick);
 	}
 }
 
@@ -1655,13 +1671,13 @@ static void menu_states(void)
    call less each, 15 ms of an ST's start) */
 static void menu_ticks(void)
 {
-	menu_icheck(menu.tree, mbar_object(&menu, CMD_LINES), lines_mode);
+	menu_tick_cmd(CMD_LINES, lines_mode);
 	if (strip_on())
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_STRIP), 1);
-	menu_icheck(menu.tree, mbar_object(&menu, CMD_GATEWAY), gw_on);
-	menu_icheck(menu.tree, mbar_object(&menu, CMD_TRANSLATE), tr_on());
+		menu_tick_cmd(CMD_STRIP, 1);
+	menu_tick_cmd(CMD_GATEWAY, gw_on);
+	menu_tick_cmd(CMD_TRANSLATE, tr_on());
 	if (log_on)
-		menu_icheck(menu.tree, mbar_object(&menu, CMD_LOG), 1);
+		menu_tick_cmd(CMD_LOG, 1);
 }
 
 /* the menu bar made again (the Window menu's entries changed: a window
@@ -2344,7 +2360,7 @@ static void command(int c)
 		tr_set(!tr_on(), NULL);
 		setting("TRANSLATE", tr_on() ? "1" : "0", "1: View > Translate ticked (the text view translated)");
 		if (has_menu)
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_TRANSLATE), tr_on());
+			menu_tick_cmd(CMD_TRANSLATE, tr_on());
 		log_event("translate", tr_on() ? "on" : "off", tr_to());
 		relayout_all();
 		break;
@@ -2352,7 +2368,7 @@ static void command(int c)
 		gw_on = !gw_on;
 		setting("GATEWAY", gw_on ? "1" : "0", "1: a PDF opened that isn't converted is converted by the Gateway (Open on the Gateway)");
 		if (has_menu)
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_GATEWAY), gw_on);
+			menu_tick_cmd(CMD_GATEWAY, gw_on);
 		if (gw_on)
 			gateway_begin();
 		else
@@ -2445,7 +2461,7 @@ static void command(int c)
 		/* the pages' column at the window's left (decided 15 Nov 2026) */
 		strip_set(!strip_on());
 		if (has_menu)
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_STRIP), strip_on());
+			menu_tick_cmd(CMD_STRIP, strip_on());
 		setting("PAGESTRIP", strip_on() ? "1" : "0", "1: the page strip, the pages' column at the window's left; 0: none");
 		log_event("pagestrip", strip_on() ? "1" : "0", NULL);
 		relayout_all();
@@ -2453,7 +2469,7 @@ static void command(int c)
 	case CMD_LINES:
 		lines_mode = !lines_mode;
 		if (has_menu)
-			menu_icheck(menu.tree, mbar_object(&menu, CMD_LINES), lines_mode);
+			menu_tick_cmd(CMD_LINES, lines_mode);
 		snprintf(n, sizeof n, "%d", lines_mode);
 		setting("LINES", n, "1: each line as it is on the page; 0: the paragraphs joined and wrapped to the window");
 		relayout_all();
