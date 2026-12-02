@@ -8,7 +8,10 @@ tools as the Pi makes them (build/econvert as aerapdf, pdftext, pdfedit):
 
     libview.py WORK [MACHINE...]        (Falcon:16 ST:mono)
 
-EPDF with GATE= and LIBPORT=; File > Open (^O) is the family dialog:
+EPDF with GATE= and LIBPORT=, a local book open:
+  - Save as... (Shift+^S): the Library from the drive pop-up, the book stored
+    there as it is (the Pi's file the same bytes);
+File > Open (^O) is the family dialog:
   - the drive pop-up gains "Library" once it answers (a shot);
   - the Library chosen: its top folder (a shot); Manuals opened with the keys;
   - "internals" and Return: the search's results (a shot), and Esc twice
@@ -17,7 +20,8 @@ EPDF with GATE= and LIBPORT=; File > Open (^O) is the family dialog:
     opened"), its window named so (a shot of the window: the Optimised
     badge);
   - a page deleted (Del) and Save (^S): the page list to the Pi, which
-    builds the new master from the original (5 pages of 6);
+    builds the new master from the original (5 pages of 6); Save as... under
+    another name: its master stored again there (the same bytes);
   - Secret.pdf (protected): the password asked, given: opened;
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
@@ -103,6 +107,28 @@ def geometry(con):
     return g
 
 
+def to_library(r, n_geom, what):
+    """the family dialog (the n_geom'th "EPDF geom") come, the Library chosen from its drive pop-up once it
+    answers; the reason it couldn't, or None"""
+    if not wait(r, "EPDF geom", 30, n_geom + 1):
+        return "%s: the dialog didn't come" % what
+    if not wait(r, "EPDF library there", 60):
+        return "%s: the Library never answered" % what
+    g = geometry(r.console())
+    x, y, bw, bh = g["drive"]
+    rowh = g["type"][3]
+    n_list = r.console().count("EPDF library-list")
+    r.click(x + bw // 2, y + bh // 2)
+    time.sleep(1.5)
+    r.still()
+    r.click(x + 30, y + bh // 2 + 2 * (rowh + 2))
+    if not wait(r, "EPDF library-list", 30, n_list + 1):
+        return "%s: the Library wasn't listed" % what
+    time.sleep(2)
+    r.still()
+    return None
+
+
 def run(work, machine):
     w = os.path.join(work, machine.replace(":", "_"))
     os.makedirs(w, exist_ok=True)
@@ -117,10 +143,29 @@ def run(work, machine):
         shutil.copy(os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         r.write("EPDF/epdf.inf", "GATE=127.0.0.1\nLIBPORT=%d\n" % port)
-        r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\n")
+        make_pdf(os.path.join(r.hd, "BOOK.PDF"), book(3))
+        r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\BOOK.PDF\n")
         natfeats.on(r.hd)
         r.start("C:\\LAUNCH.PRG", ready="EPDF started")
+        wait(r, "EPDF opened BOOK", 120)
         time.sleep(4)
+        # Save as... a local PDF into the Library (the Library's top): the name proposed (the file's, no title),
+        # stored as it is, its master the same bytes
+        n = r.console().count("EPDF geom")
+        r.key("shift+ctrl+s")
+        why = to_library(r, n, "Save as (a local PDF)")
+        if why:
+            bad.append(why)
+            return bad
+        r.shot("0-save-local")
+        r.key("Return")
+        if not wait(r, "EPDF library-stored master", 120):
+            bad.append("a local PDF wasn't stored: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
+        else:
+            st = os.path.join(root, "BOOK.pdf")
+            if not os.path.exists(st) or open(st, "rb").read() != open(os.path.join(r.hd, "BOOK.PDF"), "rb").read():
+                bad.append("the Library's BOOK.pdf isn't the local file: %s" % os.listdir(root))
+        time.sleep(3)
         n_open = r.console().count("EPDF geom")
         r.key("ctrl+o")
         if not wait(r, "EPDF geom", 30, n_open + 1):
@@ -179,8 +224,9 @@ def run(work, machine):
         else:
             time.sleep(6)
             r.still()
+            n_st = r.console().count("EPDF library-stored master")
             r.key("ctrl+s")
-            if not wait(r, "EPDF library-stored master", 300):
+            if not wait(r, "EPDF library-stored master", 300, n_st + 1):
                 bad.append("Save didn't store the edit: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
             else:
                 m = os.path.join(root, "Manuals", "Atari ST Internals.pdf")
@@ -190,6 +236,24 @@ def run(work, machine):
             time.sleep(3)
             r.still()
             r.shot("6b-saved")
+            # Save as... the Library book under another name, in the Library's top: its master stored again there
+            n = r.console().count("EPDF geom")
+            r.key("shift+ctrl+s")
+            why = to_library(r, n, "Save as (a Library book)")
+            if why:
+                bad.append(why)
+            else:
+                r.shot("6c-save-copy")
+                n_st = r.console().count("EPDF library-stored")
+                r.key("Return")
+                if not wait(r, "EPDF library-stored", 120, n_st + 1) or "EPDF library-copy" not in r.console():
+                    bad.append("Save as under another name: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
+                else:
+                    c = os.path.join(root, "Atari ST Internals.pdf")
+                    m = os.path.join(root, "Manuals", "Atari ST Internals.pdf")
+                    if not os.path.exists(c) or open(c, "rb").read() != open(m, "rb").read():
+                        bad.append("the copy in the top isn't the master: %s" % os.listdir(root))
+            time.sleep(3)
         # Secret.pdf: protected, the password asked
         n_open = r.console().count("EPDF geom")
         r.key("ctrl+o")
