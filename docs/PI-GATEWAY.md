@@ -144,10 +144,24 @@ password" on stderr (pdfgate's 401).
 
 **The Library** (LIBRARY.md): a protected master is stored as it is and not indexed (its text can't
 be read without the password, and the Pi never keeps one). Its variant is made only when the Atari
-gives the password with its PREPARE: `SITE VARIANT password=BASE64` as the variant's last line,
-used by that PREPARE alone and then dropped. eftpgate must keep that line out of its log and its
-command echo (an FTP control line is easily logged as it comes), and pass it to aerapdf as pdfgate
-does.
+gives the password with its PREPARE (EFTP's review, agreed 2 Dec 2026):
+
+1. `SITE VARIANT password=PIECE` lines, last of the variant's lines: the Base64 split into pieces of
+   at most 480 characters (384 bytes of UTF-8 are 512 of Base64, past the 512-byte line), joined at
+   PREPARE. Each line is answered `200 variant set`, as every SITE VARIANT line; no reply ever
+   echoes the value (replies show in the client's log pane).
+2. The Atari sends them with common's `ftp_quote_secret(f, line, 2)` (ftp.c), which shows
+   `SITE VARIANT ********` in the log pane and the connection log and wipes its copy; never with
+   `ftp_quote`. The same for any PASS it sends.
+3. eftpgate keeps the password apart from the variant's options, in a bytearray zeroed as pdfgate's,
+   never in an exception's text or a log line, and drops it at `SITE VARIANT RESET`, at PREPARE
+   whatever its outcome, and at the session's end. It passes it to aerapdf by the pipe, as pdfgate.
+   The variant made with it is sent once and not cached.
+4. No password, or a wrong one: `450 the PDF needs a password` (the Atari asks again: "Wrong
+   password: try again."). A Gateway before this (1.68) answers `501 no option password`, and the
+   Atari says the Gateway needs updating.
+5. Optional: the MLSD fact `AERA.locked=1` on a protected master, so the Atari can ask for the
+   password before PREPARE.
 
 
 ### aerapdf and the translator (who does what)
