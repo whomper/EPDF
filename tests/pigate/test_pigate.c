@@ -123,7 +123,7 @@ static int progress(void *u, int phase, long done, long total)
 
 int main(int argc, char **argv)
 {
-	PGOPT o = { "mono", NULL, "screen", 640, 640, 1, NULL, 0, 0, 0, 0, NULL, NULL, 0 };
+	PGOPT o = { "mono", NULL, "screen", 640, 640, 1, NULL, 0, 0, 0, 0, NULL, NULL, 0, NULL };
 	char err[200], q[1800];
 	unsigned char pens[256][3];
 	int i;
@@ -181,6 +181,7 @@ int main(int argc, char **argv)
 	if (getenv("PAGES"))
 		o.pages = getenv("PAGES");	/* (colour pages: run.sh's 256 pens) */
 	o.keep = getenv("KEEP") != NULL;	/* (keep=1: run.sh) */
+	o.password = getenv("PDF_PASSWORD");	/* (a protected PDF's: run.sh) */
 	o.pen_aspect = 16;
 	pg_query(NULL, ".hidden", q, sizeof q);
 	if (strcmp(q, "?name=_hidden")) {

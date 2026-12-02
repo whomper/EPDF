@@ -29,7 +29,7 @@ fi
 make -s build/econvert
 cc -O1 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -fsanitize=address,undefined \
    -Isrc -Icommon/src -o "$w/test_pigate" tests/pigate/test_pigate.c src/pigate.c \
-   common/src/conn.c common/src/tls_none.c common/src/util.c src/pdfio_host.c src/conv/cvio_host.c
+   common/src/conn.c common/src/tls_none.c common/src/util.c common/src/charset.c src/pdfio_host.c src/conv/cvio_host.c
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 PDFGATE=${PDFGATE:-gateway}
 aerapdf=${AERAPDF:-build/econvert}
@@ -121,6 +121,29 @@ elif cmp -s "$w/keep.pdf" "$w/direct.pdf"; then
 	echo "ok   keep=1 refused by this Gateway (the stand-in, or a pdfgate before it): asked again without, the PDF as before"
 else
 	echo "FAIL keep=1 refused: not asked again without"
+fi
+# a protected PDF (decided 1 Dec 2026; docs/PI-GATEWAY.md): the password
+# in X-PDF-Password, never the query; none or a wrong one 401 "needs a
+# password"; the user's converts (no /Encrypt), and the log names neither
+if command -v qpdf > /dev/null && { [ -z "$PDFGATE" ] || grep -q "X-PDF-Password" "$PDFGATE/pdfgate.py"; }; then
+	qpdf --encrypt --user-password=userpw --owner-password=ownerpw --bits=256 -- "$in" "$w/prot.pdf"
+	"$w/test_pigate" "$port" "$w/prot.pdf" "$w/p0.pdf" | grep -q 'needs a password' && \
+		echo "ok   a protected PDF without a password: needs a password (401)"
+	PDF_PASSWORD=wrong "$w/test_pigate" "$port" "$w/prot.pdf" "$w/p1.pdf" | grep -q 'needs a password' && \
+		echo "ok   a wrong password: needs a password (401)"
+	PDF_PASSWORD=userpw "$w/test_pigate" "$port" "$w/prot.pdf" "$w/p2.pdf" > /dev/null
+	if [ -s "$w/p2.pdf" ] && ! grep -q /Encrypt "$w/p2.pdf"; then
+		echo "ok   the user's password: converted, no /Encrypt"
+	else
+		echo "FAIL a protected PDF with its password"
+	fi
+	if grep -q "userpw\|d3Jvbmc\|dXNlcnB3" "$w/gate.log"; then
+		echo "FAIL a password in the Gateway's log"
+	else
+		echo "ok   no password in the Gateway's log"
+	fi
+else
+	echo "SKIPPED: a protected PDF (no qpdf, or a pdfgate before X-PDF-Password)"
 fi
 # a JPEG: the Pi takes PDFs only (pdfgate's 415; EConvert sends a photo as
 # the one-page PDF it makes)

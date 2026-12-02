@@ -42,6 +42,7 @@
 	X(gw_result, int, (char *, int, char *, int)) \
 	X(gw_set_conv, void, (int, int, int, int)) \
 	X(gw_set_keep, void, (int)) \
+	X(gw_set_password, void, (const char *)) \
 	X(gw_set_temp_dir, void, (const char *)) \
 	X(gw_set_thumbs, void, (int)) \
 	X(gw_set_translate, void, (const char *)) \

@@ -166,6 +166,7 @@ int gw_result(char *copy, int ncopy, char *why, int nwhy)
 }
 void gw_set_conv(int pages, int photos, int optimise, int previews) { if (NET) NET->gw_set_conv(pages, photos, optimise, previews); }
 void gw_set_keep(int on) { if (NET) NET->gw_set_keep(on); }
+void gw_set_password(const char *pw) { if (NET) NET->gw_set_password(pw); }
 void gw_set_temp_dir(const char *dir)
 {
 	snprintf(gw_dir, sizeof gw_dir, "%s", dir);

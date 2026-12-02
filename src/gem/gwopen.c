@@ -57,6 +57,31 @@ void gw_set_keep(int on)
 	gw_keep = on;
 }
 
+/* a protected PDF's password for the next conversion (UTF-8; NULL none),
+   given by EPDF from the one it opened it with; this copy wiped when the
+   conversion ends (docs/PI-GATEWAY.md) */
+static char gw_pw[384];
+static int gw_pw_on;
+
+static void gw_pw_wipe(void)
+{
+	volatile char *v = gw_pw;
+	int k;
+
+	for (k = 0; k < (int)sizeof gw_pw; k++)
+		v[k] = 0;
+	gw_pw_on = 0;
+}
+
+void gw_set_password(const char *pw)
+{
+	gw_pw_wipe();
+	if (pw && pw[0]) {
+		snprintf(gw_pw, sizeof gw_pw, "%s", pw);
+		gw_pw_on = 1;
+	}
+}
+
 void gw_set_conv(int pages, int photos, int optimise, int previews)
 {
 	gw_pages = pages;
@@ -163,6 +188,7 @@ static void job(void)
 		o.thumbs = gw_previews == GWV_ON || (gw_previews == GWV_STRIP && gw_thumbs);	/* (by default
 										   View > Page strip on) */
 		o.keep = gw_keep;		/* (keep=1: decided 29 Nov 2026) */
+		o.password = gw_pw_on ? gw_pw : NULL;	/* (X-PDF-Password: a protected PDF's) */
 		if (sz_pen_n >= 2 && gw_optimise) {
 			o.pen_n = sz_pen_n;
 			o.pen_rgb = (const unsigned char (*)[3])sz_rgb;
@@ -177,6 +203,7 @@ static void job(void)
 		}
 		pf_idle = idle;
 		rc = pg_convert(host, port, &o, in_path, out_path, progress, NULL, err, sizeof err);
+		gw_pw_wipe();
 		pf_idle = NULL;
 		finished = 1;
 		coro_switch(&job_co, &main_co);

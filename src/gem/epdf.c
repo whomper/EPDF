@@ -295,6 +295,7 @@ static int ed_quiet;
 
 static void pw_for(const char *path);
 static void pw_forget_all(void);
+static const char *pw_kept(const char *path);
 
 static void open_here(const char *p)
 {
@@ -607,6 +608,21 @@ static void gateway_begin(void)
 	gw_set_thumbs(strip_on());	/* (the page strip on: the pages' previews come with it) */
 	gw_set_conv(gwc.pages, gwc.photos, gwc.optimise, gwc.previews);
 	gw_set_keep(gwc.keep);
+	if (doc_encrypted()) {
+		/* a protected PDF (decided 1 Dec 2026): warned first, its copy
+		   having no password; the one it was opened with sent to the
+		   Gateway in a header of its own (none kept: the empty one) */
+		const char *kept = pw_kept(doc_path());
+		const char *base = strrchr(doc_path(), '\\');
+
+		if (alert(2, "[2][The optimised copy of %.40s won't need a password: anyone with the file can read it.][ Convert |Cancel]",
+			  base ? base + 1 : doc_path()) != 1) {
+			log_event("gateway", "not-started", "protected");
+			return;
+		}
+		gw_set_password(kept);
+	} else
+		gw_set_password(NULL);
 	r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
 	if (r == GW_NO_ADDRESS && settings_dialog())
 		r = gw_start(doc_path(), doc_path(), gate_host, gate_port);
@@ -2645,6 +2661,14 @@ static PWENT *pw_find(const char *path)
 		if (!strcasecmp(e->path, path))
 			return e;
 	return NULL;
+}
+
+/* the password kept for path (UTF-8), NULL none */
+static const char *pw_kept(const char *path)
+{
+	PWENT *e = pw_find(path);
+
+	return e ? e->utf8 : NULL;
 }
 
 /* every kept password wiped and given back (the end, crash_quit) */

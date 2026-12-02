@@ -16,6 +16,7 @@ GET /version: "aerapdf test". The log has each exchange's status and bytes,
 never a file's name.
 """
 import argparse
+import base64
 import http.server
 import os
 import re
@@ -121,15 +122,33 @@ class Gate(http.server.BaseHTTPRequestHandler):
             with open(src, "rb") as f:
                 if not f.read(1024).lstrip(b"\x00\t\n\r ").startswith(b"%PDF-"):
                     return self.refuse(415, "not a PDF", size)
-            p = subprocess.Popen([self.server.aerapdf, "--fonts", self.server.fonts, "--progress"] + args + [src, dst],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            # a protected PDF's password (docs/PI-GATEWAY.md): X-PDF-Password,
+            # Base64 of its UTF-8, to aerapdf through a pipe, never argv
+            pw = bytearray(base64.b64decode(self.headers["X-PDF-Password"])) if "X-PDF-Password" in self.headers \
+                else None
+            fds, extra = (), []
+            if pw is not None:
+                rfd, wfd = os.pipe()
+                os.write(wfd, bytes(pw))
+                os.close(wfd)
+                for k in range(len(pw)):
+                    pw[k] = 0
+                fds, extra = (rfd,), ["--password-fd", str(rfd)]
+            p = subprocess.Popen([self.server.aerapdf, "--fonts", self.server.fonts, "--progress"] + extra + args +
+                                 [src, dst], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                 pass_fds=fds)
+            for fd in fds:
+                os.close(fd)
             for line in p.stderr:
                 m = re.match(r"progress (\d+) (\d+)", line)
                 if m:
                     self.wfile.write(("HTTP/1.1 102 Processing\r\nX-Progress: %s/%s\r\n\r\n" %
                                       (m.group(1), m.group(2))).encode())
                     self.wfile.flush()
-            if p.wait() != 0 or not os.path.exists(dst):
+            rc = p.wait()
+            if rc == 5:
+                return self.refuse(401, "the PDF needs a password", size)
+            if rc != 0 or not os.path.exists(dst):
                 return self.refuse(422, "it couldn't be converted", size)
             n = os.path.getsize(dst)
             self.send_response(200)
