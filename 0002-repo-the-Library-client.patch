@@ -1,0 +1,1411 @@
+From 0b3a08524544eb7411101c33dd9a6ab0350f33fc Mon Sep 17 00:00:00 2001
+From: AERA | Erez Yaary <yaary@me.com>
+Date: Wed, 2 Dec 2026 13:19:21 +0000
+Subject: [PATCH] repo.c: the Library's client, on ftp.c; ftp_data
+
+The family's Document Repository on the Pi (decided 1 Dec 2026; EPDF's
+docs/LIBRARY.md): log in as library; MLSD with the Library's facts
+(AERA.id, ver, pages, locked); SITE SORT sent only when the order
+changes; SITE SEARCH from a folder, 50 at a time, with its total; SITE
+VARIANT with the password last, Base64 in pieces of 480 at most through
+ftp_quote_secret, wiped; PREPARE with its 112 lines as work; RETR into a
+cache by id and version, its size the app's, the oldest going first, a
+protected document's copy under a name of its own and never reused;
+SITE BASE and STOR with 450 changed elsewhere and already there; SITE
+EDIT with the inserted PDFs and the page list. The session's copies are
+deleted at its close.
+
+ftp.c: ftp_data, a command with a data connection of its own (in or out),
+1xx replies before the closing one to a callback.
+
+m68000 -O2 text/data/bss: repo.o 6,696/0/8; ftp.o 16,118 -> 16,666.
+tests/repo: repotest (a script on stdin, real sockets) against run.py's
+stand-in Library, every answer and error, under ASan and UBSan; EPDF's
+tests/library.py runs the same against eftpgate's --library itself.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SZeNoDLt48EM4msuao4J1n
+---
+ common/src/ftp.c              |  43 +++
+ common/src/ftp.h              |   3 +
+ common/src/repo.c             | 515 ++++++++++++++++++++++++++++++++++
+ common/src/repo.h             | 117 ++++++++
+ common/tests/repo/Makefile    |  17 ++
+ common/tests/repo/posix.c     | 108 +++++++
+ common/tests/repo/repotest.c  | 135 +++++++++
+ common/tests/repo/run.py      | 327 +++++++++++++++++++++
+ common/tests/repo/stub/plat.h |  36 +++
+ 9 files changed, 1301 insertions(+)
+ create mode 100644 common/src/repo.c
+ create mode 100644 common/src/repo.h
+ create mode 100644 common/tests/repo/Makefile
+ create mode 100644 common/tests/repo/posix.c
+ create mode 100644 common/tests/repo/repotest.c
+ create mode 100644 common/tests/repo/run.py
+ create mode 100644 common/tests/repo/stub/plat.h
+
+diff --git a/common/src/ftp.c b/common/src/ftp.c
+index 3e97a0d..47ec190 100644
+--- a/common/src/ftp.c
++++ b/common/src/ftp.c
+@@ -1264,3 +1264,46 @@ int ftp_quote_secret(FTP *f, const char *cmdline, int words)
+ 	}
+ 	return reply(f);
+ }
++
++/* A command with a data connection of its own: the Library's MLSD with its facts, SITE SEARCH and SITE EDIT (its
++   page list sent). in: what comes back, gathered (0: nothing is read); out, n: what is sent, then the data
++   connection closed. The replies that close it may begin with 1xx ones (the Library's 112 progress): each goes to
++   work() as it comes. The closing reply's code (its text in f->reply), 0 when the transfer failed (f->err) */
++int ftp_data(FTP *f, const char *cmdline, SBUF *in, const char *out, long n, void (*work)(const char *reply))
++{
++	CONN *d;
++	long k = 0;
++	int r, code;
++	if (!set_type(f, 0) || !(d = data_open(f)))
++		return 0;
++	r = start(f, d, "%s", cmdline);
++	if (!r) {
++		fail_reply(f, "The server refused it");
++		return f->code;
++	}
++	if (r == 2)
++		return f->code;
++	if (out) {
++		k = conn_write(d, out, n) ? 0 : -1;	/* (in pieces of 4 KB itself) */
++		if (k < 0)
++			fail(f, "%s", d->err);
++		conn_close_flush(d);
++	} else {
++		while ((k = conn_read(d, iobuf, sizeof(iobuf))) > 0)
++			if (in && !sb_add(in, iobuf, k)) {
++				k = -1;
++				fail(f, "out of memory");
++				break;
++			}
++		if (k < 0 && !f->err[0])
++			fail(f, "%s", d->err);
++		conn_close(d);
++	}
++	code = closing_reply(f, k < 0);
++	while (code / 100 == 1) {
++		if (work)
++			work(f->reply);
++		code = reply(f);
++	}
++	return k < 0 ? 0 : code;
++}
+diff --git a/common/src/ftp.h b/common/src/ftp.h
+index 664551a..7bc81bc 100644
+--- a/common/src/ftp.h
++++ b/common/src/ftp.h
+@@ -115,6 +115,9 @@ int  ftp_reply_next(FTP *f);
+    reach the server but neither ftp_watch nor the connection log */
+ int  ftp_quote_secret(FTP *f, const char *cmdline, int words);
+ 
++/* a command with a data connection: in gathers what comes back (0: none read), or out's n bytes are sent; 1xx
++   replies before the closing one go to work(). The closing reply's code, 0 when the transfer failed */
++int  ftp_data(FTP *f, const char *cmdline, SBUF *in, const char *out, long n, void (*work)(const char *reply));
+ /* a file: from offset on (resume), into/from a local file. ascii: TYPE
+    A (texts); the Atari's CR LF is what the line carries, so no
+    conversion is needed beyond adding CR to bare LFs going up.
+diff --git a/common/src/repo.c b/common/src/repo.c
+new file mode 100644
+index 0000000..5a562f8
+--- /dev/null
++++ b/common/src/repo.c
+@@ -0,0 +1,515 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * repo.c - the Library's client (repo.h; the protocol is EPDF's
++ * docs/LIBRARY.md), on ftp.c.
++ */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "repo.h"
++#include "charset.h"
++#include "util.h"
++
++static void wipe(void *p, long n)
++{
++	volatile char *v = p;
++	while (n-- > 0)
++		*v++ = 0;
++}
++
++static int failed(REPO *r, const char *what)
++{
++	if (conn_stop)
++		return REPO_STOPPED;
++	snprintf(r->err, sizeof(r->err), "%.40s%s%.150s", what, r->f->err[0] || r->f->reply[0] ? ": " : "",
++		 r->f->err[0] ? r->f->err : r->f->reply);
++	return 0;
++}
++
++/* the 450 answers' kinds (their words are the Pi's: LIBRARY.md) */
++static int answer450(REPO *r, long *ver)
++{
++	const char *t = r->f->reply;
++	if (r->f->code != 450)
++		return 0;
++	if (!strncmp(t, "the PDF needs a password", 24))
++		return REPO_PASSWORD;
++	if (!strncmp(t, "changed elsewhere", 17)) {
++		if (ver)
++			*ver = atol(t + 17);
++		return REPO_CHANGED;
++	}
++	if (!strncmp(t, "already there", 13)) {
++		if (ver)
++			*ver = atol(t + 13);
++		return REPO_THERE;
++	}
++	return 0;
++}
++
++REPO *repo_open(const char *host, unsigned short port, const char *pass, char *err, int errlen)
++{
++	REPO *r = calloc(1, sizeof(REPO));
++	if (!r) {
++		snprintf(err, errlen, "out of memory");
++		return 0;
++	}
++	r->f = ftp_open(host, port, "library", pass && pass[0] ? pass : "-", FTP_PLAIN, err, errlen);
++	if (!r->f) {
++		free(r);
++		return 0;
++	}
++	r->sort = -1;
++	r->cache_max = 4L * 1024 * 1024;
++	return r;
++}
++
++static void copy_name(REPO *r, const struct repo_copy *c, char *out, int n)
++{
++	if (c->id)
++		snprintf(out, n, "%sl%ldv%ld.pdf", r->cache, c->id, c->ver);
++	else
++		snprintf(out, n, "%slt%ld.pdf", r->cache, c->ver);
++}
++
++static void forget(REPO *r, int i)
++{
++	char p[200];
++	copy_name(r, &r->copy[i], p, sizeof(p));
++	pf_remove(p);
++	memmove(&r->copy[i], &r->copy[i + 1], (size_t)(r->ncopy - i - 1) * sizeof(r->copy[0]));
++	r->ncopy--;
++}
++
++void repo_close(REPO *r)
++{
++	if (!r)
++		return;
++	while (r->ncopy)
++		forget(r, 0);
++	ftp_close(r->f);
++	free(r);
++}
++
++/* ---- the parsers ---- */
++
++/* "WORD N N ..." (the Library's final replies): after the word, up to n numbers into v; how many there were.
++   (No sscanf: the Atari's libc has none) */
++static int numbers(const char *s, const char *word, long *v, int n, const char **rest)
++{
++	size_t k = strlen(word);
++	int i;
++	if (strncmp(s, word, k) || s[k] != ' ')
++		return 0;
++	s += k;
++	for (i = 0; i < n; i++) {
++		char *e;
++		while (*s == ' ')
++			s++;
++		v[i] = strtol(s, &e, 10);
++		if (e == s)
++			break;
++		s = e;
++	}
++	while (*s == ' ')
++		s++;
++	if (rest)
++		*rest = s;
++	return i;
++}
++
++int repo_parse_mlsd(char *line, REPO_ENT *e)
++{
++	char *sp = strstr(line, "; "), *fact, *next;
++	memset(e, 0, sizeof(*e));
++	e->size = -1;
++	e->mtime = CT_NONE;
++	if (!sp)
++		return 0;
++	*sp = 0;
++	e->name = sp + 2;
++	for (fact = line; fact && *fact; fact = next) {
++		char *eq = strchr(fact, '=');
++		next = strchr(fact, ';');
++		if (next)
++			*next++ = 0;
++		if (!eq)
++			continue;
++		*eq++ = 0;
++		if (!strcasecmp(fact, "type")) {
++			if (!strcasecmp(eq, "cdir") || !strcasecmp(eq, "pdir"))
++				return 0;
++			e->dir = !strcasecmp(eq, "dir");
++		} else if (!strcasecmp(fact, "size"))
++			e->size = atol(eq);
++		else if (!strcasecmp(fact, "modify") && strlen(eq) >= 12) {
++			int v[5], i;
++			static const char w[5] = { 4, 2, 2, 2, 2 };
++			const char *p = eq;
++			for (i = 0; i < 5; i++) {
++				char b[5];
++				memcpy(b, p, (size_t)w[i]);
++				b[(int)w[i]] = 0;
++				v[i] = atoi(b);
++				p += w[i];
++			}
++			e->mtime = ct_make(v[0], v[1], v[2], v[3], v[4]);
++		} else if (!strcasecmp(fact, "AERA.id"))
++			e->id = atol(eq);
++		else if (!strcasecmp(fact, "AERA.ver"))
++			e->ver = atol(eq);
++		else if (!strcasecmp(fact, "AERA.pages")) {
++			long k = atol(eq);
++			e->pages = (short)(k > 32767 ? 32767 : k < 0 ? 0 : k);
++		} else if (!strcasecmp(fact, "AERA.locked"))
++			e->locked = atoi(eq) != 0;
++	}
++	return e->name[0] != 0;
++}
++
++int repo_parse_hit(char *line, REPO_HIT *h)
++{
++	char *f[5];
++	int i;
++	long k;
++	f[0] = line;
++	for (i = 1; i < 5; i++) {
++		f[i] = strchr(f[i - 1], '\t');
++		if (!f[i])
++			return 0;
++		*f[i]++ = 0;
++	}
++	h->id = atol(f[0]);
++	h->ver = atol(f[1]);
++	k = atol(f[2]);
++	h->pages = (short)(k > 32767 ? 32767 : k);
++	k = atol(f[3]);
++	h->hit = (short)(k > 32767 ? 32767 : k);
++	{
++		char *tab = strchr(f[4], '\t');	/* (a sixth field, a snippet, if the Pi sends one) */
++		if (tab)
++			*tab = 0;
++	}
++	h->path = f[4];
++	return h->id > 0 && h->path[0] == '/';
++}
++
++int repo_parse_work(const char *reply, long *done, long *of)
++{
++	const char *p = strstr(reply, "work ");
++	if (!p)
++		return 0;
++	*done = atol(p + 5);
++	p = strstr(p, " of ");
++	*of = p ? atol(p + 4) : 0;
++	return 1;
++}
++
++/* ---- browsing and searching ---- */
++
++/* the lines of a data connection's answer, each (CR LF taken off) to line() */
++static void lines(SBUF *b, void (*line)(char *s, void *u), void *u)
++{
++	char *s = b->s, *e;
++	unsigned long t = pf_ms();
++	if (!s)
++		return;
++	for (; *s; s = e) {
++		e = strchr(s, '\n');
++		if (e)
++			*e++ = 0;
++		else
++			e = s + strlen(s);
++		if (*s && s[strlen(s) - 1] == '\r')
++			s[strlen(s) - 1] = 0;
++		if (*s)
++			line(s, u);
++		if (pf_idle && pf_ms() - t >= 40) {
++			pf_idle();
++			t = pf_ms();
++		}
++	}
++}
++
++struct each_ent { void (*each)(const REPO_ENT *e, void *u); void *u; };
++static void ent_line(char *s, void *u)
++{
++	struct each_ent *x = u;
++	REPO_ENT e;
++	if (repo_parse_mlsd(s, &e))
++		x->each(&e, x->u);
++}
++
++int repo_list(REPO *r, const char *dir, int by, int desc, void (*each)(const REPO_ENT *e, void *u), void *u)
++{
++	static const char *const word[3] = { "name", "modify", "size" };
++	char cmdline[600];
++	struct each_ent x;
++	SBUF b;
++	int code;
++	if (by < 0 || by > 2)
++		by = 0;
++	if (by != r->sort || desc != r->desc) {
++		snprintf(cmdline, sizeof(cmdline), "SITE SORT %s %s", word[by], desc ? "desc" : "asc");
++		if (ftp_quote(r->f, cmdline) / 100 != 2)
++			return failed(r, "Can't sort");
++		r->sort = (short)by;
++		r->desc = (short)desc;
++	}
++	snprintf(cmdline, sizeof(cmdline), "MLSD %s", dir);
++	sb_init(&b);
++	code = ftp_data(r->f, cmdline, &b, 0, 0, 0);
++	if (code / 100 != 2) {
++		sb_free(&b);
++		return failed(r, "Can't list the folder");
++	}
++	x.each = each;
++	x.u = u;
++	lines(&b, ent_line, &x);
++	sb_free(&b);
++	return 1;
++}
++
++struct each_hit { void (*each)(const REPO_HIT *h, void *u); void *u; };
++static void hit_line(char *s, void *u)
++{
++	struct each_hit *x = u;
++	REPO_HIT h;
++	if (repo_parse_hit(s, &h))
++		x->each(&h, x->u);
++}
++
++int repo_search(REPO *r, const char *dir, const char *words, int from, int count,
++		void (*each)(const REPO_HIT *h, void *u), void *u, long *total)
++{
++	char cmdline[600];
++	struct each_hit x;
++	SBUF b;
++	int code;
++	*total = 0;
++	if (count > 50)
++		count = 50;
++	snprintf(cmdline, sizeof(cmdline), "CWD %s", dir);
++	if (ftp_quote(r->f, cmdline) / 100 != 2)
++		return failed(r, "Can't search there");
++	snprintf(cmdline, sizeof(cmdline), "SITE SEARCH %d %d %s", from, count, words);
++	sb_init(&b);
++	code = ftp_data(r->f, cmdline, &b, 0, 0, 0);
++	if (code / 100 != 2) {
++		sb_free(&b);
++		return failed(r, "Can't search");
++	}
++	{
++		const char *p = strstr(r->f->reply, "found ");
++		*total = p ? atol(p + 6) : 0;
++	}
++	x.each = each;
++	x.u = u;
++	lines(&b, hit_line, &x);
++	sb_free(&b);
++	return 1;
++}
++
++/* ---- the variant ---- */
++
++int repo_variant(REPO *r, const char *const *opt, int n, const char *password)
++{
++	char cmdline[600];
++	int i;
++	if (ftp_quote(r->f, "SITE VARIANT RESET") / 100 != 2)
++		return failed(r, "Can't set how the documents are made");
++	r->variant = 0;
++	for (i = 0; i < n; i++) {
++		snprintf(cmdline, sizeof(cmdline), "SITE VARIANT %s", opt[i]);
++		if (ftp_quote(r->f, cmdline) / 100 != 2)
++			return failed(r, "Can't set how the documents are made");
++		r->variant = 1;
++	}
++	if (password && password[0]) {
++		/* Base64 in pieces of at most 480 characters, each a line of its own, last of the variant's
++		   (LIBRARY.md: joined at PREPARE, dropped after it) */
++		long len = 0, at;
++		char *b = base64_encode(password, (long)strlen(password), 0, &len);
++		int code = 0;
++		if (!b)
++			return failed(r, "out of memory");
++		for (at = 0; at < len; at += 480) {
++			long k = len - at > 480 ? 480 : len - at;
++			snprintf(cmdline, sizeof(cmdline), "SITE VARIANT password=%.*s", (int)k, b + at);
++			code = ftp_quote_secret(r->f, cmdline, 2);
++			wipe(cmdline, sizeof(cmdline));
++			if (code / 100 != 2)
++				break;
++		}
++		wipe(b, len);
++		free(b);
++		if (code == 501 && strstr(r->f->reply, "password"))
++			return REPO_OLD;
++		if (code / 100 != 2)
++			return failed(r, "Can't give the password");
++	}
++	return 1;
++}
++
++/* ---- fetching ---- */
++
++static void (*work_fn)(long done, long of);
++static long work_of;
++static void work_reply(const char *reply)
++{
++	long d, o;
++	if (work_fn && repo_parse_work(reply, &d, &o))
++		work_fn(d, o);
++}
++static void work_bytes(long done)
++{
++	if (work_fn)
++		work_fn(done, work_of);
++}
++
++/* room in the cache for want more bytes: the oldest copies go */
++static void make_room(REPO *r, long want)
++{
++	long used = 0;
++	int i;
++	for (i = 0; i < r->ncopy; i++)
++		used += r->copy[i].size;
++	for (i = 0; i < r->ncopy && used + want > r->cache_max;)
++		if (r->copy[i].id) {
++			used -= r->copy[i].size;
++			forget(r, i);
++		} else
++			i++;
++	if (r->ncopy == (int)(sizeof(r->copy) / sizeof(r->copy[0])))
++		forget(r, 0);
++}
++
++int repo_fetch(REPO *r, const char *path, int locked, void (*work)(long done, long of), char *local, int n,
++	       long *id, long *ver)
++{
++	char cmdline[600];
++	long bytes = 0;
++	int code, i;
++	struct repo_copy c;
++	snprintf(cmdline, sizeof(cmdline), "SITE PREPARE %s", path);
++	work_fn = work;
++	code = ftp_quote(r->f, cmdline);
++	while (code / 100 == 1) {
++		work_reply(r->f->reply);
++		code = ftp_reply_next(r->f);
++	}
++	if (code / 100 != 2) {
++		int k = answer450(r, 0);
++		work_fn = 0;
++		return k ? k : failed(r, "Can't make the document");
++	}
++	{
++		long v[3];
++		if (numbers(r->f->reply, "ready", v, 3, 0) == 3) {
++			*id = v[0];
++			*ver = v[1];
++			bytes = v[2];
++		} else
++			bytes = -1;
++	}
++	if (bytes < 0) {
++		work_fn = 0;
++		return failed(r, "The Library's answer wasn't understood");
++	}
++	c.id = locked ? 0 : *id;
++	c.ver = locked ? ++r->tmp : *ver;
++	c.size = bytes;
++	copy_name(r, &c, local, n);
++	if (!locked)
++		for (i = 0; i < r->ncopy; i++)
++			if (r->copy[i].id == c.id && r->copy[i].ver == c.ver && pf_size(local) == bytes) {
++				struct repo_copy keep = r->copy[i];	/* (the newest now) */
++				memmove(&r->copy[i], &r->copy[i + 1], (size_t)(r->ncopy - i - 1) * sizeof(keep));
++				r->copy[r->ncopy - 1] = keep;
++				work_fn = 0;
++				return 1;
++			}
++	make_room(r, bytes);
++	work_of = bytes;
++	ftp_progress = work_bytes;
++	code = ftp_get(r->f, path, local, 0, bytes, 0, 0);
++	ftp_progress = 0;
++	work_fn = 0;
++	if (code != 1) {
++		pf_remove(local);
++		return code < 0 ? REPO_STOPPED : failed(r, "Can't fetch the document");
++	}
++	r->copy[r->ncopy++] = c;
++	return 1;
++}
++
++/* ---- storing ---- */
++
++static int stored(REPO *r, char *kept, int keptlen, long *id, long *ver)
++{
++	long v[2];
++	const char *k = "";
++	if (numbers(r->f->reply, "stored", v, 2, &k) < 2)
++		return failed(r, "The Library's answer wasn't understood");
++	*id = v[0];
++	*ver = v[1];
++	if (kept)
++		snprintf(kept, keptlen, "%.*s", (int)strcspn(k, " "), k);
++	return 1;
++}
++
++static int base(REPO *r, long b)
++{
++	char cmdline[40];
++	if (b < 0)
++		snprintf(cmdline, sizeof(cmdline), "SITE BASE ANY");
++	else
++		snprintf(cmdline, sizeof(cmdline), "SITE BASE %ld", b);
++	return ftp_quote(r->f, cmdline) / 100 == 2;
++}
++
++int repo_store(REPO *r, const char *local, const char *path, long b, char *kept, int keptlen, long *id, long *ver)
++{
++	long size = pf_size(local);
++	int code, k;
++	if (!base(r, b))
++		return failed(r, "Can't store it");
++	code = ftp_put(r->f, local, path, 0, size, 0);
++	if (code < 0)
++		return REPO_STOPPED;
++	if (code != 1 || r->f->code / 100 != 2) {
++		k = answer450(r, ver);
++		return k ? k : failed(r, "Can't store it");
++	}
++	return stored(r, kept, keptlen, id, ver);
++}
++
++int repo_edit(REPO *r, const char *path, long b, const char *const *files, int nfiles, const char *list,
++	      void (*work)(long done, long of), char *kept, int keptlen, long *id, long *ver)
++{
++	char cmdline[600], token[64];
++	int i, code, k;
++	if (ftp_quote(r->f, "SITE EDIT BEGIN") / 100 != 2 || !r->f->reply[0])
++		return failed(r, "Can't edit the document");
++	snprintf(token, sizeof(token), "%.*s", (int)strcspn(r->f->reply, " "), r->f->reply);
++	for (i = 0; i < nfiles; i++) {
++		snprintf(cmdline, sizeof(cmdline), "/.aera/edit/%s-%d.pdf", token, i + 1);
++		code = ftp_put(r->f, files[i], cmdline, 0, pf_size(files[i]), 0);
++		if (code < 0)
++			return REPO_STOPPED;
++		if (code != 1)
++			return failed(r, "Can't send an inserted PDF");
++	}
++	if (!base(r, b))
++		return failed(r, "Can't edit the document");
++	snprintf(cmdline, sizeof(cmdline), "SITE EDIT %s %s", token, path);
++	work_fn = work;
++	code = ftp_data(r->f, cmdline, 0, list, (long)strlen(list), work_reply);
++	work_fn = 0;
++	if (code / 100 != 2) {
++		k = answer450(r, ver);
++		return k ? k : failed(r, "Can't edit the document");
++	}
++	return stored(r, kept, keptlen, id, ver);
++}
+diff --git a/common/src/repo.h b/common/src/repo.h
+new file mode 100644
+index 0000000..c7564e1
+--- /dev/null
++++ b/common/src/repo.h
+@@ -0,0 +1,117 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * repo.h - the Library's client (the family's Document Repository on the Pi,
++ * decided 1 Dec 2026; its protocol is EPDF's docs/LIBRARY.md): eftpgate's
++ * Library site over common's FTP client (ftp.c). One session a REPO. Every
++ * call waits as ftp.c's do, the screen kept alive by pf_idle and stopped by
++ * conn_stop: an app calls them from a job of its own, never from a draw.
++ *
++ * Paths and names are the Library's: UTF-8, '/' between folders, "/" its
++ * top. The app turns them into what the screen shows (charset.c).
++ *
++ * The password of a protected document is sent only through
++ * ftp_quote_secret, in pieces, never logged, and wiped here once sent. A
++ * protected document's copy is never kept for another opening.
++ */
++#ifndef REPO_H
++#define REPO_H
++
++#include "ftp.h"
++
++/* what a call gives back, besides 1 (done) and 0 (failed: r->err) */
++#define REPO_STOPPED   (-1)	/* conn_stop */
++#define REPO_PASSWORD  (-2)	/* 450 the PDF needs a password: none given, or a wrong one */
++#define REPO_CHANGED   (-3)	/* 450 changed elsewhere N: the master isn't the version this was based on */
++#define REPO_THERE     (-4)	/* 450 already there N: a new document's name is taken */
++#define REPO_OLD       (-5)	/* the Gateway can't do it (501 no option password): it needs updating */
++
++typedef struct {
++	FTP *f;
++	char err[200];
++	char cache[160];	/* the copies' folder, its separator at the end ("C:\EPDF\" ...) */
++	long cache_max;		/* the most its copies take, bytes (the app's setting) */
++	short sort, desc;	/* the order asked for last (REPO_BY_*), -1 none yet */
++	short variant;		/* a variant other than the original is set */
++	long tmp;		/* the protected copies' numbers, for their names */
++	struct repo_copy {	/* this session's copies in the cache, oldest first */
++		long id, ver, size;	/* id 0: a protected one, its number in ver */
++	} copy[24];
++	short ncopy;
++} REPO;
++
++#define REPO_BY_NAME   0
++#define REPO_BY_MODIFY 1
++#define REPO_BY_SIZE   2
++
++/* a folder's entry (MLSD with the Library's facts) */
++typedef struct {
++	const char *name;	/* UTF-8, as the Library keeps it */
++	long size;		/* the master's */
++	long id, ver;		/* 0 for a folder, or a file the index hasn't reached yet */
++	short pages;		/* 0 not known; at most 32767 */
++	short dir, locked;	/* a folder; a document that needs a password (AERA.locked=1) */
++	CTIME mtime;		/* UTC, CT_NONE not known */
++} REPO_ENT;
++
++/* a search's result */
++typedef struct {
++	const char *path;	/* from the top: "/Manuals/Atari ST Internals.pdf" */
++	long id, ver;
++	short pages, hit;	/* hit: the page of its best match */
++} REPO_HIT;
++
++/* log in (USER library) to the Gateway's FTP site at host:port; pass: the
++   Library's password, "" when it has none. NULL with err set */
++REPO *repo_open(const char *host, unsigned short port, const char *pass, char *err, int errlen);
++/* QUIT, and this session's copies deleted from the cache */
++void repo_close(REPO *r);
++
++/* the folder dir's entries, folders first, in the order asked (SITE SORT
++   sent only when it changes), each to each() */
++int repo_list(REPO *r, const char *dir, int by, int desc, void (*each)(const REPO_ENT *e, void *u), void *u);
++
++/* the documents matching words (titles and full text) in dir and under it,
++   from the from'th best, count of them (50 at most), each to each(); *total:
++   how many there are in all */
++int repo_search(REPO *r, const char *dir, const char *words, int from, int count,
++		void (*each)(const REPO_HIT *h, void *u), void *u, long *total);
++
++/* the variant the documents are made in for this Atari: RESET, then each
++   of the n option lines ("pages=mono&pictures=screen..."; pens= over
++   several), then the password's pieces if password isn't 0 (wiped by the
++   caller; its copies here are). REPO_OLD: a Gateway that takes no password */
++int repo_variant(REPO *r, const char *const *lines, int n, const char *password);
++
++/* the document at path made in the variant (SITE PREPARE: work(done, of)
++   with its pages as they are made) and fetched into the cache (work with
++   its bytes as they come); its file's name in local. A copy already in the
++   cache for its id and version is used as it is. locked: a protected
++   document: made and fetched each time, under a name of its own, and
++   deleted by repo_close at the latest (the app deletes it when it closes
++   the document). *id and *ver: the document's */
++int repo_fetch(REPO *r, const char *path, int locked, void (*work)(long done, long of), char *local, int n,
++	       long *id, long *ver);
++
++/* the file local stored at path (a new document: base 0; a document
++   opened at version base: base; -1: whatever it is now). kept: what the
++   Library kept ("master", "master-pages", "optimised"); *id, *ver: the
++   stored version. REPO_CHANGED (*ver: the master's version now) or
++   REPO_THERE (a new name taken) */
++int repo_store(REPO *r, const char *local, const char *path, long base, char *kept, int keptlen, long *id,
++	       long *ver);
++
++/* an edit of the document at path, based on version base: the local PDFs
++   inserted (files[0..nfiles-1], each an original) sent first, then the page
++   list (LIBRARY.md's "M 1-2", "A1 1-3", "L 77 2-5" lines), the Pi building
++   the new master (work: its steps). As repo_store otherwise */
++int repo_edit(REPO *r, const char *path, long base, const char *const *files, int nfiles, const char *list,
++	      void (*work)(long done, long of), char *kept, int keptlen, long *id, long *ver);
++
++/* the parsers, also for the tests: an MLSD line into e (its name pointing
++   into line); a search's line into h; "112 work 12 of 126" */
++int repo_parse_mlsd(char *line, REPO_ENT *e);
++int repo_parse_hit(char *line, REPO_HIT *h);
++int repo_parse_work(const char *reply, long *done, long *of);
++
++#endif
+diff --git a/common/tests/repo/Makefile b/common/tests/repo/Makefile
+new file mode 100644
+index 0000000..70ca996
+--- /dev/null
++++ b/common/tests/repo/Makefile
+@@ -0,0 +1,17 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2026 AERA | Erez Yaary
++# src/repo.c, the Library's client: repotest (a script on stdin, a real
++# server) and run.py's stand-in Library. make test
++CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Istub -I../../src
++B      := build
++SRC    := ../../src/repo.c ../../src/ftp.c ../../src/conn.c ../../src/tls_none.c ../../src/util.c \
++          ../../src/charset.c ../../src/ctime.c
++
++$(B)/repotest: repotest.c posix.c $(SRC) ../../src/repo.h ../../src/ftp.h stub/plat.h
++	@mkdir -p $(B)
++	cc $(CFLAGS) -fsanitize=address,undefined -o $@ repotest.c posix.c $(SRC)
++test: $(B)/repotest
++	python3 run.py $(B)/repotest
++clean:
++	rm -rf $(B)
++.PHONY: test clean
+diff --git a/common/tests/repo/posix.c b/common/tests/repo/posix.c
+new file mode 100644
+index 0000000..8d3a21e
+--- /dev/null
++++ b/common/tests/repo/posix.c
+@@ -0,0 +1,108 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/* posix.c - plat.h on the build machine for tests/repo: files through
++   POSIX, the network through sockets, so repotest talks to a real server
++   (stand-in.py here, eftpgate's --library in EPDF's tests) */
++#include <errno.h>
++#include <fcntl.h>
++#include <netdb.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <unistd.h>
++#include "plat.h"
++
++static void idle(void)
++{
++	struct timespec ts = { 0, 1000000 };
++	nanosleep(&ts, NULL);
++}
++void (*pf_idle)(void) = idle;
++
++int pf_open(const char *path, int mode)
++{
++	int fl = mode == PF_READ ? O_RDONLY : mode == PF_WRITE ? O_WRONLY | O_CREAT | O_TRUNC : O_WRONLY | O_CREAT | O_APPEND;
++	int h = open(path, fl, 0644);
++	return h < 0 ? -1 : h;
++}
++long pf_write(int h, const void *buf, long n) { return (long)write(h, buf, (size_t)n); }
++long pf_read(int h, void *buf, long n) { return (long)read(h, buf, (size_t)n); }
++void pf_close(int h) { close(h); }
++long pf_size(const char *path)
++{
++	struct stat st;
++	return stat(path, &st) ? -1 : (long)st.st_size;
++}
++int pf_remove(const char *path) { return unlink(path); }
++int pf_rename(const char *from, const char *to) { return rename(from, to); }
++long pf_seek(int h, long off) { return (long)lseek(h, off, SEEK_SET); }
++void pf_now(PFTIME *t)
++{
++	time_t now = time(0);
++	struct tm *g = gmtime(&now);
++	t->year = (short)(g->tm_year + 1900);
++	t->mon = (short)(g->tm_mon + 1);
++	t->day = (short)g->tm_mday;
++	t->hour = (short)g->tm_hour;
++	t->min = (short)g->tm_min;
++	t->sec = (short)g->tm_sec;
++}
++unsigned long pf_ms(void)
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return (unsigned long)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
++}
++int net_open(const char *host, unsigned short port, char *err, int errlen)
++{
++	struct addrinfo hints, *ai;
++	char ps[8];
++	int s;
++	memset(&hints, 0, sizeof hints);
++	hints.ai_socktype = SOCK_STREAM;
++	snprintf(ps, sizeof ps, "%u", port);
++	if (getaddrinfo(host, ps, &hints, &ai)) {
++		snprintf(err, errlen, "can't find %s", host);
++		return -1;
++	}
++	s = socket(ai->ai_family, SOCK_STREAM, 0);
++	if (s < 0 || connect(s, ai->ai_addr, ai->ai_addrlen)) {
++		snprintf(err, errlen, "can't reach %s port %u", host, port);
++		freeaddrinfo(ai);
++		if (s >= 0)
++			close(s);
++		return -1;
++	}
++	freeaddrinfo(ai);
++	fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK);
++	return s;
++}
++long net_write(int h, const void *buf, long n)
++{
++	long done = 0;
++	while (done < n) {
++		long k = send(h, (const char *)buf + done, (size_t)(n - done), MSG_NOSIGNAL);
++		if (k < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
++			idle();
++			continue;
++		}
++		if (k <= 0)
++			return done ? done : -1;
++		done += k;
++	}
++	return done;
++}
++long net_read(int h, void *buf, long max)
++{
++	long k = recv(h, buf, (size_t)max, 0);
++	if (k < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
++		return 0;
++	return k > 0 ? k : -1;
++}
++void net_close(int h) { close(h); }
++void net_close_wait(int h, int seconds) { (void)seconds; shutdown(h, SHUT_WR); close(h); }
++void *pf_bigbuf(long want, long *got, int *tt) { (void)want; (void)got; (void)tt; return 0; }
++void pf_bigfree(void *p) { (void)p; }
++int pf_settime_h(int h, const PFTIME *t) { (void)h; (void)t; return -1; }
+diff --git a/common/tests/repo/repotest.c b/common/tests/repo/repotest.c
+new file mode 100644
+index 0000000..ffe70ad
+--- /dev/null
++++ b/common/tests/repo/repotest.c
+@@ -0,0 +1,135 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * repotest.c - src/repo.c, the Library's client, driven by a script on
++ * stdin against a server (run.py's stand-in, or eftpgate's --library in
++ * EPDF's tests/library.py):
++ *   repotest HOST PORT CACHEDIR < script
++ * one command a line (its words between spaces, or tabs where a path has
++ * spaces), each printing what it gave:
++ *   list DIR BY DESC       E name dir id ver pages locked size, then "list RC"
++ *   search DIR FROM N WORDS  H id ver pages hit path; "search RC total N"
++ *   variant LINE|LINE...   ("-" none) with the password from $REPO_PASSWORD
++ *   fetch PATH LOCKED      W done of; "fetch RC LOCAL id ver"
++ *   store LOCAL PATH BASE  "store RC kept id ver"
++ *   edit PATH BASE LISTFILE [FILE...]  W; "edit RC kept id ver"
++ *   copy DEST              the last fetched copy, kept to look at
++ *   cachemax BYTES
++ * RC: 1 done, 0 failed (the client's words follow), < 0 repo.h's codes.
++ * The connection log goes to $REPO_LOG, to check no password reaches it.
++ */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "repo.h"
++
++static void ent(const REPO_ENT *e, void *u)
++{
++	(void)u;
++	printf("E %s|%d|%ld|%ld|%d|%d|%ld\n", e->name, e->dir, e->id, e->ver, e->pages, e->locked, e->size);
++}
++static void hit(const REPO_HIT *h, void *u)
++{
++	(void)u;
++	printf("H %ld %ld %d %d %s\n", h->id, h->ver, h->pages, h->hit, h->path);
++}
++static void work(long done, long of)
++{
++	printf("W %ld %ld\n", done, of);
++}
++static char *slurp(const char *p)
++{
++	FILE *f = fopen(p, "rb");
++	long n;
++	char *b;
++	if (!f)
++		return 0;
++	fseek(f, 0, SEEK_END);
++	n = ftell(f);
++	fseek(f, 0, SEEK_SET);
++	b = calloc(1, (size_t)n + 1);
++	if (fread(b, 1, (size_t)n, f) != (size_t)n)
++		n = 0;
++	fclose(f);
++	return b;
++}
++
++int main(int argc, char **argv)
++{
++	char err[200], line[1200], whole[1200], local[300] = "";
++	REPO *r;
++	if (argc < 4)
++		return 2;
++	if (getenv("REPO_LOG"))
++		snprintf(conn_logfile, sizeof(conn_logfile), "%s", getenv("REPO_LOG"));
++	ftp_timeout = 30;
++	r = repo_open(argv[1], (unsigned short)atoi(argv[2]), getenv("REPO_PASS") ? getenv("REPO_PASS") : "", err,
++		      sizeof(err));
++	if (!r) {
++		printf("open 0 %s\n", err);
++		return 1;
++	}
++	printf("open 1\n");
++	snprintf(r->cache, sizeof(r->cache), "%s/", argv[3]);
++	while (fgets(line, sizeof(line), stdin)) {
++		char *w[8], *p = line;
++		int n = 0, rc = 0;
++		long id = 0, ver = 0, total = 0;
++		char kept[24] = "";
++		line[strcspn(line, "\r\n")] = 0;
++		strcpy(whole, line);
++		const char *sep = strchr(line, '\t') ? "\t" : " ";	/* (tabs where a path has spaces) */
++		while (n < 8 && (w[n] = strsep(&p, sep)) != 0)
++			if (*w[n] || n == 0)
++				n++;
++		if (n == 0 || !w[0][0])
++			continue;
++		r->err[0] = 0;
++		if (!strcmp(w[0], "list") && n >= 4) {
++			rc = repo_list(r, w[1], atoi(w[2]), atoi(w[3]), ent, 0);
++			printf("list %d %s\n", rc, r->err);
++		} else if (!strcmp(w[0], "search") && n >= 5) {
++			char *words = whole + (w[4] - line);	/* (the rest of the line, its spaces kept) */
++			rc = repo_search(r, w[1], words, atoi(w[2]), atoi(w[3]), hit, 0, &total);
++			printf("search %d total %ld %s\n", rc, total, r->err);
++		} else if (!strcmp(w[0], "variant") && n >= 2) {
++			const char *opt[8];
++			int k = 0;
++			char *q = w[1], *o;
++			while (strcmp(w[1], "-") && k < 8 && (o = strsep(&q, "|")) != 0)
++				opt[k++] = o;
++			rc = repo_variant(r, opt, k, getenv("REPO_PASSWORD"));
++			printf("variant %d %s\n", rc, r->err);
++		} else if (!strcmp(w[0], "fetch") && n >= 3) {
++			rc = repo_fetch(r, w[1], atoi(w[2]), work, local, sizeof(local), &id, &ver);
++			printf("fetch %d %s %ld %ld %s\n", rc, rc == 1 ? local : "-", id, ver, r->err);
++		} else if (!strcmp(w[0], "store") && n >= 4) {
++			rc = repo_store(r, w[1], w[2], atol(w[3]), kept, sizeof(kept), &id, &ver);
++			printf("store %d %s %ld %ld %s\n", rc, kept[0] ? kept : "-", id, ver, r->err);
++		} else if (!strcmp(w[0], "edit") && n >= 4) {
++			char *list = slurp(w[3]);
++			rc = repo_edit(r, w[1], atol(w[2]), (const char *const *)w + 4, n - 4, list ? list : "", work, kept,
++				       sizeof(kept), &id, &ver);
++			free(list);
++			printf("edit %d %s %ld %ld %s\n", rc, kept[0] ? kept : "-", id, ver, r->err);
++		} else if (!strcmp(w[0], "copy") && n >= 2) {	/* the last fetched copy to w[1], to look at after */
++			char *b = slurp(local);
++			FILE *o = fopen(w[1], "wb");
++			long k = b ? pf_size(local) : 0;
++			rc = b && o && fwrite(b, 1, (size_t)k, o) == (size_t)k;
++			if (o)
++				fclose(o);
++			free(b);
++			printf("copy %d\n", rc);
++		} else if (!strcmp(w[0], "cachemax") && n >= 2) {
++			r->cache_max = atol(w[1]);
++			printf("cachemax 1\n");
++		} else
++			printf("? %s\n", w[0]);
++		fflush(stdout);
++	}
++	repo_close(r);
++	conn_log_flush();
++	printf("closed\n");
++	return 0;
++}
+diff --git a/common/tests/repo/run.py b/common/tests/repo/run.py
+new file mode 100644
+index 0000000..52032ca
+--- /dev/null
++++ b/common/tests/repo/run.py
+@@ -0,0 +1,327 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2026 AERA | Erez Yaary
++"""src/repo.c, the Library's client, against a stand-in Library: the
++replies of EPDF's docs/LIBRARY.md (eftpgate's --library), each answer the
++client must understand, the errors included, with no PDF tools. EPDF's
++tests/library.py runs the same repotest against eftpgate itself.
++
++    run.py build/repotest
++"""
++import base64
++import os
++import socket
++import socketserver
++import subprocess
++import sys
++import tempfile
++import threading
++
++DOCS = {  # path: (id, ver, pages, bytes, locked)
++    "/Welcome.pdf": (1, 3, 2, 3000, 0),
++    "/Manuals/Atari ST Internals.pdf": (318, 4, 126, 20000, 0),
++    "/Manuals/Secret.pdf": (7, 1, 9, 5000, 1),
++}
++PASSWORD = "sésame ouvre-toi"
++SEEN = []          # every command line the stand-in got (the password's shown as "password=...")
++GOT = {}           # what the stand-in was given: passwords, edit lists, stored files
++
++
++class Lib(socketserver.StreamRequestHandler):
++    old = False    # a Gateway before the password (501 no option password)
++
++    def reply(self, code, text):
++        self.wfile.write(("%d %s\r\n" % (code, text)).encode("utf-8"))
++
++    def data(self):
++        c, _ = self.pasv.accept()
++        self.pasv.close()
++        return c
++
++    def handle(self):
++        self.sort = None
++        self.base = None
++        self.pw = None
++        self.prepared = None
++        self.token = None
++        self.cwd = "/"
++        self.reply(220, "the stand-in Library")
++        while True:
++            line = self.rfile.readline()
++            if not line:
++                return
++            line = line.decode("utf-8").rstrip("\r\n")
++            verb, _, arg = line.partition(" ")
++            verb = verb.upper()
++            SEEN.append("SITE VARIANT password=..." if "password=" in line else line)
++            if verb == "USER":
++                self.reply(331, "password")
++            elif verb == "PASS":
++                GOT["pass"] = arg
++                self.reply(230, "the Library: %d documents" % len(DOCS))
++            elif verb == "FEAT":
++                self.wfile.write(b"211-Features\r\n UTF8\r\n MLST type*;size*;modify*;AERA.id*;AERA.ver*;"
++                                 b"AERA.pages*;AERA.locked*;\r\n SIZE\r\n MDTM\r\n211 End\r\n")
++            elif verb in ("OPTS", "TYPE", "NOOP"):
++                self.reply(200, "ok")
++            elif verb == "PWD":
++                self.reply(257, '"%s"' % self.cwd)
++            elif verb == "CWD":
++                self.cwd = arg
++                self.reply(250, "ok")
++            elif verb == "SYST":
++                self.reply(215, "UNIX Type: L8")
++            elif verb == "EPSV":
++                self.reply(502, "no")
++            elif verb == "PASV":
++                self.pasv = socket.socket()
++                self.pasv.bind(("127.0.0.1", 0))
++                self.pasv.listen(1)
++                p = self.pasv.getsockname()[1]
++                self.reply(227, "Entering Passive Mode (127,0,0,1,%d,%d)" % (p >> 8, p & 255))
++            elif verb == "MLSD":
++                self.reply(150, "the listing")
++                c = self.data()
++                d = arg.rstrip("/") + "/"
++                out = []
++                if d == "/":
++                    out.append("type=dir;modify=20261201101500; Manuals")
++                for p, (i, v, pg, n, lk) in DOCS.items():
++                    if p.rsplit("/", 1)[0] + "/" == d:
++                        out.append("type=file;size=%d;modify=20261130120000;AERA.id=%d;AERA.ver=%d;AERA.pages=%d;%s %s"
++                                   % (n, i, v, pg, "AERA.locked=1;" if lk else "", p.rsplit("/", 1)[1]))
++                c.sendall("".join(l + "\r\n" for l in out).encode("utf-8"))
++                c.close()
++                self.reply(226, "done")
++            elif verb == "SITE":
++                self.site(arg)
++            elif verb == "RETR":
++                if self.prepared != arg:
++                    self.reply(450, "SITE PREPARE first")
++                    continue
++                self.reply(150, "the document")
++                c = self.data()
++                c.sendall(b"%PDF" + b"x" * (DOCS[arg][3] - 4))
++                c.close()
++                GOT["retr"] = GOT.get("retr", 0) + 1
++                self.reply(226, "sent")
++            elif verb == "STOR":
++                base, self.base = self.base, None
++                if arg.startswith("/.aera/edit/"):
++                    self.reply(150, "ready")
++                    c = self.data()
++                    GOT.setdefault("inserted", []).append((arg, self.recv_all(c)))
++                    self.reply(226, "stored")
++                    continue
++                there = DOCS.get(arg)
++                if base == 0 and there:
++                    self.reply(450, "already there %d" % there[1])
++                    continue
++                if base not in (None, "ANY", 0) and there and there[1] != base:
++                    self.reply(450, "changed elsewhere %d" % there[1])
++                    continue
++                self.reply(150, "ready")
++                c = self.data()
++                GOT["stored"] = self.recv_all(c)
++                v = there[1] + 1 if there else 1
++                self.reply(226, "stored %d %d %s" % (there[0] if there else 9, v, "master"))
++            elif verb == "QUIT":
++                self.reply(221, "bye")
++                return
++            else:
++                self.reply(502, "not here")
++
++    def recv_all(self, c):
++        b = b""
++        while True:
++            k = c.recv(8192)
++            if not k:
++                break
++            b += k
++        c.close()
++        return b
++
++    def site(self, arg):
++        w, _, rest = arg.partition(" ")
++        w = w.upper()
++        if w == "SORT":
++            self.reply(200, "sorted by %s" % rest.split()[0])
++        elif w == "BASE":
++            self.base = "ANY" if rest.upper() == "ANY" else int(rest)
++            self.reply(200, "base %s" % rest)
++        elif w == "VARIANT":
++            if rest.upper() == "RESET":
++                self.pw = None
++                self.reply(200, "variant original")
++                return
++            k, _, v = rest.partition("=")
++            if k == "password":
++                if self.old:
++                    self.reply(501, "no option password")
++                    return
++                assert len(v) <= 480, "a piece of %d" % len(v)
++                GOT["pieces"] = GOT.get("pieces", 0) + 1
++                self.pw = (self.pw or "") + v
++            self.reply(200, "variant set")
++        elif w == "SEARCH":
++            a = rest.split(None, 2)
++            start, count = int(a[0]), int(a[1])
++            rows = [(318, 4, 126, 12, "/Manuals/Atari ST Internals.pdf")] + \
++                   [(100 + i, 1, 10 + i, i + 1, "/Notes/Internals note %d.pdf" % (i + 2)) for i in range(59)]
++            self.reply(150, "the results")
++            c = self.data()
++            c.sendall("".join("%d\t%d\t%d\t%d\t%s\r\n" % r for r in rows[start:start + count]).encode("utf-8"))
++            c.close()
++            GOT["search_cwd"] = self.cwd
++            GOT["search_words"] = a[2]
++            self.reply(226, "found %d" % len(rows))
++        elif w == "PREPARE":
++            pw, self.pw = self.pw, None
++            d = DOCS.get(rest)
++            if not d:
++                self.reply(550, "no such document")
++                return
++            if d[4]:
++                if not pw or base64.b64decode(pw).decode("utf-8") != PASSWORD:
++                    self.reply(450, "the PDF needs a password")
++                    return
++                GOT["pw_ok"] = True
++            for i in (40, 90):
++                self.reply(112, "work %d of %d" % (i * d[2] // 100, d[2]))
++            self.prepared = rest
++            self.reply(200, "ready %d %d %d" % (d[0], d[1], d[3]))
++        elif w == "EDIT":
++            a = rest.split(None, 1)
++            if a[0].upper() == "BEGIN":
++                self.token = "0123456789abcdef"
++                self.reply(200, self.token)
++                return
++            base, self.base = self.base, None
++            if a[0] != self.token:
++                self.reply(501, "SITE EDIT BEGIN first")
++                return
++            there = DOCS[a[1]]
++            if base != there[1]:
++                self.reply(450, "changed elsewhere %d" % there[1])
++                return
++            self.reply(150, "send the page list")
++            c = self.data()
++            GOT["list"] = self.recv_all(c).decode("utf-8")
++            for i in (3, 9):
++                self.reply(112, "work %d of 9" % i)
++            self.reply(226, "stored %d %d master" % (there[0], there[1] + 1))
++        else:
++            self.reply(502, "no SITE %s" % w)
++
++
++fails = []
++
++
++def check(ok, what):
++    print("%s  %s" % ("ok  " if ok else "FAIL", what))
++    if not ok:
++        fails.append(what)
++
++
++def session(exe, port, script, env=None):
++    with tempfile.TemporaryDirectory() as cache:
++        e = dict(os.environ, **(env or {}))
++        r = subprocess.run([exe, "127.0.0.1", str(port), cache], input=script.encode("utf-8"), capture_output=True,
++                           env=e, timeout=60)
++        left = os.listdir(cache)
++        return r.stdout.decode("utf-8", "replace").splitlines(), left, r.stderr.decode("utf-8", "replace")
++
++
++def main():
++    exe = sys.argv[1]
++    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Lib)
++    srv.daemon_threads = True
++    threading.Thread(target=srv.serve_forever, daemon=True).start()
++    port = srv.server_address[1]
++    tmp = tempfile.mkdtemp()
++    logf = os.path.join(tmp, "conn.log")
++    new = os.path.join(tmp, "new.pdf")
++    open(new, "wb").write(b"%PDF-1.4 a new document")
++    ins = os.path.join(tmp, "ins.pdf")
++    open(ins, "wb").write(b"%PDF-1.4 inserted")
++    lst = os.path.join(tmp, "list.txt")
++    open(lst, "w").write("M 1-2\nA1 1-3\nM 4-126\nL 77 2-5\n")
++
++    out, left, err = session(exe, port, "\n".join([
++        "list / 0 0", "list /Manuals 0 0", "list /Manuals 1 1",
++        "search /Manuals 0 50 atari internals", "search /Manuals 50 50 atari internals",
++        "variant pages=mono&pictures=screen|pens=000000ff0000",
++        "fetch\t/Manuals/Atari ST Internals.pdf\t0", "fetch\t/Manuals/Atari ST Internals.pdf\t0",
++        "fetch /Manuals/Secret.pdf 1",
++        "store %s /Manuals/New.pdf 0" % new, "store\t%s\t/Manuals/Atari ST Internals.pdf\t3" % new,
++        "store %s /Welcome.pdf 0" % new, "store %s /Welcome.pdf 3" % new,
++        "edit\t/Manuals/Atari ST Internals.pdf\t4\t%s\t%s" % (lst, ins),
++        "edit\t/Manuals/Atari ST Internals.pdf\t2\t%s" % lst,
++    ]) + "\n", {"REPO_LOG": logf})
++    if err.strip():
++        print(err)
++    o = "\n".join(out)
++    check("open 1" in out, "logged in as library")
++    check("E Manuals|1|0|0|0|0|-1" in out and "E Welcome.pdf|0|1|3|2|0|3000" in out, "the top folder: a folder, a document's facts")
++    check("E Atari ST Internals.pdf|0|318|4|126|0|20000" in out and "E Secret.pdf|0|7|1|9|1|5000" in out,
++          "\\Manuals\\: pages, id, version, the locked fact")
++    check(SEEN.count("SITE SORT name asc") == 1 and SEEN.count("SITE SORT modify desc") == 1,
++          "SITE SORT sent only when the order changes")
++    hits = [l for l in out if l.startswith("H ")]
++    check(len(hits) == 60 and hits[0] == "H 318 4 126 12 /Manuals/Atari ST Internals.pdf", "a search: 50, then 10 more")
++    check("search 1 total 60 " in o and GOT.get("search_cwd") == "/Manuals", "its total; searched from the folder")
++    check(GOT.get("search_words") == "atari internals", "the words sent as typed (%r)" % GOT.get("search_words"))
++    check("variant 1 " in o, "the variant's lines")
++    f = [l for l in out if l.startswith("fetch ")]
++    check(f[0].startswith("fetch 1 ") and f[0].split()[-2:] == ["318", "4"] and "l318v4.pdf" in f[0], "fetched into the cache by id and version")
++    check(GOT.get("retr") == 1 and f[1].startswith("fetch 1 "), "fetched again: the copy in the cache, no RETR")
++    check("W 50 126" in out and "W 113 126" in out, "PREPARE's 112 lines to the work")
++    check(f[2].startswith("fetch -2 "), "a locked document with no password: REPO_PASSWORD")
++    s = [l for l in out if l.startswith("store ")]
++    check(s[0].startswith("store 1 master 9 1") and GOT.get("stored", b"").startswith(b"%PDF-1.4 a new"), "a new document stored")
++    check(s[1].startswith("store -3 - 0 4"), "based on version 3 of 4: REPO_CHANGED, the version now")
++    check(s[2].startswith("store -4 - 0 3"), "a new document under a name taken: REPO_THERE")
++    check(s[3].startswith("store 1 master 1 4"), "based on the version there: stored")
++    e = [l for l in out if l.startswith("edit ")]
++    check(e[0].startswith("edit 1 master 318 5") and GOT.get("list", "").startswith("M 1-2\nA1 1-3"),
++          "an edit: its page list, the new master")
++    check(GOT.get("inserted") and GOT["inserted"][0][0] == "/.aera/edit/0123456789abcdef-1.pdf", "the inserted PDF sent first")
++    check("W 9 9" in out, "the edit's 112 lines to the work")
++    check(e[1].startswith("edit -3 "), "an edit based on an old version: REPO_CHANGED")
++    check(not left, "the session's copies deleted at its close (%s)" % left)
++
++    # the password: in pieces of 480 at most, the right one opens; nothing of it in the log or the commands
++    SEEN.clear()
++    GOT.clear()
++    long_pw = PASSWORD * 30         # (510 bytes, 680 of Base64: two pieces)
++    out, left, _ = session(exe, port, "variant pages=mono|-\nfetch /Manuals/Secret.pdf 1\nfetch /Manuals/Secret.pdf 1\n",
++                           {"REPO_LOG": logf, "REPO_PASSWORD": PASSWORD})
++    f = [l for l in out if l.startswith("fetch ")]
++    check(f[0].startswith("fetch 1 ") and "lt1.pdf" in f[0] and GOT.get("pw_ok"), "a locked document with its password: fetched, a name of its own")
++    check(f[1].startswith("fetch -2 "), "its password used by one PREPARE alone")
++    check(not left, "the protected copy deleted at the close")
++    log = open(logf, "rb").read()
++    b64 = base64.b64encode(PASSWORD.encode("utf-8"))
++    check(PASSWORD.encode("utf-8") not in log and b64 not in log, "neither the password nor its Base64 in the connection log")
++    GOT.clear()
++    out, _, _ = session(exe, port, "variant pages=mono\n", {"REPO_PASSWORD": long_pw})
++    check("variant 1 " in "\n".join(out) and GOT.get("pieces", 0) >= 2, "a long password in pieces of 480 at most (%s)" % GOT.get("pieces"))
++
++    Lib.old = True
++    out, _, _ = session(exe, port, "variant pages=mono\n", {"REPO_PASSWORD": PASSWORD})
++    check("variant -5 " in "\n".join(out), "a Gateway that takes no password: REPO_OLD")
++    Lib.old = False
++
++    # the cache's limit: the oldest copy goes
++    GOT.clear()
++    out, left, _ = session(exe, port, "cachemax 22000\nfetch /Welcome.pdf 0\nfetch\t/Manuals/Atari ST Internals.pdf\t0\n"
++                           "fetch /Welcome.pdf 0\n")
++    check(sum(1 for l in out if l.startswith("fetch 1 ")) == 3 and GOT.get("retr") == 3,
++          "the cache's limit: the oldest copy gone for the next, fetched again (RETR %s)" % GOT.get("retr"))
++    srv.shutdown()
++    print("repo: %s" % ("FAILED" if fails else "all passed"))
++    return 1 if fails else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/common/tests/repo/stub/plat.h b/common/tests/repo/stub/plat.h
+new file mode 100644
+index 0000000..99a5491
+--- /dev/null
++++ b/common/tests/repo/stub/plat.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/* plat.h for tests/ftp: what ftp.c and conn.c need; nothing here calls the
++   network (test_ftp.c) */
++#ifndef PLAT_H
++#define PLAT_H
++#include <stddef.h>
++#define PF_SEP    '/'
++#define PF_READ   0
++#define PF_WRITE  1
++#define PF_APPEND 2
++int  pf_open(const char *path, int mode);
++long pf_write(int h, const void *buf, long n);
++long pf_read(int h, void *buf, long n);
++void pf_close(int h);
++long pf_size(const char *path);
++int  pf_remove(const char *path);
++int  pf_rename(const char *from, const char *to);
++long pf_seek(int h, long off);
++typedef struct {
++	short year, mon, day, hour, min, sec;
++} PFTIME;
++void pf_now(PFTIME *t);
++unsigned long pf_ms(void);
++int  net_open(const char *host, unsigned short port, char *err, int errlen);
++long net_write(int h, const void *buf, long n);
++long net_read(int h, void *buf, long max);
++void net_close(int h);
++void net_close_wait(int h, int seconds);
++extern void (*pf_idle)(void);
++/* ftp.c's own (EFTP's plat.h): a transfer's big buffer, TT RAM first, and
++   an open file's date */
++void *pf_bigbuf(long want, long *got, int *tt);
++void pf_bigfree(void *p);
++int  pf_settime_h(int h, const PFTIME *t);
++#endif
+-- 
+2.43.0
+
