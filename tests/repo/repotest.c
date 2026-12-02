@@ -16,6 +16,7 @@
  *   copy DEST              the last fetched copy, kept to look at
  *   cachemax BYTES
  * RC: 1 done, 0 failed (the client's words follow), < 0 repo.h's codes.
+ * "\\r" or "\\n" in a word is a CR or LF there (the client refuses them).
  * The connection log goes to $REPO_LOG, to check no password reaches it.
  */
 #include <stdio.h>
@@ -56,7 +57,7 @@ static char *slurp(const char *p)
 
 int main(int argc, char **argv)
 {
-	char err[200], line[1200], whole[1200], local[300] = "";
+	char err[200], line[1200], local[300] = "";
 	REPO *r;
 	if (argc < 4)
 		return 2;
@@ -77,19 +78,34 @@ int main(int argc, char **argv)
 		long id = 0, ver = 0, total = 0;
 		char kept[24] = "";
 		line[strcspn(line, "\r\n")] = 0;
-		strcpy(whole, line);
 		const char *sep = strchr(line, '\t') ? "\t" : " ";	/* (tabs where a path has spaces) */
 		while (n < 8 && (w[n] = strsep(&p, sep)) != 0)
 			if (*w[n] || n == 0)
 				n++;
 		if (n == 0 || !w[0][0])
 			continue;
+		{	/* "\\r" and "\\n" in a word: a CR or LF, to try the refusal of a line break */
+			int j;
+			for (j = 1; j < n; j++) {
+				char *a = w[j], *b = w[j];
+				for (; *a; a++)
+					if (a[0] == '\\' && (a[1] == 'r' || a[1] == 'n')) {
+						*b++ = a[1] == 'r' ? '\r' : '\n';
+						a++;
+					} else
+						*b++ = *a;
+				*b = 0;
+			}
+		}
 		r->err[0] = 0;
 		if (!strcmp(w[0], "list") && n >= 4) {
 			rc = repo_list(r, w[1], atoi(w[2]), atoi(w[3]), ent, 0);
 			printf("list %d %s\n", rc, r->err);
 		} else if (!strcmp(w[0], "search") && n >= 5) {
-			char *words = whole + (w[4] - line);	/* (the rest of the line, its spaces kept) */
+			char words[600] = "";	/* (the rest of the line's words, a space between) */
+			int j;
+			for (j = 4; j < n; j++)
+				snprintf(words + strlen(words), sizeof(words) - strlen(words), "%s%s", j > 4 ? " " : "", w[j]);
 			rc = repo_search(r, w[1], words, atoi(w[2]), atoi(w[3]), hit, 0, &total);
 			printf("search %d total %ld %s\n", rc, total, r->err);
 		} else if (!strcmp(w[0], "variant") && n >= 2) {

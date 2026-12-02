@@ -27,6 +27,17 @@ static int failed(REPO *r, const char *what)
 	return 0;
 }
 
+/* a path, name or words going into a command line: a CR or LF in it would
+   end the command early and start another, so it is refused here */
+static int line_safe(REPO *r, const char *s)
+{
+	if (s && strpbrk(s, "\r\n")) {
+		snprintf(r->err, sizeof(r->err), "A name with a line break in it can't be sent");
+		return 0;
+	}
+	return 1;
+}
+
 /* the 450 answers' kinds (their words are the Pi's: LIBRARY.md) */
 static int answer450(REPO *r, long *ver)
 {
@@ -248,6 +259,8 @@ int repo_list(REPO *r, const char *dir, int by, int desc, void (*each)(const REP
 	struct each_ent x;
 	SBUF b;
 	int code;
+	if (!line_safe(r, dir))
+		return 0;
 	if (by < 0 || by > 2)
 		by = 0;
 	if (by != r->sort || desc != r->desc) {
@@ -288,6 +301,8 @@ int repo_search(REPO *r, const char *dir, const char *words, int from, int count
 	SBUF b;
 	int code;
 	*total = 0;
+	if (!line_safe(r, dir) || !line_safe(r, words))
+		return 0;
 	if (count > 50)
 		count = 50;
 	snprintf(cmdline, sizeof(cmdline), "CWD %s", dir);
@@ -321,6 +336,8 @@ int repo_variant(REPO *r, const char *const *opt, int n, const char *password)
 		return failed(r, "Can't set how the documents are made");
 	r->variant = 0;
 	for (i = 0; i < n; i++) {
+		if (!line_safe(r, opt[i]))
+			return 0;
 		snprintf(cmdline, sizeof(cmdline), "SITE VARIANT %s", opt[i]);
 		if (ftp_quote(r->f, cmdline) / 100 != 2)
 			return failed(r, "Can't set how the documents are made");
@@ -392,6 +409,8 @@ int repo_fetch(REPO *r, const char *path, int locked, void (*work)(long done, lo
 	long bytes = 0;
 	int code, i;
 	struct repo_copy c;
+	if (!line_safe(r, path))
+		return 0;
 	snprintf(cmdline, sizeof(cmdline), "SITE PREPARE %s", path);
 	work_fn = work;
 	code = ftp_quote(r->f, cmdline);
@@ -473,6 +492,8 @@ int repo_store(REPO *r, const char *local, const char *path, long b, char *kept,
 {
 	long size = pf_size(local);
 	int code, k;
+	if (!line_safe(r, path))
+		return 0;
 	if (!base(r, b))
 		return failed(r, "Can't store it");
 	code = ftp_put(r->f, local, path, 0, size, 0);
@@ -490,6 +511,8 @@ int repo_edit(REPO *r, const char *path, long b, const char *const *files, int n
 {
 	char cmdline[600], token[64];
 	int i, code, k;
+	if (!line_safe(r, path))
+		return 0;
 	if (ftp_quote(r->f, "SITE EDIT BEGIN") / 100 != 2 || !r->f->reply[0])
 		return failed(r, "Can't edit the document");
 	snprintf(token, sizeof(token), "%.*s", (int)strcspn(r->f->reply, " "), r->f->reply);
