@@ -103,6 +103,53 @@ The connection closes after the final response.
 `GET /version` answers `aerapdf COMMIT`: the EPDF commit the Gateway's
 converter was built from.
 
+### A password-protected PDF (decided 1 Dec 2026)
+
+A PDF that needs a password is converted only when the user asks and gives it. EConvert first
+warns, once a file: "The optimised copy of NAME won't need a password: anyone with the file can read
+it." (Cancel / Convert); then it asks for the password with the family's prompt (common's askpass).
+EPDF's Open on the Gateway does the same for a protected document it shows, with the password it
+opened it with (nothing asked twice). The converted copy carries no password and no /Encrypt: its
+text, pictures and pages are plain, as the warning says.
+
+**The request.** The password goes in a request header, never in the query (a query string is the
+part servers log):
+
+    POST /convert?pages=mono&...&name=REPORT.PDF HTTP/1.1
+    Host: PI_IP
+    X-PDF-Password: BASE64
+    Content-Length: N
+
+BASE64 is the password's UTF-8 bytes in Base64 (RFC 4648, no line breaks), so a password with any
+character travels as one header line. Over plain HTTP on the home network only (pdfgate's rule
+7.3: it answers only the home network). Without the header the exchange is as before.
+
+**pdfgate** (AERA-Gateway):
+- never writes the header, its value or anything taken from it (its length, a hash) to its log, an
+  error's words or a file on disk;
+- passes the password to aerapdf through an inherited pipe: `aerapdf --password-fd N ...`, N the
+  pipe's descriptor, the password's UTF-8 bytes then the pipe closed. Never on aerapdf's command line
+  (which `ps` and /proc show to every user) and never in its environment;
+- keeps it in a `bytearray`, overwritten with zeros once aerapdf has read it and again when the
+  request ends, whatever the outcome;
+- a PDF that needs a password and has none, or a wrong one: 401 `pdfgate: the PDF needs a password`.
+  The Atari then asks again ("Wrong password: try again.") and sends the request again. A pdfgate
+  before this refuses the header's PDF as today (422, the converter's words), and the Atari says so.
+
+**aerapdf** (EPDF's sources, `tools/econvert.c`): `--password-fd N` reads the password from
+descriptor N to its end (at most 384 bytes), gives it to the reader (`pdf_password`, which tries it as
+the user's and then the owner's) and wipes its copy; the reader's own copy is wiped once the file is
+open. An encrypted PDF without the password, or with a wrong one, exits with code 5 and "needs a
+password" on stderr (pdfgate's 401).
+
+**The Library** (LIBRARY.md): a protected master is stored as it is and not indexed (its text can't
+be read without the password, and the Pi never keeps one). Its variant is made only when the Atari
+gives the password with its PREPARE: `SITE VARIANT password=BASE64` as the variant's last line,
+used by that PREPARE alone and then dropped. eftpgate must keep that line out of its log and its
+command echo (an FTP control line is easily logged as it comes), and pass it to aerapdf as pdfgate
+does.
+
+
 ### aerapdf and the translator (who does what)
 
 aerapdf is EPDF's converter (`tools/econvert.c`): EPDF builds and tests it. The translator is the

@@ -96,6 +96,35 @@ def main():
                         src, weak], check=True, capture_output=True)
         rc, out, err = read(weak, "caf\u00e9", 2)
         check(rc == 0 and out == plain, "an accented password on RC4 128: UTF-8 given, Latin-1 tried")
+        # econvert (aerapdf on the Pi) with --password-fd: no password or a
+        # wrong one exit 5 (pdfgate's 401), the right one converts, the copy
+        # with no /Encrypt and the book's text (docs/PI-GATEWAY.md)
+        ec = os.path.join(TOP, "build", "econvert")
+        if os.path.exists(ec):
+            prot = os.path.join(w, "prot.pdf")
+            protect(src, prot, "userpw", "ownerpw", ["--bits=256"], False)
+            base = [ec, "--fonts", os.path.join(TOP, "third_party", "liberation", "fonts"), "--pages", "mono",
+                    "--pictures", "screen", "--page-width", "640", "--picture-width", "640"]
+
+            def conv(pw, out):
+                if pw is None:
+                    return subprocess.run(base + [prot, out], capture_output=True).returncode
+                rfd, wfd = os.pipe()
+                os.write(wfd, pw.encode())
+                os.close(wfd)
+                r = subprocess.run(base + ["--password-fd", str(rfd), prot, out], capture_output=True,
+                                   pass_fds=(rfd,)).returncode
+                os.close(rfd)
+                return r
+            check(conv(None, os.path.join(w, "c0.pdf")) == 5, "econvert, no password: exit 5")
+            check(conv("wrong", os.path.join(w, "c1.pdf")) == 5, "econvert, a wrong one: exit 5")
+            out = os.path.join(w, "c2.pdf")
+            ok = conv("userpw", out) == 0 and os.path.exists(out)
+            check(ok and b"/Encrypt" not in open(out, "rb").read(), "econvert, the user's: converted, no /Encrypt")
+            plainc = os.path.join(w, "c3.pdf")
+            subprocess.run(base + [src, plainc], capture_output=True)
+            st = lambda f: subprocess.run([ec, "--store", f, "2"], capture_output=True).stdout
+            check(ok and st(out) == st(plainc), "... its text the unprotected book's")
         # another security handler: can't be read, no password would help
         b = open(src, "rb").read()
         at = b.rindex(b"trailer")
