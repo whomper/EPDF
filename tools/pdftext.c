@@ -101,7 +101,7 @@ static int index_of(const char *path)
 	pdf_password(getenv("PDF_PASSWORD"));
 	if (pdf_open(&d, path) != 0) {
 		fprintf(stderr, "pdftext: %s\n", d.err);
-		return 1;
+		return d.encrypted == 2 ? 5 : 1;	/* 5: needs a password (the Library's AERA.locked), as aerapdf's */
 	}
 	/* a copy that keeps its original pages is read from them */
 	d.use_original = d.has_original;

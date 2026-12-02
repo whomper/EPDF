@@ -90,7 +90,9 @@ MLSD adds three facts to a document:
 - `SIZE` and `MDTM` give the master's.
 - MLSD lists folders first, then documents by name, ignoring case.
 - `SITE SORT name|modify|size [asc|desc]` changes the order of this session's
-  listings. Recent and favourites belong to the Library window, phase 3.
+  listings. The dialog's sort pop-up offers By name and By date in the
+  Library (By size and By type are local files' only: a document's size
+  there is its master's, which the Atari is never sent). Recent and favourites belong to the Library window, phase 3.
 - The data connection is a stream, so an 8 MHz ST draws the rows as they
   come and needs no paging.
 
@@ -281,6 +283,8 @@ Library window shows such files is the owner's, with the screens.
 ## What EPDF's sources give the Pi (built by AERA-Gateway from pdf/)
 
 - `build/pdftext --index FILE.pdf`: the index's text and facts in one run.
+  It exits 5 for a PDF that needs a password (nothing on stdout): the index
+  keeps it unindexed and MLSD gives it `AERA.locked=1`.
   stdout, UTF-8: a first line `pages N kind K title T` (K master,
   master-pages or optimised, from the catalog's /AERA; T the /Info /Title,
   maybe empty, to the end of the line), then each page's text after a form
