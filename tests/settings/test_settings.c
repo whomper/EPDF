@@ -1505,6 +1505,38 @@ static void test_crowded(void)
 	checkf(settings_crowded > 0, "a setting in the row above Cancel and OK is counted (%d)", settings_crowded);
 }
 
+/* a page's name: 11 characters in the list's 13, 12 in a list of 14 (EPDF's Optimisation, 2 Dec 2026) */
+static void empty_page(SETTINGS *s, short x, short y, void *user)
+{
+	(void)user;
+	stub_tree = set_tree(s);
+	set_text(s, x, y, "-");
+}
+static char name_seen[24];
+static void see_name(void)
+{
+	snprintf(name_seen, sizeof name_seen, "%s", TREE ? ((TEDINFO *)TREE[4].ob_spec)->te_ptext : "-");
+}
+static void test_long_name(void)
+{
+	static const SET_PAGE pages[] = { { "General", empty_page }, { "Optimisation", empty_page } };
+	static const STEP s[] = { CALL(see_name), KEY(KEY_UNDO), END };
+	short w;
+	for (w = 13; w <= 14; w++) {
+		SET_DEF d = def3(pages, 2);
+		reset();
+		d.list_w = w;
+		script = s;
+		if (setjmp(script_out)) {
+			check(0, "a long name: the script ended with the dialog open");
+			return;
+		}
+		settings_dialog(&d);
+		checkf(!strcmp(name_seen, w == 13 ? "  Optimisatio" : "  Optimisation"), "a list of %d: the page's name %s (%s)", w,
+		       w == 13 ? "cut at 11" : "whole", name_seen);
+	}
+}
+
 int main(void)
 {
 	geometry(8, 16, 0, 0, 17, "EMail: 3 pages, 8x16, 57 x 17");
@@ -1525,6 +1557,7 @@ int main(void)
 	test_example();
 	test_header_example();
 	test_crowded();
+	test_long_name();
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed ? 1 : 0;
 }
