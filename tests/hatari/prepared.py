@@ -96,15 +96,19 @@ def run(work, machine):
         if differ(text, again) > 0:
             bad.append("back to the text: %d pixels differ from the first" % differ(text, again))
         # View > Pages ticked, then another document opened (File > Open...,
-        # ^O, TOS's selector): it opens in its text, and the tick goes with it
-        # (2.45 and before left Pages ticked)
+        # ^O, the family's dialog: the name typed into its filter, ^A chooses
+        # the one file left, the folders staying, and Return opens it): it
+        # opens in its text, and the tick goes with it (2.45 and before left
+        # Pages ticked)
         r.menu(184, 44)
         time.sleep(3)
         opened = r.console().count("EPDF opened")
         r.key("ctrl+o")
         time.sleep(4)
-        r.key("Escape")
         r.type("CONV2.PDF")
+        time.sleep(1)
+        r.key("ctrl+a")
+        time.sleep(1)
         r.key("Return")
         end = time.time() + 60
         while time.time() < end and r.console().count("EPDF opened") <= opened:
