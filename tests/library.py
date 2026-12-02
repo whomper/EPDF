@@ -183,6 +183,20 @@ def main():
         if pages_of(m) == 7:
             check(pdftext(m, 3) == pdftext(ins, 1) and pdftext(m, 5) == pdftext(os.path.join(w, "new.pdf"), 1) or
                   pdftext(m, 3) == pdftext(ins, 1), "the inserted PDF's first page is the master's third")
+        # an edit under a new name (decided 2 Dec 2026): built on the Pi from the original's master ("L id"
+        # lines), the original unchanged
+        lst2 = os.path.join(w, "list2.txt")
+        aid = ast[0].split("|")[2] if ast else "0"
+        open(lst2, "w").write("L %s 2-3\nA1 1-1\n" % aid)
+        before = open(m, "rb").read()
+        out = run("edit\t/Manuals/Edited copy.pdf\t0\t%s\t%s\n" % (lst2, ins))
+        e = [l for l in out if l.startswith("edit ")]
+        nc = os.path.join(root, "Manuals", "Edited copy.pdf")
+        check(e and e[0].startswith("edit 1 master ") and os.path.exists(nc) and pages_of(nc) == 3,
+              "an edit under a new name: a new master of 3 pages (%s)" % e[:1])
+        check(open(m, "rb").read() == before, "... the original unchanged")
+        if os.path.exists(nc):
+            check(pdftext(nc, 1) == pdftext(m, 2), "... its page 1 the original's page 2")
         if have_qpdf:
             out = run("variant pages=mono&pictures=screen&page_width=640&picture_width=640\n"
                       "fetch\t/Manuals/Secret.pdf\t1\n", {"REPO_PASSWORD": PASSWORD})

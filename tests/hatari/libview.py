@@ -21,7 +21,10 @@ File > Open (^O) is the family dialog:
     badge);
   - a page deleted (Del) and Save (^S): the page list to the Pi, which
     builds the new master from the original (5 pages of 6); Save as... under
-    another name: its master stored again there (the same bytes);
+    another name: its master stored again there (the same bytes); another
+    page deleted and Save as... "Shorter": a new document built on the Pi
+    from the original's master (4 pages, a master, its page 1 the
+    original's page 2), the original unchanged;
   - Secret.pdf (protected): the password asked, given: opened;
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
@@ -254,6 +257,45 @@ def run(work, machine):
                     if not os.path.exists(c) or open(c, "rb").read() != open(m, "rb").read():
                         bad.append("the copy in the top isn't the master: %s" % os.listdir(root))
             time.sleep(3)
+            # edited, then Save as... under a new name (decided 2 Dec 2026): a new document built on the Pi
+            # from the original's master (SITE EDIT with "L id" lines), never from this copy; the original
+            # unchanged
+            n_ed = r.console().count("EPDF edit delete")
+            r.menu(PAGE_X, DELETE_Y)
+            if not wait(r, "EPDF edit delete", 60, n_ed + 1):
+                bad.append("the second Delete page made no edit")
+            else:
+                time.sleep(6)
+                r.still()
+                n = r.console().count("EPDF geom")
+                r.key("shift+ctrl+s")
+                why = to_library(r, n, "Save as (an edited Library book)")
+                if why:
+                    bad.append(why)
+                else:
+                    r.key("Escape")             # (the name proposed emptied)
+                    r.type("Shorter")
+                    r.shot("6d-save-edited")
+                    n_st = r.console().count("EPDF library-stored")
+                    r.key("Return")
+                    m = os.path.join(root, "Manuals", "Atari ST Internals.pdf")
+                    before = open(m, "rb").read()
+                    if not wait(r, "EPDF library-stored", 300, n_st + 1):
+                        bad.append("Save as an edited book: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
+                    else:
+                        new = os.path.join(root, "Shorter.pdf")
+                        idx = subprocess.run([os.path.join(B, "pdftext"), "--index", new],
+                                             capture_output=True).stdout.split(b"\n")[0] if os.path.exists(new) else b""
+                        if not idx.startswith(b"pages 4 kind master"):
+                            bad.append("the new document: %r, not 4 pages of a master" % idx[:40])
+                        elif subprocess.run([os.path.join(B, "pdftext"), new, "1"], capture_output=True).stdout != \
+                                subprocess.run([os.path.join(B, "pdftext"), m, "2"], capture_output=True).stdout:
+                            bad.append("the new document's page 1 isn't the master's page 2")
+                        if open(m, "rb").read() != before:
+                            bad.append("the original's master changed")
+                        if "EPDF library-edit" not in r.console():
+                            bad.append("not sent as an edit")
+                time.sleep(3)
         # Secret.pdf: protected, the password asked
         n_open = r.console().count("EPDF geom")
         r.key("ctrl+o")

@@ -249,6 +249,13 @@ applies it to the master (decided 1 Dec 2026).
    pages, and stores it as one store (version + 1, the variants made again).
    An inserted Library document is named by its id, and the Pi takes its
    master. Nothing optimised becomes part of a master.
+4. Under a new name (decided 2 Dec 2026, the AERA Orchestrator's review):
+   an edited Library document saved where no document is yet is still built
+   on the Pi from masters, never stored from the Atari's variant. The Atari
+   sends `SITE BASE 0` and `SITE EDIT TOKEN NEWPATH` with a list of `L` lines
+   (the original's id) and `A` lines only; the Pi builds a new document
+   (version 1, a new id) and leaves the original unchanged. An `M` line
+   there is 501; a name already taken is `450 already there N`.
 
 EPDF's own tools/pdfedit does the build (`pdfedit OUT.pdf IN.pdf PAGES
 [IN.pdf PAGES]...`), through src/pdfcopy.c and src/pdfsave.c as EPDF's Save

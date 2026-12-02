@@ -691,6 +691,7 @@ static struct edpaths {
 	char ed_origin[200], ed_file[200], ed_target[200], ed_tmp[200];
 	char lib_from[FP_PATH + FP_LONG];	/* opened from the Library: its path there ("LIB:\\..."), else "" */
 	long lib_ver;				/* ... and the version opened (a store's base) */
+	long lib_id;				/* ... and its id there (an edit under another name: "L id") */
 	int lib_told;				/* "kept as it is" said once */
 	/* a Library document's pages since it was opened (its edits, sent to the Pi as a page
 	   list: LIBRARY.md's SITE EDIT): each page's origin << 24 | its page there (0-based),
@@ -715,9 +716,9 @@ static long lib_base;
 static int lib_tries;
 static EPDOC_T *lib_owner;		/* the document a store is for */
 static int lib_mode;			/* the store's kind: 0 the file, 1 an edit (a page list), 2 a copy */
-static int lib_page_list(char *out, int n);
+static int lib_page_list(char *out, int n, long l_id);
 static void lib_map_forget(void);
-static int lib_send_edit(long base);
+static int lib_send_edit(long base, long l_id);
 
 static const FP_PLACE *lib_offer(void)
 {
@@ -807,7 +808,7 @@ static void lib_ended(void)
 			lib_store(lib_src, lib_job, 0);
 		} else if (k == 2) {
 			if (lib_mode == 1)
-				lib_send_edit(-1);
+				lib_send_edit(-1, 0);
 			else
 				lib_store(lib_src, lib_job, -1);
 		} else
@@ -841,6 +842,7 @@ static void lib_ended(void)
 			epdoc_use(lib_owner);
 			snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
 			edp->lib_ver = ver;
+			edp->lib_id = id;
 			if (lib_mode == 1 || (lib_mode == 0 && ed_changed)) {	/* (saved: as the Library has it now) */
 				ed_changed = 0;
 				lib_map_forget();
@@ -862,6 +864,7 @@ static void lib_ended(void)
 	doc_set_name(title);
 	snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
 	edp->lib_ver = ver;
+	edp->lib_id = id;
 	win_title();
 }
 
@@ -881,7 +884,12 @@ static void lib_save(const char *path)
 		if (same && !ed_changed)
 			return;		/* (as the Library has it) */
 		if (same && edp->lib_map) {	/* its edits as a page list: the Pi builds the master (LIBRARY.md) */
-			if (lib_send_edit(edp->lib_ver))
+			if (lib_send_edit(edp->lib_ver, 0))
+				return;
+		} else if (!same && edp->lib_map && edp->lib_id > 0) {
+			/* edited, under another name: a new document built on the Pi from the original's master
+			   ("L id" lines), never from this copy (decided 2 Dec 2026) */
+			if (lib_send_edit(0, edp->lib_id))
 				return;
 		} else if (!same && !ed_changed) {	/* another name: its master stored again there */
 			lib_mode = 2;
@@ -1153,7 +1161,7 @@ static void lib_map_forget(void)
 
 /* the page list LIBRARY.md's SITE EDIT takes: a line a run ("M 1-2",
    "A1 1-3"), 1-based; 0 when a page's origin isn't known */
-static int lib_page_list(char *out, int n)
+static int lib_page_list(char *out, int n, long l_id)
 {
 	long i, k = 0;
 
@@ -1169,6 +1177,8 @@ static int lib_page_list(char *out, int n)
 			j++;
 		if (o >> 24)
 			k += snprintf(out + k, (size_t)(n - k), "A%ld %ld-%ld\n", o >> 24, (o & 0xFFFFFFL) + 1, (o & 0xFFFFFFL) + (j - i));
+		else if (l_id > 0)	/* (a new document: the original by its id) */
+			k += snprintf(out + k, (size_t)(n - k), "L %ld %ld-%ld\n", l_id, o + 1, o + (j - i));
 		else
 			k += snprintf(out + k, (size_t)(n - k), "M %ld-%ld\n", o + 1, o + (j - i));
 		if (k >= n - 1)
@@ -1179,13 +1189,13 @@ static int lib_page_list(char *out, int n)
 }
 
 /* the edit sent: 1 begun */
-static int lib_send_edit(long base)
+static int lib_send_edit(long base, long l_id)
 {
 	char *list = malloc(2048);
 	const char *files[4];
 	int i, ok = 0;
 
-	if (list && lib_page_list(list, 2048)) {
+	if (list && lib_page_list(list, 2048, l_id)) {
 		for (i = 0; i < edp->lib_nins; i++)
 			files[i] = edp->lib_ins[i];
 		lib_mode = 1;
