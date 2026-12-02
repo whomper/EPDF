@@ -351,12 +351,19 @@ Library window shows such files is the owner's, with the screens.
   Library. EConvert's folder uploads name each file the same way, without
   asking; a name already in the folder gets " 2", " 3".
 - **From a PC or Mac** (decided 2 Dec 2026): the Library's folder is shared
-  on the home network by Samba on the Pi (a new package there), so files
+  on the home network by Samba on the Pi (a new package there; as a guest
+  with no password, read and write, the home network only, SMB2 and 3), so files
   and folders are dropped in with their own names. The Pi notices them
   (inotify, then a scan at its start for anything missed) and adds each to
   the index within a minute: its id, its text and its title; a file still
   being copied is taken only once its size has held still. A file moved or
   renamed in the share keeps its id when its contents are the same. Files
   that aren't PDFs follow the non-PDF rule above.
+  What a Mac or PC leaves behind (names beginning with a dot, Thumbs.db,
+  desktop.ini) is neither listed nor indexed.
+- **Names the Pi refuses** (STOR, MKD, RNTO): `\ / : * ? " < > |` and
+  control characters, more than 127 characters, and "", "." or "..", each
+  with a 553 and its words. The Atari cuts a proposed title at the same set
+  and refuses it in the save dialog first.
 - The Library window (recent, favourites) goes to the owner as screens
   before it is built.
