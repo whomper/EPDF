@@ -91,6 +91,8 @@
 #define EPOVL_LIB_LIST(X) \
 	X(lib_busy, int, (void)) \
 	X(lib_close, void, (void)) \
+	X(lib_copy, int, (const char *, const char *, long)) \
+	X(lib_edit, int, (const char *, long, const char *const *, int, const char *)) \
 	X(lib_open, int, (const char *, const char *)) \
 	X(lib_place, const FP_PLACE *, (void)) \
 	X(lib_result, int, (char *, int, long *, long *, char *, int, char *, int)) \

@@ -37,6 +37,13 @@ int lib_open(const char *path, const char *password);
 /* a document stored at path (the dialog's) from the file local; base: the
    version it was opened at (0 new, -1 whatever is there) */
 int lib_store(const char *local, const char *path, long base);
+/* an edit of the Library document at path, opened at version base: the
+   page list (LIBRARY.md: "M 1-2", "A1 1-3") and the inserted PDFs (4 at
+   most), the Pi building the new master. 1 begun */
+int lib_edit(const char *path, long base, const char *const *files, int nfiles, const char *list);
+/* the Library document from stored again at to (another name: its master
+   as it is), base as lib_store's */
+int lib_copy(const char *from, const char *to, long base);
 /* the job under way: LIBJ_* */
 int lib_busy(void);
 /* a slice of it, about ms; 1 once it has ended */

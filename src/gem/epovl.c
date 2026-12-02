@@ -327,6 +327,11 @@ void prjob_stop(void) { if (EDIT) EDIT->prjob_stop(); }
 
 int lib_busy(void) { return LIB ? LIB->lib_busy() : LIBJ_NONE; }
 void lib_close(void) { if (LIB) LIB->lib_close(); }
+int lib_copy(const char *from, const char *to, long base) { return LIB ? LIB->lib_copy(from, to, base) : 0; }
+int lib_edit(const char *path, long base, const char *const *files, int nfiles, const char *list)
+{
+	return LIB ? LIB->lib_edit(path, base, files, nfiles, list) : 0;
+}
 int lib_open(const char *path, const char *pw) { return LIB ? LIB->lib_open(path, pw) : 0; }
 const FP_PLACE *lib_place(void) { return LIB ? LIB->lib_place() : NULL; }
 int lib_result(char *local, int nlocal, long *id, long *ver, char *kept, int nkept, char *why, int nwhy)

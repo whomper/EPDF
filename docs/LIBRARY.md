@@ -300,18 +300,31 @@ Library window shows such files is the owner's, with the screens.
 
 ## On the Atari
 
-- `common/src/ftp.c`: EFTP's FTP client, in common (881ba98), with a patch to
-  read on through 1xx preliminary replies.
-- `common/src/repo.c` sits on top of it: login, the listings' facts, SEARCH,
-  VARIANT, PREPARE with progress, the cache by id and version (its size in
-  the INF), BASE and the 450 answer, and EDIT.
-- The client is built as an overlay loaded when used, into TT RAM where the
-  machine has it (ovl.c's pf_ovl_alloc).
-- The family file dialog (common's filepick.c) gets a hook that the program
-  fills in. The Library place appears only in a program that links the
-  client and has a Gateway set. Local drives are drawn at once, and the
-  Library entry is added when the Pi answers: a dead Pi costs a short
-  timeout, never the first draw.
+- `common/src/ftp.c`: EFTP's FTP client, in common, reading on through 1xx
+  replies (ftp_reply_next), `ftp_quote_secret` for the password lines, and
+  `ftp_data` for a command with a data connection of its own.
+- `common/src/repo.c` (AERA-Atari fc4c57b) sits on top of it: login, the
+  listings' facts, SORT, SEARCH, VARIANT (the password last, in pieces),
+  PREPARE with progress, the cache by id and version (the session's copies,
+  deleted at its close; a protected document's never reused), BASE with
+  STOR and the 450 answers, and EDIT. common/tests/repo runs it against a
+  stand-in; EPDF's tests/library.py against eftpgate itself.
+- The family file dialog (common's filepick.c, AERA-Atari ea2dff6) takes a
+  place beside the drives (FP_PLACE), built only with `-DFP_PLACES`: the
+  Library entry is added when `ready()` says it answers, and `ready()`
+  never waits.
+- EPDF: `epdflib.ovl` (src/gem/libcli.c with repo.c, ftp.c), loaded into TT
+  RAM where the machine has it, else the heap's tail. File > Open is the
+  family dialog with the Library place where GATE= is set (LIBPORT=,
+  eftpgate's, 2121 by default). Opening runs in the main loop's turns
+  ("Making it for this Atari: page N of M", then "Opening from the
+  Library: 216 KB of 480 KB"; Esc stops it). A protected document asks
+  with askpass. Save as... into the Library stores the original where an
+  optimised copy has one; a Library document's own Save sends its edits as
+  the page list (EPDF keeps each page's origin through its edits); another
+  name for an unedited one stores its master again there (RETR with the
+  variant original, then STOR). tests/hatari/libview.py runs it all
+  against eftpgate on Falcon:16 and ST:mono.
 - The dialog's screens, approved as drawn (decided 2 Dec 2026):
   - **The place.** "Library" is the last entry of the drive pop-up, below a
     line, added once the Library answers. The drive button reads "Lib" and

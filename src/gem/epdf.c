@@ -692,6 +692,12 @@ static struct edpaths {
 	char lib_from[FP_PATH + FP_LONG];	/* opened from the Library: its path there ("LIB:\\..."), else "" */
 	long lib_ver;				/* ... and the version opened (a store's base) */
 	int lib_told;				/* "kept as it is" said once */
+	/* a Library document's pages since it was opened (its edits, sent to the Pi as a page
+	   list: LIBRARY.md's SITE EDIT): each page's origin << 24 | its page there (0-based),
+	   origin 0 the master, 1 to 4 the PDFs inserted (lib_ins); NULL while as opened */
+	long *lib_map, lib_npages, *lib_next, lib_nnext;
+	int lib_nins;
+	char lib_ins[4][200];
 } *edp EPDOC;
 static char ed_title[64] EPDOC;
 static int ed_changed EPDOC;
@@ -708,6 +714,10 @@ static char lib_src[200];		/* a store's file */
 static long lib_base;
 static int lib_tries;
 static EPDOC_T *lib_owner;		/* the document a store is for */
+static int lib_mode;			/* the store's kind: 0 the file, 1 an edit (a page list), 2 a copy */
+static int lib_page_list(char *out, int n);
+static void lib_map_forget(void);
+static int lib_send_edit(long base);
 
 static const FP_PLACE *lib_offer(void)
 {
@@ -790,15 +800,25 @@ static void lib_ended(void)
 
 			snprintf(np, sizeof np, "%.*s 2%s", dot ? (int)(dot - lib_job) : (int)strlen(lib_job), lib_job, dot ? dot : "");
 			snprintf(lib_job, sizeof lib_job, "%s", np);
+			if (lib_mode == 1) {	/* (an edit's copy: the document as it is here) */
+				lib_mode = 0;
+				snprintf(lib_src, sizeof lib_src, "%s", doc_path());
+			}
 			lib_store(lib_src, lib_job, 0);
-		} else if (k == 2)
-			lib_store(lib_src, lib_job, -1);
-		else
+		} else if (k == 2) {
+			if (lib_mode == 1)
+				lib_send_edit(-1);
+			else
+				lib_store(lib_src, lib_job, -1);
+		} else
 			lib_src[0] = 0;
 		return;
 	}
 	if (r == REPO_THERE && storing) {	/* (the dialog asked already: replaced) */
-		lib_store(lib_src, lib_job, -1);
+		if (lib_mode == 2)
+			lib_copy(edp->lib_from, lib_job, -1);
+		else
+			lib_store(lib_src, lib_job, -1);
 		return;
 	}
 	if (r != 1) {
@@ -821,6 +841,11 @@ static void lib_ended(void)
 			epdoc_use(lib_owner);
 			snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
 			edp->lib_ver = ver;
+			if (lib_mode == 1 || (lib_mode == 0 && ed_changed)) {	/* (saved: as the Library has it now) */
+				ed_changed = 0;
+				lib_map_forget();
+				win_title();
+			}
 			if (!strcmp(kept, "optimised") && !edp->lib_told) {
 				edp->lib_told = 1;
 				alert(1, "[1][This optimised PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][ OK ]");
@@ -849,8 +874,27 @@ static void lib_save(const char *path)
 		return;
 	}
 	snprintf(lib_job, sizeof lib_job, "%s", path);
-	snprintf(lib_src, sizeof lib_src, "%s", ed_changed ? doc_path() : doc_original());
 	lib_owner = epdoc_current();
+	if (edp->lib_from[0]) {
+		int same = !strcasecmp(edp->lib_from, path);
+
+		if (same && !ed_changed)
+			return;		/* (as the Library has it) */
+		if (same && edp->lib_map) {	/* its edits as a page list: the Pi builds the master (LIBRARY.md) */
+			if (lib_send_edit(edp->lib_ver))
+				return;
+		} else if (!same && !ed_changed) {	/* another name: its master stored again there */
+			lib_mode = 2;
+			snprintf(lib_src, sizeof lib_src, "copy");
+			if (lib_copy(edp->lib_from, path, 0))
+				return;
+			lib_src[0] = 0;
+			alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
+			return;
+		}
+	}
+	lib_mode = 0;
+	snprintf(lib_src, sizeof lib_src, "%s", ed_changed ? doc_path() : doc_original());
 	lib_base = edp->lib_from[0] && !strcasecmp(edp->lib_from, path) ? edp->lib_ver : 0;
 	if (!lib_store(lib_src, lib_job, lib_base)) {
 		lib_src[0] = 0;
@@ -1071,11 +1115,95 @@ static const char *ed_own_path(void)
 	return ed_origin[0] ? ed_origin : doc_path();
 }
 
+/* a Library document's page map after this edit (taken when the edit has
+   been made: ed_ended); an origin no slot is left for: -1, and Save then
+   can't say it to the Pi */
+static void lib_map_next(const char *const *srcs, const PSPAGE *pg, long np)
+{
+	long i, *m;
+
+	free(edp->lib_next);
+	edp->lib_next = NULL;
+	if (!edp->lib_from[0] || !(m = malloc((size_t)np * sizeof *m)))
+		return;
+	for (i = 0; i < np; i++) {
+		if (pg[i].doc == 0)
+			m[i] = !edp->lib_map ? pg[i].page : pg[i].page < edp->lib_npages ? edp->lib_map[pg[i].page] : -1;
+		else {
+			int k;
+
+			for (k = 0; k < edp->lib_nins && strcasecmp(edp->lib_ins[k], srcs[pg[i].doc]); k++)
+				;
+			if (k == edp->lib_nins && k < 4)
+				snprintf(edp->lib_ins[edp->lib_nins++], sizeof edp->lib_ins[0], "%s", srcs[pg[i].doc]);
+			m[i] = k < 4 ? (long)(k + 1) << 24 | pg[i].page : -1;
+		}
+	}
+	edp->lib_next = m;
+	edp->lib_nnext = np;
+}
+
+static void lib_map_forget(void)
+{
+	free(edp->lib_map);
+	free(edp->lib_next);
+	edp->lib_map = edp->lib_next = NULL;
+	edp->lib_nins = 0;
+}
+
+/* the page list LIBRARY.md's SITE EDIT takes: a line a run ("M 1-2",
+   "A1 1-3"), 1-based; 0 when a page's origin isn't known */
+static int lib_page_list(char *out, int n)
+{
+	long i, k = 0;
+
+	out[0] = 0;
+	if (!edp->lib_map)
+		return 0;
+	for (i = 0; i < edp->lib_npages;) {
+		long o = edp->lib_map[i], j = i + 1;
+
+		if (o < 0)
+			return 0;
+		while (j < edp->lib_npages && edp->lib_map[j] == o + (j - i))
+			j++;
+		if (o >> 24)
+			k += snprintf(out + k, (size_t)(n - k), "A%ld %ld-%ld\n", o >> 24, (o & 0xFFFFFFL) + 1, (o & 0xFFFFFFL) + (j - i));
+		else
+			k += snprintf(out + k, (size_t)(n - k), "M %ld-%ld\n", o + 1, o + (j - i));
+		if (k >= n - 1)
+			return 0;
+		i = j;
+	}
+	return 1;
+}
+
+/* the edit sent: 1 begun */
+static int lib_send_edit(long base)
+{
+	char *list = malloc(2048);
+	const char *files[4];
+	int i, ok = 0;
+
+	if (list && lib_page_list(list, 2048)) {
+		for (i = 0; i < edp->lib_nins; i++)
+			files[i] = edp->lib_ins[i];
+		lib_mode = 1;
+		snprintf(lib_src, sizeof lib_src, "edit");
+		ok = lib_edit(lib_job, base, files, edp->lib_nins, list);
+		if (!ok)
+			lib_src[0] = 0;
+	}
+	free(list);
+	return ok;
+}
+
 static void ed_begin_edit(const char *const *srcs, int n, const PSPAGE *pg, long np, long show, const char *what)
 {
 	if (!epovl_need(EPOVL_EDIT_ID))
 		return;
 	ed_path(ed_file, sizeof ed_file);
+	lib_map_next(srcs, pg, np);
 	if (!edjob_edit(srcs, n, pg, np, ed_file)) {
 		alert(1, "[1][Not enough memory to change the pages.][ OK ]");
 		return;
@@ -1232,6 +1360,10 @@ static int save_doc(int ask)
 		return 0;
 	if (!ask && !ed_changed)
 		return 1;
+	if (!ask && edp->lib_from[0]) {	/* (a Library document: saved there) */
+		lib_save(edp->lib_from);
+		return 1;
+	}
 	if (ask) {
 		snprintf(name, sizeof name, "%s", ed_title[0] ? ed_title : doc_name());
 		s = strrchr(own, '\\');
@@ -1299,6 +1431,8 @@ static void ed_ended(int r, const char *why)
 		log_event(r == ED_FAILED ? "edit-failed" : "edit-stopped", why, NULL);
 		if (ed_after == ED_THEN_OPEN) {
 			pf_remove(ed_file);
+			free(edp->lib_next);
+			edp->lib_next = NULL;
 			if (!ed_changed)
 				ed_origin[0] = 0;
 		} else
@@ -1321,6 +1455,12 @@ static void ed_ended(int r, const char *why)
 		ed_quiet = 0;
 		doc_set_name(ed_title);
 		ed_changed = 1;
+		if (edp->lib_next) {	/* (a Library document: its pages' origins as they are now) */
+			free(edp->lib_map);
+			edp->lib_map = edp->lib_next;
+			edp->lib_npages = edp->lib_nnext;
+			edp->lib_next = NULL;
+		}
 		if (strcasecmp(was, ed_origin))
 			pf_remove(was);	/* (the edit file before) */
 		doc_want(ed_page);
@@ -3535,6 +3675,8 @@ int epdf_doc_init(void)
 
 void epdf_doc_free(void)
 {
+	if (edp)
+		lib_map_forget();
 	free(edp);
 	edp = NULL;
 }

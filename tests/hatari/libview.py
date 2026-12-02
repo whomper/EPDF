@@ -16,9 +16,8 @@ EPDF with GATE= and LIBPORT=; File > Open (^O) is the family dialog:
   - Atari ST Internals opened: made for this Atari and fetched ("library-
     opened"), its window named so (a shot of the window: the Optimised
     badge);
-  - Save as... (Shift+^S) into the Library under a new name: stored (the
-    master on the Pi is the PDF EPDF had), the note for an optimised copy
-    kept as it is (once);
+  - a page deleted (Del) and Save (^S): the page list to the Pi, which
+    builds the new master from the original (5 pages of 6);
   - Secret.pdf (protected): the password asked, given: opened;
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
@@ -42,6 +41,7 @@ speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 B = os.path.join(TOP, "build")
 PASSWORD = "sesame"
+PAGE_X, DELETE_Y = 232, 124     # Page > Delete page (pagedit.py's places)
 
 
 def free_port():
@@ -171,6 +171,25 @@ def run(work, machine):
         time.sleep(8)
         r.still()
         r.shot("6-opened")
+        # an edit: the page in view deleted (Del), then Save (^S): the page list to the Pi, the new master
+        # built there from the original (5 pages); "library-stored master"
+        r.menu(PAGE_X, DELETE_Y)    # Page > Delete page, page 1 in view
+        if not wait(r, "EPDF edit delete", 60):
+            bad.append("Del didn't delete the page")
+        else:
+            time.sleep(6)
+            r.still()
+            r.key("ctrl+s")
+            if not wait(r, "EPDF library-stored master", 300):
+                bad.append("Save didn't store the edit: %s" % [l for l in r.console().splitlines() if "library" in l][-3:])
+            else:
+                m = os.path.join(root, "Manuals", "Atari ST Internals.pdf")
+                pg = subprocess.run([os.path.join(B, "pdftext"), "--index", m], capture_output=True).stdout.split(b"\n")[0]
+                if not pg.startswith(b"pages 5 "):
+                    bad.append("the master after the edit: %r, not 5 pages" % pg[:40])
+            time.sleep(3)
+            r.still()
+            r.shot("6b-saved")
         # Secret.pdf: protected, the password asked
         n_open = r.console().count("EPDF geom")
         r.key("ctrl+o")

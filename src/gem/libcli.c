@@ -49,13 +49,17 @@ static char host[64], pass[64], cache[160];
 static unsigned short port = 2121;
 
 /* the request on the job's stack */
-enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE };
+enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE, Q_EDIT, Q_COPY };
 static int q, q_done, q_rc, q_kind;
 static char q_path[400], q_words[FP_NAMEW + 1], q_local[256], q_kept[24], q_err[200];
 static int q_from;
 static long q_total, q_id, q_ver, q_base;
 static DLIST *q_dl;
 static char q_pw[384];
+static char q_to[400], q_list[2048];
+static const char *q_files[4];
+static char q_file[4][200];
+static int q_nfiles;
 static int q_pw_on;
 static long w_done, w_of;
 static int w_phase;			/* 1 the Pi makes it, 2 it comes, 3 it goes */
@@ -262,6 +266,29 @@ static void job(void)
 		case Q_STORE:
 			w_phase = 3;
 			q_rc = repo_store(rp, q_local, q_path, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
+			break;
+		case Q_EDIT:
+			w_phase = 3;
+			q_rc = repo_edit(rp, q_path, q_base, q_files, q_nfiles, q_list, work, q_kept, sizeof q_kept, &q_id, &q_ver);
+			break;
+		case Q_COPY:
+			/* a Library document stored again under another name: its master fetched (the
+			   variant original: the master as it is, LIBRARY.md) and stored there, then the
+			   variant set again */
+			w_phase = 3;
+			q_rc = repo_variant(rp, lines, 0, 0);
+			if (q_rc == 1) {
+				snprintf(q_local, sizeof q_local, "%slc.pdf", cache);
+				ftp_progress = 0;
+				q_rc = ftp_get(rp->f, q_path, q_local, 0, -1, 0, 0) == 1 ? 1 : 0;
+				if (q_rc == 1)
+					q_rc = repo_store(rp, q_local, q_to, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
+				pf_remove(q_local);
+				q_local[0] = 0;
+			}
+			n = variant_lines(vb, sizeof vb, lines, 16);
+			if (repo_variant(rp, lines, n, 0) != 1 && q_rc == 1)
+				q_rc = 0;
 			break;
 		}
 		if (rp && q_rc != 1 && !q_err[0])
@@ -503,9 +530,37 @@ int lib_store(const char *local, const char *path, long base)
 	return 1;
 }
 
+int lib_edit(const char *path, long base, const char *const *files, int nfiles, const char *list)
+{
+	int i;
+	if (state != 2 || nfiles > 4 || !begin(Q_EDIT))
+		return 0;
+	lib_path(path, q_path, sizeof q_path, 0);
+	q_base = base;
+	q_nfiles = nfiles;
+	for (i = 0; i < nfiles; i++) {
+		snprintf(q_file[i], sizeof q_file[i], "%s", files[i]);
+		q_files[i] = q_file[i];
+	}
+	snprintf(q_list, sizeof q_list, "%s", list);
+	log_event("library-edit", q_path, NULL);
+	return 1;
+}
+
+int lib_copy(const char *from, const char *to, long base)
+{
+	if (state != 2 || !begin(Q_COPY))
+		return 0;
+	lib_path(from, q_path, sizeof q_path, 0);
+	lib_path(to, q_to, sizeof q_to, 1);
+	q_base = base;
+	log_event("library-copy", q_path, q_to);
+	return 1;
+}
+
 int lib_busy(void)
 {
-	return q && !q_done ? (q == Q_STORE ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
+	return q && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
 }
 
 int lib_slice(int ms)
@@ -528,10 +583,12 @@ const char *lib_words(char *w, int n, long *done, long *total)
 	char a[16], b[16];
 	*done = w_done;
 	*total = w_of > 0 ? w_of : 0;
-	if (q == Q_STORE) {
+	if (q == Q_STORE || q == Q_COPY || (q == Q_EDIT && !(w_of > 0))) {
 		snprintf(w, (size_t)n, "Storing in the Library");
 		*done = *total = 0;
-	} else if (w_phase == 1 && w_of > 0)
+	} else if (q == Q_EDIT)
+		snprintf(w, (size_t)n, "Storing in the Library: step %ld of %ld", w_done, w_of);
+	else if (w_phase == 1 && w_of > 0)
 		snprintf(w, (size_t)n, "Making it for this Atari: page %ld of %ld", w_done, w_of);
 	else if (w_phase == 2 && w_of > 0) {
 		size_words(a, sizeof a, w_done);
