@@ -106,20 +106,21 @@ static void measure(void)
 
 /* the options pdfgate's query would carry, each its own line, a long value
    (pens) given again in pieces under 480 characters (LIBRARY.md); the
-   options the Library has (photos only once it takes it) */
+   options the Library has (translate never: the Library doesn't translate) */
 static char vline[16][500];
 
 static int variant_lines(char *buf, int n, const char **line, int most)
 {
 	static const char *const pg[] = { NULL, "none", "mono", "colouronly", "colour" };
-	static const char *const ok[] = { "pages", "pictures", "page_width", "picture_width", "double", "pens", "column",
-					  "aspect", "thumbs", "keep" };
+	static const char *const ok[] = { "pages", "photos", "pictures", "page_width", "picture_width", "double", "pens",
+					  "column", "aspect", "thumbs", "keep" };
 	PGOPT o;
 	char *p, *e;
 	int k = 0, i;
 
 	memset(&o, 0, sizeof o);
 	o.pages = c_pages > GWP_AUTO && c_pages <= GWP_BOTH ? pg[c_pages] : planes >= 4 ? "colouronly" : "mono";
+	o.photos = c_photos ? "jpeg" : "indexed";	/* (the Library takes it since AERA-Gateway 1.70) */
 	o.pictures = "screen";
 	o.page_w = sz_page;
 	o.pic_w = sz_pic;
