@@ -5,9 +5,9 @@ opened and saved from the Atari through the family's file dialog (decided
 1 Dec 2026). EPDF uses it first. This is its protocol, reviewed by EFTP's
 session (eftpgate's protocol is EFTP's) and built: the Pi side in AERA-Gateway
 1.70 (photos 1.71), the Atari side in EPDF 2.52 (the Library as a place in the
-file dialog). The Library window (option B) is not built: its screens are
-with the owner. Word documents (.doc, .docx; decided 3 Dec 2026) come after
-2.55: see "A file that isn't a PDF".
+file dialog). After 2.55 come the Library window (option B: its screens
+decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
+.docx; decided 3 Dec 2026: see "A file that isn't a PDF").
 
 ## What it keeps
 
