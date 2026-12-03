@@ -91,6 +91,13 @@ def main():
         make_pdf(os.path.join(w, "plain.pdf"), book(3))
         subprocess.run(["qpdf", "--encrypt", "--user-password=" + PASSWORD, "--owner-password=o", "--bits=256", "--",
                         os.path.join(w, "plain.pdf"), os.path.join(root, "Manuals", "Secret.pdf")], check=True)
+    # a photo (decided 3 Dec 2026: a JPEG opens from the Library; AERA-Gateway 1.71's AERA.kind=picture),
+    # stored on its side with EXIF orientation 6: the Pi's one-page PDF shows it upright
+    sys.path.insert(0, HERE)
+    import jpg2pdf
+    im = jpg2pdf.upright(240, 160)
+    im.transpose(jpg2pdf.STORE[6]).save(os.path.join(root, "Manuals", "Photo.jpg"), quality=90,
+                                        exif=jpg2pdf.exif_with(6))
     # (the Pi takes a file once it has held still 5 s: these were made long ago)
     for d, _, fs in os.walk(root):
         for n in fs:
@@ -210,6 +217,29 @@ def main():
             glog = open(os.path.join(w, "eftpgate.log"), "rb").read()
             check(PASSWORD.encode() not in glog and base64.b64encode(PASSWORD.encode()) not in glog,
                   "nor in eftpgate's")
+        # the photo: listed with its id and 1 page, made a one-page PDF in the variant (the picture upright:
+        # wider than tall, its corners where they belong), and never stored over (553: a picture)
+        out = run("list /Manuals 0 0\n"
+                  "variant pages=mono&pictures=screen&page_width=640&picture_width=640\n"
+                  "fetch\t/Manuals/Photo.jpg\t0\n" + "copy %s\n" % os.path.join(w, "photo.pdf"))
+        print("\n".join(out))
+        ph = [l for l in out if l.startswith("E Photo.jpg|0|")]
+        check(ph and ph[0].split("|")[2] != "0" and ph[0].split("|")[4] == "1", "Photo.jpg: its id, 1 page (%s)" % ph)
+        f = [l for l in out if l.startswith("fetch ")]
+        check(f and f[0].startswith("fetch 1 "), "the photo made a PDF and fetched (%s)" % f[:1])
+        if f and f[0].startswith("fetch 1 ") and os.path.exists(os.path.join(w, "photo.pdf")):
+            pp = os.path.join(w, "photo.pdf")
+            check(pages_of(pp) == 1, "... one page (%d)" % pages_of(pp))
+            if shutil.which("qpdf"):
+                c, (pw_, ph_) = jpg2pdf.picture_of(pp)
+                check(c is not None and pw_ > ph_ and all(jpg2pdf.near(c[k], jpg2pdf.CORNERS[k]) for k in c),
+                      "... upright: %dx%d, corners %s" % (pw_, ph_, c))
+        if ph:
+            out = run("store\t%s\t/Manuals/Photo.jpg\t%s\n" % (new, ph[0].split("|")[3]))
+            s2 = [l for l in out if l.startswith("store ")]
+            check(s2 and not s2[0].startswith("store 1 "), "a PDF stored over the photo: refused (%s)" % s2[:1])
+            check(open(os.path.join(root, "Manuals", "Photo.jpg"), "rb").read()[:3] == b"\xff\xd8\xff",
+                  "... the photo as it was")
         # dropped in by other means (the Samba share, decided 2 Dec 2026): found within a minute, its
         # copying waited out; a rename keeps its id
         drop = os.path.join(root, "Manuals", "Dropped in.pdf")
