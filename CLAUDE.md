@@ -820,6 +820,15 @@ at first. This section is kept up to date: the build, the tests, what a release 
   Settings chapter with a part for each page (General, Optimisation, Gateway, EConvert's Settings,
   EPDF.INF); the rigs click two rows higher (gwsettings, econv_settings, translate_view). raster.c's
   APAD skips a pad of 0 with .if (EConvert's code byte for byte the same, no assembler warning).
+  2.54 (3 Dec 2026; the hub's go on 19ea9302b, its family check on Falcon:256 NVDI with five
+  accessories, two boots): the Settings standard and the Window menu above; pads against v2.53 (new
+  EP_PAD_A_STR for the merged strings, kept by -u ep_pad_a_str; EP_PAD_Z_RO, EP_PAD_A_DATA). The gate:
+  the six and gwsettings, econv_settings, translate_view, logfile, multiwin, files; three pairs within
+  a tick. Known: a PDF 2.0 file ("%PDF-2.0") is "not a PDF file" (pdfdoc.c took only "%PDF-1."; the
+  Library's aerapdf the same), fixed in 2.55 with tests/pdf20.py. Next, 2.55 (the hub): that fix,
+  EConvert's dialogs on filepick (filepick_folder, common 1c20f56, -DFP_FOLDERS -DFP_PLACES, the
+  Library), the Library's Hebrew (src/libname.c: names in reading order, Find's words in UTF-8;
+  build/test_libname).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
