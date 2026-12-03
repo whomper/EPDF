@@ -110,13 +110,18 @@ def main():
         protect(src, pdf, "סוד café", "o", ["--bits=256"], False)
         rc, out, err = read(pdf, "סוד café", 2)
         check(rc == 0 and out == plain, "a UTF-8 password (Hebrew and an accent)")
-        # an accented password on RC4 128 (revision 3: Latin-1 bytes)
+        # an accented password on revisions 2-4 (Latin-1 bytes), the user's and
+        # the owner's: UTF-8 given, Latin-1 tried
         weak = os.path.join(w, "weak.pdf")
-        subprocess.run(["qpdf", "--allow-weak-crypto", "--password-mode=bytes", "--encrypt",
-                        b"--user-password=caf\xe9", "--owner-password=o", "--bits=128", "--use-aes=n", "--",
-                        src, weak], check=True, capture_output=True)
-        rc, out, err = read(weak, "caf\u00e9", 2)
-        check(rc == 0 and out == plain, "an accented password on RC4 128: UTF-8 given, Latin-1 tried")
+        for name, opts in (("RC4 40", ["--bits=40"]), ("RC4 128", ["--bits=128", "--use-aes=n"]),
+                           ("AES-128", ["--bits=128", "--use-aes=y"])):
+            subprocess.run(["qpdf", "--allow-weak-crypto", "--password-mode=bytes", "--encrypt",
+                            b"--user-password=caf\xe9", b"--owner-password=\xe9t\xe9"] + opts + ["--",
+                            src, weak], check=True, capture_output=True)
+            for pw, who in (("caf\u00e9", "user's"), ("\u00e9t\u00e9", "owner's")):
+                rc, out, err = read(weak, pw, 2)
+                check(rc == 0 and out == plain, "an accented password on %s, the %s: UTF-8 given, Latin-1 tried"
+                      % (name, who))
         # pdftext --index (the Library's index on the Pi): exit 5 for a PDF
         # that needs a password, so it is marked AERA.locked=1
         pdf = os.path.join(w, "e.pdf")
