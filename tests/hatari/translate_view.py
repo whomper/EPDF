@@ -109,7 +109,7 @@ def settings_while_translating(r):
 
     def into(x, y):
         n = r.console().count("EPDF languages ")
-        r.click(x + 31 * 8 + 20, y + 4 * rh + rh)  # (Translate into's button: the page's column 15, its first row, since 30 Nov 2026; the list 14 wide since 2 Dec)
+        r.click(x + 32 * 8 + 20, y + 4 * rh + rh)  # (Translate into's button: the page's column 15, its first row, since 30 Nov 2026; the list 15 wide since 3 Dec)
         e = time.time() + 30
         while time.time() < e and r.console().count("EPDF languages ") <= n:
             time.sleep(0.5)
