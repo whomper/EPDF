@@ -12,12 +12,13 @@ comes with it, prepares PDFs so that EPDF opens them fast.
 
 **Highlights**
 
-- **Every page's text on any Atari, down to a 1 MB ST**, wrapped to the window, pictures in place.
+- **Every page's text on any Atari, down to a 1 MB ST**, wrapped to the window, pictures in place;
+  several documents at once, password-protected ones too.
 - **Fast on the stock machines, and Atari through and through:** iconify, drag and drop, AV, help.
 - **The pages as printed on a TT or Falcon**, in 16 or 256 colours, a 200 % zoom and a page strip.
 - **JPEG 2000 and JBIG2 scans**, such as archive.org's books.
-- **Printing** through NVDI or another GDOS.
-- **Page editing:** insert a PDF, delete pages, save.
+- **Printing and page editing:** print through NVDI or another GDOS; insert a PDF, delete pages, save.
+- **The Library** on a Raspberry Pi: your PDFs in one place, opened and saved from the file dialog.
 - **EConvert:** PDFs, whole folders or a JPEG photo made into PDFs ready for the Atari.
 - **The Gateway** on a Raspberry Pi: a PDF converted while you read it, or translated.
 - **Hebrew** and other right-to-left text; find, select and copy.

@@ -32,7 +32,17 @@ The README's highlights, each in more detail. How to use them is in the user gui
 - **The Gateway** (AERA-Gateway on a Raspberry Pi): with Options > Open on the Gateway, a PDF is
   converted there while you read it; File > Save Optimised... keeps the converted copy. View >
   Translate shows the text in another language, through the Gateway's translation service.
+- **The Library** (AERA-Gateway on a Raspberry Pi): one copy of each document, kept on the Pi. It is a
+  place in File > Open... and Save as..., beside the drives, with its folders, a search of titles and
+  text, and sorting by name or date. A document is fetched made for the Atari that opens it; Save as...
+  stores the original, and an edited one's pages go back as a page list. Long names go in through the
+  Pi's network folder.
 - **Hebrew** and other right-to-left text, find, select and copy to the clipboard.
-- **Encrypted PDFs** with an empty user password: RC4 and AES, up to AES-256.
+- **Password-protected PDFs:** EPDF asks for the password and remembers it until it quits, never
+  writing it anywhere; RC4 and AES, up to AES-256. The author's restrictions are kept: Copy and Print
+  are greyed where the PDF forbids them, and its pages can't be edited. EConvert and the Gateway warn
+  first that the optimised copy won't need the password.
+- **Several documents at once,** each in its own window: File > Close window ^U, Next window ^W, and
+  the Window menu.
 - **The FireBee:** `epdf-x.y-firebee.zip` holds the same files built for its ColdFire; a program
   started on the other kind of machine says which package to install.

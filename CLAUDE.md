@@ -791,6 +791,17 @@ at first. This section is kept up to date: the build, the tests, what a release 
   and the Library make a PDF), Gateway (the address and port, Secure before); EConvert General and
   Gateway; the list 14 wide for "Optimisation"; settings_crowded logged ("settings-crowded 0");
   gwsettings.py and econv_settings.py compare each page after the fullest with it opened fresh.
+  A menu item's tick is its tree's own CHECKED bit (epdf.c's menu_tick, menu_tick_cmd), as menu_states'
+  DISABLED: each menu_icheck was 1.6 ms of a Falcon-4's start under TOS 4.04 and about 15 on an ST
+  (Falcon-4:16's start 245 -> 240 against 2.51's 235; ST:mono 685 -> 654). An edited Library document
+  saved under a new name is built on the Pi (SITE EDIT with L lines). 2.52 went out on 2 Dec 2026 (the
+  hub's go on 168f5443d: its family check on Falcon:256 NVDI with five accessories, two boots, "free-kb
+  55447 64 10"): the Library (option A, the file dialog's place; AERA-Gateway 1.70 follows it), passwords,
+  several documents, the Settings standard; the README cut to ten highlights (docs/FEATURES.md,
+  INSTALL.md, BUILDING.md). Resident 675,112 (2.51: 651,404); under NVDI on Falcon-4:256 alone "free-kb
+  1471 554 32". Left out (told to the hub): option B, the Library window (screens to the owner first);
+  ST-1 with the bigger accessories (as 2.43-2.51: #98 or more of EPDF.PRG in overlays, the next body of
+  work). prepared.py opens its second document through the family's dialog (the name, ^A, Return).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

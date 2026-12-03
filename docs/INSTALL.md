@@ -12,7 +12,7 @@ Each zip holds:
 | File | What it is |
 |---|---|
 | `EPDF.PRG` | the program, for every ST, STE, TT and Falcon |
-| `EPDFEDIT.OVL`, `EPDFNET.OVL` | printing and page editing, and the Gateway and translation: loaded from beside `EPDF.PRG` only when you use them |
+| `EPDFEDIT.OVL`, `EPDFNET.OVL`, `EPDFLIB.OVL` | printing and page editing, the Gateway and translation, and the Library: loaded from beside `EPDF.PRG` only when you use them |
 | `RENDER.OVL` | the pages' drawing on a TT or Falcon (View > Pages, zoom), loaded only on a 68020 or better |
 | `EPDF.HYP`, `EPDF.REF` | the guide, for EHypView or ST-Guide |
 | `NOTICES.TXT` | the licences of the parts EPDF is made with |
@@ -22,7 +22,7 @@ Each zip holds:
 | `icons/ECONVERT.RSC`, `ECONVERT.ICN`, `ECONVMK.ICN` | EConvert's desktop icon (`ECONVNV.RSC` for NVDI with its own palette) |
 | `econvert/` | EConvert, which prepares PDFs for EPDF on a Falcon or a TT: `ECONVERT.PRG` and the fonts it draws with (`fonts/`) |
 
-1. Copy `EPDF.PRG`, `EPDFEDIT.OVL` and `EPDFNET.OVL` into a folder of their own, such as `C:\EPDF\`.
+1. Copy `EPDF.PRG`, `EPDFEDIT.OVL`, `EPDFNET.OVL` and `EPDFLIB.OVL` into a folder of their own, such as `C:\EPDF\`.
    EPDF keeps `EPDF.INF` (its settings),
    `EPDF.TXC` (the text of the document open, while it is) and any `CRASH.LOG` beside itself.
 2. On a TT or Falcon, put `RENDER.OVL` beside `EPDF.PRG`, and the fonts from `econvert/fonts`
