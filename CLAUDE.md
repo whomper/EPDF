@@ -812,6 +812,11 @@ at first. This section is kept up to date: the build, the tests, what a release 
   opened in 180 s, as 2.52. AERA-Gateway 1.70 takes pdf/ at 2.53. Next: the 3 Dec Settings standard
   (AERA-Atari 980d6ab, common 1483590: no page heading or line, no explanations, Write a log in the
   Options menu only), then option B's mock-ups.
+  The 3 Dec Settings standard on main (common 1da444052): pages from row 2 with no heading, the
+  dialog 14 rows (gatedlg.c's d.height), Write a log only in Options (EPDF and EConvert), the guide's
+  Settings chapter with a part for each page (General, Optimisation, Gateway, EConvert's Settings,
+  EPDF.INF); the rigs click two rows higher (gwsettings, econv_settings, translate_view). raster.c's
+  APAD skips a pad of 0 with .if (EConvert's code byte for byte the same, no assembler warning).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

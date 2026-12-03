@@ -111,8 +111,8 @@ static int job_running(void);	/* a copy, a search or the Gateway's conversion (D
 #define END_MCTRL 2
 #endif
 
-/* the log (the guidelines' 6.5, D8: Options > Write a log and Settings'
-   tick, LOG= off at first; decided 22 Nov 2026): epdf.log beside EPDF.PRG,
+/* the log (the guidelines' 6.5, D8: Options > Write a log only since 3 Dec
+   2026, LOG= off at first; decided 22 Nov 2026): epdf.log beside EPDF.PRG,
    through common's conn.c (each line written at once, the file closed a
    second after, 256 KB rolling to epdf.old) */
 static int log_on;
@@ -265,7 +265,7 @@ static void setting(const char *name, const char *value, const char *note)
 	settings_write();
 }
 
-/* Options > Write a log, or Settings' tick: on or off, kept in LOG= */
+/* Options > Write a log: on or off, kept in LOG= */
 static void log_tick(int on)
 {
 	if (on) {
@@ -2667,7 +2667,6 @@ static int settings_dialog(void)
 	tr_stop();
 
 	snprintf(to, sizeof to, "%s", tr_to());
-	settings_log = (short)log_on;
 	settings_fsel = filepick_system;
 	if (!gate_dialog_tr(gate_host, (int)sizeof gate_host, &gate_port, to, (int)sizeof to, lang_name(to),
 			    pick_language, languages_dialog, &gwc))
@@ -2688,8 +2687,6 @@ static int settings_dialog(void)
 		GW_SET("GWKEEPORIG", gwc.keep ? "1" : "0", "0", "1: Open on the Gateway's copies keep each original page (sharp zoom without the original)");
 #undef GW_SET
 	}
-	if (settings_log != log_on)
-		log_tick(settings_log);
 	if (settings_fsel != filepick_system) {	/* (a key once it is changed, 6.1) */
 		filepick_system = settings_fsel;
 		setting("SYSFSEL", filepick_system ? "1" : "0", "1: File > Save Optimised... through the system's file selector");

@@ -112,13 +112,13 @@ def run(work, machine):
         time.sleep(2)
         r.still()
         r.shot("gateway-page")
-        # Whole pages' pop-up: the page from column 17 (the list 15 wide since 3 Dec 2026: "Optimisation" whole), its first row on row 4,
+        # Whole pages' pop-up: the page from column 17 (the list 15 wide since 3 Dec 2026: "Optimisation" whole), its first row on row 2 (no heading since 3 Dec),
         # the button at the page's column 15
-        r.click(x + (17 + 15 + 6) * ch, y + 4 * rh + rh // 2)
+        r.click(x + (17 + 15 + 6) * ch, y + 2 * rh + rh // 2)
         time.sleep(2)
         r.shot("pages-popup")
         # Mono and colour, the fifth row (rows of 18 pixels, Automatic over the button)
-        r.click(x + (17 + 15 + 6) * ch, y + 4 * rh + rh // 2 + 4 * 18)
+        r.click(x + (17 + 15 + 6) * ch, y + 2 * rh + rh // 2 + 4 * 18)
         time.sleep(1.5)
         r.still()
         r.shot("chosen")

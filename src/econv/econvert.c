@@ -2167,7 +2167,7 @@ static const MBAR_ITEM help_items[] = { { "EConvert help", "Help", CMD_GUIDE }, 
 static const MBAR_TITLE titles[] = { { " EConvert ", desk_items }, { " File ", file_items }, { " Options ", options_items },
 				     { " Help ", help_items }, { NULL, NULL } };
 
-/* Options > Write a log, or Settings' tick: on or off, kept in LOG= */
+/* Options > Write a log: on or off, kept in LOG= */
 static void log_tick(int on)
 {
 	if (on) {
@@ -2189,11 +2189,8 @@ static int settings_dialog(void)
 
 	if (working)
 		return 0;
-	settings_log = (short)log_on;
 	if (!gate_dialog_conv(gate_host, (int)sizeof gate_host, &gate_port, &previews_set, &optimise_set, &keep_set))
 		return 0;
-	if (settings_log != log_on)
-		log_tick(settings_log);
 	setting("PREVIEWS", previews_set ? "1" : "0", "1: each page carries a small picture of itself, for EPDF's page strip");
 	setting("KEEPORIG", keep_set ? "1" : "0", "1: each page keeps its original: EPDF zooms it sharp without the original; bigger files");
 	setting("OPTIMISE", optimise_set ? "display" : "size", "display: pictures made for this screen's colours too (bigger files); size: as small as can be");

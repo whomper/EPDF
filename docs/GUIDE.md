@@ -143,6 +143,57 @@ The Control keys work even when EPDF was busy as you pressed them.
 
 ## Settings
 
+**Options > Settings...** (^,) has three pages: choose one in the list at its left. **OK** keeps
+what you changed; **Cancel** (or Esc, or Undo) puts every value back.
+
+### General
+
+- **Translate into:** the language View > Translate translates into. The button shows the
+  languages the Gateway has installed: choose one (see [Translating](#translating)).
+- **Languages...:** every language the Gateway offers, with its size; it installs or removes them
+  (the Gateway does it in the background; the status bar follows it).
+- **Use the system file selector** (off at first): ticked, **File > Save Optimised...** asks with
+  the system's file selector instead of EPDF's own save dialog.
+
+### Optimisation
+
+How the Gateway converts a PDF you open with **Options > Open on the Gateway**, or one the Library
+makes for this Atari, with EConvert's choices:
+
+- **Whole pages:** Automatic (at first: in colour on a screen of 16 colours or more, else in black
+  and white), None, Mono, Colour, or Mono and colour.
+- **Photos:** 256 colours (fast on every Atari) or JPEG (smaller files, slow to show on an ST).
+- **Optimise for:** Faster display (at first: the pictures made for this screen) or Smaller files.
+- **Page previews:** With the page strip (at first: while View > Page strip is shown), Always or
+  Never.
+- **Keep the original pages** (off at first): the converted PDF also carries each page as it was,
+  so EPDF draws a page sharp and zoomed when the original PDF is gone. The files are bigger.
+
+### Gateway
+
+- **Gateway** and **Port:** the Gateway's address and port (8380): see [The Gateway](#the-gateway).
+  A port outside 1 to 65535 is refused, with the cursor left in it.
+
+### EConvert's Settings
+
+EConvert's **Options > Settings...** (^,) has two pages:
+
+- **General: Optimise for:** **Faster display** (at first) makes each picture ready for the screen
+  it is converted on, or, on the Gateway, for EPDF's screen: EPDF then copies it as it is instead
+  of fitting its colours each time it is shown (the pictures in about a third of the time on a
+  Falcon in 256 colours). The files are bigger, and they open anywhere: on another screen EPDF
+  shows the pictures as before. **Smaller files** leaves that copy out.
+- **General: Page previews** (off at first): each converted page also carries a small picture of
+  itself, which EPDF's **View > Page strip** shows. Converting on a Falcon, it takes about two
+  seconds more a page; on the Gateway hardly any.
+- **General: Keep the original pages** (off at first): the converted PDF also carries each page as
+  it was, so EPDF still draws a page sharp and zoomed when the original PDF is gone. The files are
+  bigger.
+- **Gateway:** the Gateway's address and port; until you set them, EPDF's, from `EPDF.INF` in the
+  folder above.
+
+### EPDF.INF
+
 EPDF keeps its settings in `EPDF.INF` beside `EPDF.PRG`, and writes it as soon as you change one.
 Each setting has a note above it in the file:
 
@@ -160,8 +211,7 @@ A line EPDF doesn't know is kept as it is.
 
 ## The log
 
-When something doesn't work as it should, tick **Options > Write a log** (or Write a log on
-Settings' General page) and do it again. EPDF then writes what it does to `EPDF.LOG` beside
+When something doesn't work as it should, tick **Options > Write a log** and do it again. EPDF then writes what it does to `EPDF.LOG` beside
 `EPDF.PRG`: a line for each step, with the time, such as the document opened, each page read, a
 picture refused memory, a connection to the Gateway, and each page printed, with what went to the
 printer. Send that file with your report. The log keeps its last 256 to 512 KB: an older part is
@@ -174,7 +224,8 @@ The Gateway (AERA-Gateway, on a Raspberry Pi at home) can convert PDFs for EPDF 
 an Atari can, and for every Atari, an ST included. On the Raspberry Pi, `sudo aera-gateway install
 pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-Net.
 
-- **Options > Settings...** (^,), **Gateway**: the Gateway's address and port (8380).
+- **Options > Settings...** (^,), **Gateway**: the Gateway's address and port (8380; see
+  [Settings](#settings)).
 - **Options > Open on the Gateway:** ticked, a PDF you open that isn't converted yet is shown as it
   is, while the Gateway converts it; the status bar says "Converting on the Gateway" (or "Waiting
   for the Gateway", while it converts another Atari's), and when the converted PDF has come, EPDF
@@ -182,12 +233,8 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
   only: a page without colour comes in black and white). Nothing is written beside the PDF: the converted PDF
   is kept only while it is open (beside `EPDF.PRG`); **File > Save Optimised...** keeps it where
   you choose. Esc stops it.
-- **Options > Settings...**, **Optimisation**: how the Gateway converts a PDF you open, with EConvert's
-  choices. **Whole pages:** Automatic (at first: in colour on a screen of 16 colours or more, else
-  in black and white), None, Mono, Colour, or Mono and colour. **Photos:** 256 colours or JPEG.
-  **Optimise for:** Faster display (at first) or Smaller files. **Page previews:** With the page
-  strip (at first: while View > Page strip is shown), Always or Never. **Keep the original pages** (off at
-  first): see EConvert's, below.
+- **Options > Settings...**, **Optimisation**: how the Gateway converts a PDF you open (see
+  [Settings](#settings)).
 
 ## Printing
 
@@ -210,9 +257,8 @@ the GDOS's default printer prints every page.
 EPDF translates the text view through the Gateway's translation service (translategate, on the
 Raspberry Pi with AERA-Gateway: `sudo aera-gateway install translate`).
 
-- **Options > Settings...** (^,), **General**: **Translate into** shows the languages the Gateway has installed:
-  choose one. **Languages...** shows every language the Gateway offers, with its size, and
-  installs or removes them (the Gateway does it in the background; the status bar follows it).
+- **Options > Settings...** (^,), **General**: **Translate into**, the language, and
+  **Languages...**, the Gateway's languages (see [Settings](#settings)).
 - **View > Translate**: ticked, each page's text is shown translated, the page in view first, then
   the pages after it; a page shows as it is until its translation has come, and its line then says
   where it came from ("Page 3 · from English"). Untick it for the pages as they are; tick it again
@@ -258,18 +304,8 @@ Atari, an ST too, it can have the Gateway convert them instead.
   text view shows the translation with View > Translate. On This Atari only the text goes to the
   Gateway; on the Gateway it translates while it converts. A converted PDF remembers where its
   original was, so EPDF can draw its pages sharp and zoomed from it.
-- **Optimise for** (**Options > Settings...**, General): **Faster display** (at first) makes each
-  picture ready for the screen it is converted on, or, on the Gateway, for EPDF's screen: EPDF
-  then copies it as it is instead of fitting its colours each time it is shown (the pictures in
-  about a third of the time on a Falcon in 256 colours). The files are bigger, and
-  they open anywhere: on another screen EPDF shows the pictures as before. **Smaller files**
-  leaves that copy out.
-- **Page previews** (**Options > Settings...**, General; off at first): each converted page also
-  carries a small picture of itself, which EPDF's **View > Page strip** shows. Converting on a
-  Falcon, it takes about two seconds more a page; on the Gateway hardly any.
-- **Keep the original pages** (**Options > Settings...**, General; off at first): the converted
-  PDF also carries each page as it was, so EPDF still draws a page sharp and zoomed when the
-  original PDF is gone. The files are bigger.
+- **Optimise for**, **Page previews** and **Keep the original pages** are in **Options >
+  Settings...** (^,), General: see [EConvert's Settings](#settings).
 - **Convert** (Return, ^R) works through the batch. Two bars show the file and the whole batch,
   each with how far it has got and about how long is left. **Stop** (Esc) stops at once; the file
   under way is left out, the ones done stay.
