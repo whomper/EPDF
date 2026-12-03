@@ -337,7 +337,7 @@ EC_PB_PAD ?= 100
 build/m68030/ecdlpad.o: FT_PAD = -DFT_PAD_NAME=ec_dl_pad -DFT_PAD_TEXT=$(EC_DL_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_DL_PAD ?= 226
 build/m68030/ecstpad.o: FT_PAD = -DFT_PAD_NAME=ec_st_pad -DFT_PAD_TEXT=$(EC_ST_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_ST_PAD ?= 136
+EC_ST_PAD ?= 198
 # and after its text.o (AERA-Atari f553f93, 19 Nov 2026: no Line-A on a
 # FireBee; text.c, offdraw.c and aboutbox.c grew), against 2.39
 build/m68030/ectxpad.o: FT_PAD = -DFT_PAD_NAME=ec_tx_pad -DFT_PAD_TEXT=$(EC_TX_PAD) -DFT_PAD_RO=$(EC_TX_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_TX_PAD_DATA)
@@ -354,7 +354,7 @@ EC_CV_PAD_BSS ?= 0
 # the heap zones), so gem.o and crash.o, and tos.o on, keep their places
 build/m68030/ececpad.o: FT_PAD = -DFT_PAD_NAME=ec_ec_pad -DFT_PAD_TEXT=$(EC_EC_PAD) -DFT_PAD_RO=$(EC_EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_EC_PAD_DATA) -DFT_PAD_BSS=$(EC_EC_PAD_BSS)
 build/m68030/eclcpad.o: FT_PAD = -DFT_PAD_NAME=ec_lc_pad -DFT_PAD_TEXT=$(EC_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_LC_PAD_BSS)
-EC_EC_PAD ?= 100
+EC_EC_PAD ?= 184
 EC_EC_PAD_RO ?= 24
 EC_EC_PAD_DATA ?= 248
 EC_EC_PAD_BSS ?= 184
@@ -386,7 +386,7 @@ RV_GIF_PAD_STR ?= 246
 build/m68030/cspad.o: FT_PAD = -DFT_PAD_NAME=cs_cv_pad -DFT_PAD_TEXT=$(CS_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 CS_PAD ?= 178
 build/m68030/ecpad.o: FT_PAD = -DFT_PAD_NAME=ec_cv_pad -DFT_PAD_TEXT=$(EC_PAD) -DFT_PAD_RO=$(EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_PAD_BSS)
-EC_PAD ?= 196
+EC_PAD ?= 4
 EC_PAD_RO ?= 130
 EC_PAD_BSS ?= 174
 # CONVTEST.PRG's own, after common's nf.o: its converter code where 2.30 had it
@@ -932,8 +932,8 @@ build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X
 EP_PAD_A ?= 108
 EP_PAD_A_RO ?= 92
 EP_PAD_A_DATA ?= 188
-EP_PAD_B ?= 96
-EP_PAD_C ?= 92
+EP_PAD_B ?= 154
+EP_PAD_C ?= 158
 EP_PAD_D ?= 136
 EP_PAD_E ?= 206
 EP_PAD_E_DATA ?= 234
@@ -952,7 +952,7 @@ EP_PAD_N ?= 0
 EP_PAD_O ?= 130
 EP_PAD_P ?= 72
 EP_PAD_Q ?= 192
-EP_PAD_R ?= 64
+EP_PAD_R ?= 144
 EP_PAD_R_RO ?= 184
 EP_PAD_S ?= 52
 EP_PAD_S_RO ?= 42
