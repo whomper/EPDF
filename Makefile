@@ -89,6 +89,9 @@ build/test_pens: tests/test_pens.c src/rovl/pens.c src/rovl/penssoft.c src/rovl/
 # the Gateway's progress by time (src/pgshare.c, pigate.c's) on made-up exchanges
 build/test_pgshare: tests/pgshare.c src/pgshare.c src/pgshare.h | build
 	$(CC) $(HCFLAGS) -Isrc -fsanitize=address,undefined -o $@ tests/pgshare.c src/pgshare.c
+# the Library's names and words (src/libname.c): Hebrew names in the order they read, typed words to UTF-8
+build/test_libname: tests/libname.c src/libname.c src/libname.h common/src/charset.c common/src/bidi.c | build
+	$(CC) $(HCFLAGS) -Isrc -Icommon/src -fsanitize=address,undefined -o $@ tests/libname.c src/libname.c common/src/charset.c common/src/bidi.c
 
 build/test_ccitt: tests/test_ccitt.c src/ccitt.c src/ccitt.h src/ccitt_tab.h | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -o $@ tests/test_ccitt.c src/ccitt.c
@@ -136,9 +139,10 @@ fuzz: build/fuzz_jpx build/fuzz_jbig2
 build/jb2dec: tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c src/jbig2.h src/mq.h src/ccitt.h | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -o $@ tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c
 
-test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
+test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/test_libname build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
 	build/test_xe
 	build/test_pgshare
+	build/test_libname
 	build/test_pens
 	build/test_trpara
 	python3 tests/convtext.py
@@ -758,7 +762,7 @@ GEM_SRC = src/gem/epdf.c src/gem/doc.c src/gem/rdraw.c common/src/ovl.c src/gem/
           src/gem/trview.c src/view/trpara.c common/src/translate.c common/ui/langs.c common/ui/panebar.c common/ui/settings.c common/ui/dlgbuild.c \
           common/ui/scrpens.c src/gem/prjob.c common/ui/print.c common/ui/filepick.c common/src/dirlist.c common/ui/fsel.c \
           src/gem/edjob.c src/pdfcopy.c src/pdfsave.c src/gem/epovl.c src/gem/epdoc.c common/ui/winset.c common/ui/askpass.c common/ui/eye.c \
-          src/gem/libcli.c common/src/repo.c common/src/ftp.c common/src/ctime.c
+          src/gem/libcli.c src/libname.c common/src/repo.c common/src/ftp.c common/src/ctime.c
 GEM_OBJ = $(patsubst %.c,build/m68000/%.o,$(GEM_SRC)) build/m68000/version.o build/m68000/sting_s.o
 build/m68000/sting_s.o: common/atari/sting.S | build/m68000
 	$(XCC) -m68000 -c -o $@ $<
@@ -824,7 +828,7 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 # epdflib.ovl (the Library, decided 1 Dec 2026; docs/LIBRARY.md): EPDF's side and common's client, loaded
 # into TT RAM where there is some (epovl.c's pf_ovl_alloc). pigate.o's option builder (pg_query) is in it
 # too, as in epdfnet.ovl: the variant is the Gateway's options
-EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o)
+EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o)
 EP_OVL_ABI := $(shell cat VERSION $(sort $(HDRS)) | cksum | cut -d' ' -f1)UL
 EP_OVL_CPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68000/src/gem/epovl.o: XFLAGS += -DEP_OVL_ABI=$(EP_OVL_ABI)

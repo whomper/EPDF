@@ -33,6 +33,7 @@
 #include "epdf.h"
 #include "gatedlg.h"
 #include "libcli.h"
+#include "libname.h"
 
 void log_event(const char *what, const char *a, const char *b);	/* (epdf.c's) */
 
@@ -51,7 +52,7 @@ static unsigned short port = 2121;
 /* the request on the job's stack */
 enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE, Q_EDIT, Q_COPY };
 static int q, q_done, q_rc, q_kind;
-static char q_path[400], q_words[FP_NAMEW + 1], q_local[256], q_kept[24], q_err[200];
+static char q_path[400], q_words[3 * FP_NAMEW + 1], q_local[256], q_kept[24], q_err[200];
 static int q_from;
 static long q_total, q_id, q_ver, q_base;
 static DLIST *q_dl;
@@ -409,7 +410,7 @@ static int p_find(const char *dir, const char *words, int from, DLIST *d, long *
 {
 	char b[48];
 	lib_path(dir, q_path, sizeof q_path, 0);
-	snprintf(q_words, sizeof q_words, "%s", words);
+	lib_typed(words, q_words, sizeof q_words);
 	q_from = from;
 	q_dl = d;
 	if (run(Q_FIND) != 1) {
@@ -421,28 +422,6 @@ static int p_find(const char *dir, const char *words, int from, DLIST *d, long *
 	snprintf(b, sizeof b, "%d of %ld from %d", d->n, q_total, from);
 	log_event("library-find", q_path, b);
 	return 0;
-}
-
-/* a name as the system font draws it: the Atari's character for each one it has, '_' for the rest */
-static void p_shown(const char *name, char *out, int n)
-{
-	const unsigned char *s = (const unsigned char *)name;
-	int k = 0;
-	while (*s && k < n - 1) {
-		unsigned long u = *s++;
-		int more = u >= 0xf0 ? 3 : u >= 0xe0 ? 2 : u >= 0xc0 ? 1 : 0;
-		char a[4];
-		if (u >= 0x80) {
-			u &= more == 3 ? 0x07 : more == 2 ? 0x0f : 0x1f;
-			while (more-- > 0 && (*s & 0xc0) == 0x80)
-				u = u << 6 | (*s++ & 0x3f);
-		}
-		if (uni_to_atari(u, a) == 1 && (unsigned char)a[0] >= 32)
-			out[k++] = a[0];
-		else
-			out[k++] = '_';
-	}
-	out[k] = 0;
 }
 
 static const char *p_note(void)
@@ -458,7 +437,7 @@ static const char *p_propose(void)
 static const FP_PLACE place = {
 	"Library", "Lib", PREFIX, "Find", "%ld found, best first. Esc: back to %s",
 	"\\/:*?\"<>|", "[1][A name in the Library can't|have \\ / : * ? \" < or >.][ OK ]",
-	p_ready, p_list, p_find, p_shown, p_note, p_propose
+	p_ready, p_list, p_find, lib_name_shown, p_note, p_propose
 };
 
 /* ---- EPDF's calls ---- */
@@ -642,7 +621,7 @@ void lib_title(const char *path, char *out, int n)
 	k = strlen(t);
 	if (k > 4 && !strcasecmp(t + k - 4, ".pdf"))
 		t[k - 4] = 0;
-	p_shown(t, out, n);
+	lib_name_shown(t, out, n);
 }
 
 void lib_close(void)
