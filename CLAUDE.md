@@ -802,6 +802,16 @@ at first. This section is kept up to date: the build, the tests, what a release 
   1471 554 32". Left out (told to the hub): option B, the Library window (screens to the owner first);
   ST-1 with the bigger accessories (as 2.43-2.51: #98 or more of EPDF.PRG in overlays, the next body of
   work). prepared.py opens its second document through the family's dialog (the name, ^A, Return).
+  2.53 (3 Dec 2026; the hub's go on 1afb13707, its family check with five accessories under NVDI, two
+  boots): an Encrypt's /P written unsigned (4294967292 for -4) read as its 32 bits (pdfobj.c's
+  lex_number saturated past 2^31: R2-R4 PDFs with nothing restricted, from pypdf and others, asked for
+  a password they then refused; tests/password.py); Settings' list 15 wide for EPDF's three pages
+  (two spaces and the name in a box of list_w - 1 cells: "Optimisatio"; EConvert's two keep 14).
+  Pads put back against v2.52 (EP_PAD_B, EP_PAD_C, EC_CV_PAD, EC_PIC_PAD, RV_PIC_PAD). The pairs
+  within a tick (ST:mono's Copy one 5 ms step, accepted). Known: on ST-1 manual-stinternals-text isn't
+  opened in 180 s, as 2.52. AERA-Gateway 1.70 takes pdf/ at 2.53. Next: the 3 Dec Settings standard
+  (AERA-Atari 980d6ab, common 1483590: no page heading or line, no explanations, Write a log in the
+  Options menu only), then option B's mock-ups.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
