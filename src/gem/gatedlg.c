@@ -272,7 +272,7 @@ void keys_dialog(void)
 {
 	static const char *const lines[] = {
 		"^O  open a PDF          ^Q  quit",
-		"^P  print",
+		"^P  print               ^U  close the window",
 		"^C  copy                ^A  select all",
 		"^F  find                ^G  find next",
 		"\x01^G find previous      ^,  settings",
@@ -284,7 +284,7 @@ void keys_dialog(void)
 		"Insert  the context menu",
 		"Esc  stops what EPDF is doing",
 		"Help  EPDF's help",
-		"^U  quit (one window)   Undo cancels a dialog"
+		"^W  the next window     Undo cancels a dialog"
 	};
 	short n = (short)(sizeof lines / sizeof lines[0]), i, x, y, w, h, ok;
 	DLGB b;
