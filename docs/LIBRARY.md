@@ -1,10 +1,13 @@
-# The Library: the protocol (draft for review)
+# The Library: the protocol
 
 The Library is the family's Document Repository: documents kept on the Pi,
 opened and saved from the Atari through the family's file dialog (decided
-1 Dec 2026). EPDF uses it first. This is the draft of the protocol, for EFTP's
-session to review (eftpgate's protocol is EFTP's) before AERA-Gateway builds
-the Pi side. Nothing here is built yet.
+1 Dec 2026). EPDF uses it first. This is its protocol, reviewed by EFTP's
+session (eftpgate's protocol is EFTP's) and built: the Pi side in AERA-Gateway
+1.70 (photos 1.71), the Atari side in EPDF 2.52 (the Library as a place in the
+file dialog). The Library window (option B) is not built: its screens are
+with the owner. Word documents (.doc, .docx; decided 3 Dec 2026) come after
+2.55: see "A file that isn't a PDF".
 
 ## What it keeps
 
@@ -300,6 +303,13 @@ itself (^S on a photo asks for a name, proposing NAME without `.jpg`). An
 makes the page itself with the same picpdf.c (in epdfedit.ovl), as
 `photo1.pdf` to `photo8.pdf` beside EPDF.PRG, removed when its window
 closes (tests/hatari/photo.py; the Library's in libview.py).
+
+Word documents (decided 3 Dec 2026, after EPDF 2.55; not built yet): a `.doc`
+or `.docx` is a document of its own, its variant made on the Pi by LibreOffice
+headless (run as a program, nothing linked) into a PDF, then by aerapdf as for
+a PDF; the same step serves pdfgate for EPDF's Open on the Gateway and
+EConvert's Gateway mode. Later the Atari reads a `.docx` itself (EPDF and
+EConvert, no `.doc`). The Pi side is AERA-Gateway's.
 
 ## What EPDF's sources give the Pi (built by AERA-Gateway from pdf/)
 
