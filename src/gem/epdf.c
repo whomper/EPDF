@@ -1220,9 +1220,14 @@ static int photo_open(const char *p, char *tmp, int n)
 	unsigned char b[3];
 	long size = 0;
 	char why[80];
-	void *h = pdf_os_open(p, &size);
+	const char *e = strrchr(p, '.');
+	void *h;
 	int k;
 
+	/* a name in .pdf is read as a PDF without a look (one Fopen a document: files.py) */
+	if (e && (e[1] | 0x20) == 'p' && (e[2] | 0x20) == 'd' && (e[3] | 0x20) == 'f' && !e[4])
+		return 0;
+	h = pdf_os_open(p, &size);
 	if (!h)
 		return 0;	/* (open_here says what is wrong) */
 	k = pdf_os_read(h, 0, b, 3) == 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff;

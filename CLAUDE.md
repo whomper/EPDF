@@ -830,7 +830,8 @@ at first. This section is kept up to date: the build, the tests, what a release 
   Library), the Library's Hebrew (src/libname.c: names in reading order, Find's words in UTF-8;
   build/test_libname).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
-  2.55): a Library menu of its own between Window and Options (Open the Library, Store document...
+  2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
+  (decided 3 Dec 2026) (Open the Library, Store document...
   ^T, Find in the Library); folders at the left, the list at the right (Name, Pages, Size, Added,
   State: ready/locked); Find on titles as typed and every page's text on Return (the Pi's index,
   each find with its page and words); a double-click opens the copy made for this Atari (the
@@ -840,7 +841,10 @@ at first. This section is kept up to date: the build, the tests, what a release 
   in the file dialog stays. Word documents (.doc, .docx; decided 3 Dec 2026, after 2.55): made into
   an optimised PDF on the Pi (LibreOffice headless, then aerapdf) for the Library, Open on the
   Gateway and EConvert's Gateway mode, and later read on the Atari (DOCX only) by EPDF and
-  EConvert; the Pi side is AERA-Gateway's, the zip/XML reader's home asked of the hub.
+  EConvert; the Pi side is AERA-Gateway's, the hub (3 Dec 2026): common/src/zipdir.c from EUpdate's
+  unzip.c and common/src/xmltok.c (a pull tokenizer as json.c), both as patches to the hub; docx.c
+  EPDF's own; the list as common/ui/listview.c (EFTP's file pane the model), the folder column EPDF's
+  own on panebar, the find field on field.c with the filter a bgwork job.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
