@@ -175,6 +175,9 @@ static void ent(const REPO_ENT *e, void *u)
 	DT t;
 	unsigned short date = 0, time = 0;
 	(void)u;
+	if (!e->dir && e->id <= 0)	/* (listed by the Pi but not in its index: a file copied in moments ago, or
+					   one it doesn't take; opening it would only say "no such document") */
+		return;
 	if (e->mtime != CT_NONE) {
 		ct_split(e->mtime, &t);
 		date = (unsigned short)((t.year - 1980) << 9 | t.mon << 5 | t.day);

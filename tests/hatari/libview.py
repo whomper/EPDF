@@ -13,7 +13,8 @@ EPDF with GATE= and LIBPORT=, a local book open:
     there as it is (the Pi's file the same bytes);
 File > Open (^O) is the family dialog:
   - the drive pop-up gains "Library" once it answers (a shot);
-  - the Library chosen: its top folder (a shot); Manuals opened with the keys;
+  - the Library chosen: its top folder (a shot); Manuals opened with the keys,
+    its 4 documents (notes.txt, listed by the Pi but not a document, left out);
   - "internals" and Return: the search's results (a shot), and Esc twice
     back to the folder;
   - Atari ST Internals opened: made for this Atari and fetched ("library-
@@ -27,6 +28,8 @@ File > Open (^O) is the family dialog:
     original's page 2), the original unchanged;
   - Secret.pdf (protected): the password asked, given: opened;
   - Zebra.jpg, a photo: made a one-page PDF by the Pi, opened under its name;
+  - a book with a Hebrew name: right to left in the dialog (a shot), opened;
+  - folders with Hebrew names (Reports): right to left too (a shot);
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
 network()), the Gateway at 127.0.0.1."""
@@ -68,6 +71,15 @@ def library(work):
     os.makedirs(state, exist_ok=True)
     make_pdf(os.path.join(root, "Welcome.pdf"), book(2))
     make_pdf(os.path.join(root, "Manuals", "Atari ST Internals.pdf"), book(6))
+    make_pdf(os.path.join(root, "Manuals", HEB + ".pdf"), book(2))     # (a Hebrew name: the first by its bytes)
+    # listed by the Pi, never in its index (not a document): left out of the dialog (2.54 listed it, and
+    # choosing it said "Can't make the document: no such document")
+    open(os.path.join(root, "Manuals", "notes.txt"), "w").write("not a document\n")
+    # folders with Hebrew names (2.54 drew a folder's UTF-8 bytes as they came: two signs a letter), after
+    # Manuals by name so the keys' steps above stay
+    for f in (HEB_DIR1, HEB_DIR2):
+        os.makedirs(os.path.join(root, "Reports", f), exist_ok=True)
+    make_pdf(os.path.join(root, "Reports", HEB_DIR1, "Water.pdf"), book(1))
     if shutil.which("qpdf"):
         plain = os.path.join(work, "plain.pdf")
         make_pdf(plain, book(3))
@@ -96,6 +108,11 @@ def library(work):
             time.sleep(0.1)
     time.sleep(3)
     return p, port, root
+
+
+HEB = "\u05d3\u05d5\u05d7 2026"     # "report 2026" in Hebrew: shown right to left, "2026 " first
+HEB_DIR1 = "\u05d7\u05e9\u05d1\u05d5\u05e0\u05d5\u05ea"      # "bills"
+HEB_DIR2 = "\u05d3\u05d5\u05d7\u05d5\u05ea 2026"   # "reports 2026"
 
 
 def wait(r, text, secs=60, count=1):
@@ -148,7 +165,7 @@ def run(work, machine):
     try:
         r.extra += r.m.network()
         os.makedirs(os.path.join(r.hd, "EPDF"))
-        shutil.copy(os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
+        shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         r.write("EPDF/epdf.inf", "GATE=127.0.0.1\nLIBPORT=%d\n" % port)
         make_pdf(os.path.join(r.hd, "BOOK.PDF"), book(3))
@@ -202,6 +219,9 @@ def run(work, machine):
         r.key("Return")
         if not wait(r, "EPDF library-list /Manuals", 30):
             bad.append("Return on Manuals didn't open it")
+        elif "EPDF library-list /Manuals 4" not in r.console():   # (4 documents: notes.txt left out)
+            bad.append("Manuals' list: %s, not its 4 documents" % [l for l in r.console().splitlines()
+                                                                  if "library-list /Manuals" in l][:1])
         time.sleep(2)
         r.still()
         r.shot("3-manuals")
@@ -217,7 +237,8 @@ def run(work, machine):
         time.sleep(2)
         r.still()
         r.shot("5-back")
-        r.key("Return")             # Atari ST Internals: the first document, the keys' place
+        r.key("Down")               # Atari ST Internals: the second document (the Hebrew name sorts first:
+        r.key("Return")             # dirlist compares its bytes as signed, 0xD7 below 'A')
         if not wait(r, "EPDF library-opened", 300):
             bad.append("the book never opened: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
             return bad
@@ -308,7 +329,8 @@ def run(work, machine):
             time.sleep(3)
             r.still()
             r.shot("7-again")
-            # the dialog opens where it was: \Manuals\; Secret.pdf is the second document by name
+            # the dialog opens where it was: \Manuals\; Secret.pdf is the third document by name
+            r.key("Down")
             r.key("Down")
             r.key("Return")
             if wait(r, "EPDF password-asked first library", 120):
@@ -329,6 +351,7 @@ def run(work, machine):
             r.still()
             r.key("Down")
             r.key("Down")
+            r.key("Down")
             r.key("Return")
             if not wait(r, "EPDF opened Zebra.jpg", 300):
                 bad.append("the photo didn't open from the Library: %s" %
@@ -336,6 +359,62 @@ def run(work, machine):
             time.sleep(4)
             r.still()
             r.shot("9-photo")
+        # the Hebrew-named book, a fourth document from the Library: its name in the dialog
+        # right to left (a shot), opened (2.54 showed its letters left to right); then Save as...
+        # proposes its name as it is typed, so the Library keeps one name (2.54 proposed it as shown,
+        # its letters stored backwards)
+        time.sleep(4)
+        n_open = r.console().count("EPDF geom")
+        n_lib = r.console().count("EPDF library-opened")
+        r.key("ctrl+o")
+        if wait(r, "EPDF geom", 30, n_open + 1):
+            time.sleep(3)
+            r.still()
+            time.sleep(1)              # (the first document: the keys' place)
+            r.still()
+            r.shot("10-hebrew")
+            r.key("Return")
+            if not wait(r, "EPDF library-opened", 300, n_lib + 1):
+                bad.append("the Hebrew-named book didn't open: %s" %
+                           [l for l in r.console().splitlines() if "library" in l][-4:])
+            time.sleep(4)
+            r.still()
+            r.shot("10-hebrew-open")
+            n_open = r.console().count("EPDF geom")
+            r.key("shift+ctrl+s")
+            if wait(r, "EPDF geom", 30, n_open + 1):
+                time.sleep(3)
+                r.still()
+                r.shot("10-hebrew-saveas")      # (the name as typed: its letters in logical order)
+                cx, cy, cw, ch = geometry(r.console())["cancel"]
+                r.click(cx + cw // 2, cy + ch // 2)   # Cancel (Esc clears the name field)
+                time.sleep(2)
+        # Reports' Hebrew folders: up from Manuals, Reports chosen (the second folder) and opened (a shot:
+        # their names right to left, as the documents')
+        time.sleep(4)
+        n_open = r.console().count("EPDF geom")
+        r.key("ctrl+o")
+        if wait(r, "EPDF geom", 30, n_open + 1):
+            time.sleep(3)
+            r.still()
+            g = geometry(r.console())
+            lx, ly, lw_, lh = g["list"]
+            n_list = r.console().count("EPDF library-list")
+            r.click(lx + lw_ - 12, g["drive"][1] + g["drive"][3] // 2)     # the up button, beside the path
+            if wait(r, "EPDF library-list /", 30, n_list + 1):
+                time.sleep(2)
+                r.still()
+                r.click(lx + 60, ly + 9 + 16)          # Reports, the second row (Manuals first)
+                n_list = r.console().count("EPDF library-list")
+                r.key("Return")
+                if not wait(r, "EPDF library-list /Reports 2", 30, 1):
+                    bad.append("Reports' two Hebrew folders not listed: %s" %
+                               [l for l in r.console().splitlines() if "library-list" in l][-2:])
+                time.sleep(2)
+                r.still()
+                r.shot("11-hebrew-folders")
+            cx, cy, cw, ch = g["cancel"]
+            r.click(cx + cw // 2, cy + ch // 2)
         time.sleep(4)
         r.shot("9-end")
         r.key("ctrl+q")

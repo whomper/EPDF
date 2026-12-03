@@ -394,7 +394,10 @@ closes (tests/hatari/photo.py; the Library's in libview.py).
   renamed in the share keeps its id when its contents are the same. Files
   that aren't PDFs follow the non-PDF rule above.
   What a Mac or PC leaves behind (names beginning with a dot, Thumbs.db,
-  desktop.ini) is neither listed nor indexed.
+  desktop.ini) is neither listed nor indexed. EPDF's dialog shows only the
+  files the index has (an AERA.id): one the Pi lists but hasn't taken in yet,
+  or doesn't take, isn't offered (2.54 offered it, and opening it said "no such
+  document"; fixed 3 Dec 2026).
 - **Names the Pi refuses** (STOR, MKD, RNTO): `\ / : * ? " < > |` and
   control characters, more than 127 characters, and "", "." or "..", each
   with a 553 and its words. The Atari cuts a proposed title at the same set

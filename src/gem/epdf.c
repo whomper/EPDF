@@ -1502,6 +1502,26 @@ static void insert_pdf(void)
 static const DL_TYPE sv_types[] = { { "PDF files", "PDF" }, { "All files", "" } };
 static const FP_SPEC sv_spec = { "Save the PDF as", "Save", "No folder saved to yet", "EPDF", sv_types, 2 };
 
+/* a Library document's name as a name to save under: the last part of its
+   path (UTF-8) in the Atari's set, in the order it is typed, not as it is
+   shown (doc_name(): Hebrew right to left), without ".pdf"; "" for none */
+static void lib_plain_name(char *out, size_t n)
+{
+	const char *b = strrchr(edp->lib_from, '\\');
+	char *a;
+	long al = 0;
+
+	out[0] = 0;
+	if (!edp->lib_from[0] || !b)
+		return;
+	if ((a = cs_to_atari(b + 1, (long)strlen(b + 1), CS_UTF8, &al)) != NULL) {
+		snprintf(out, n, "%.*s", (int)al, a);
+		free(a);
+		if (strlen(out) > 4 && !strcasecmp(out + strlen(out) - 4, ".pdf"))
+			out[strlen(out) - 4] = 0;
+	}
+}
+
 static int save_doc(int ask)
 {
 	static char name[FP_LONG];
@@ -1521,6 +1541,11 @@ static int save_doc(int ask)
 	}
 	if (ask) {
 		snprintf(name, sizeof name, "%s", ed_title[0] ? ed_title : doc_name());
+		if (edp->lib_from[0]) {	/* (its Library name as typed, ".pdf" back) */
+			lib_plain_name(name, sizeof name - 4);
+			if (!jpeg_name(name))
+				strcat(name, ".pdf");
+		}
 		if (jpeg_name(name)) {	/* (a photo: "photo.pdf", the PDF beside it) */
 			char *dot = strrchr(name, '.');
 
@@ -1548,6 +1573,8 @@ static int save_doc(int ask)
 				char *dot;
 
 				snprintf(t, sizeof t, "%s", ed_title[0] ? ed_title : doc_name());
+				if (edp->lib_from[0])
+					lib_plain_name(t, sizeof t);
 				if ((dot = strrchr(t, '.')) != NULL && (!strcasecmp(dot, ".pdf") || jpeg_name(t)))
 					*dot = 0;
 			}
