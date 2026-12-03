@@ -829,6 +829,24 @@ at first. This section is kept up to date: the build, the tests, what a release 
   EConvert's dialogs on filepick (filepick_folder, common 1c20f56, -DFP_FOLDERS -DFP_PLACES, the
   Library), the Library's Hebrew (src/libname.c: names in reading order, Find's words in UTF-8;
   build/test_libname).
+  2.55's candidate (ee5392aa9; common 5e2b9b4): those, a JPEG opened from a disk or the Library
+  (AERA-Gateway 1.71's AERA.kind=picture; photo_open passes over a name in .pdf: one Fopen a
+  document, files.py), the Library listing only documents with an AERA.id, Save as proposing a name as
+  typed, and the Library's session opened from EPDF's start where GATE= is set (lib_warm in the main
+  loop's turns: the first dialog's drive pop-up has it; 2.54 had it only from the second) and opened
+  again when it drops (older than 10 minutes, closed, or a LIST/FIND/FETCH failing on a dead line:
+  "library again"; the alert only when that fails too: eftpgate closes an idle session after 15
+  minutes). picpdf.c built -DPICPDF_JPEG_ONLY in EPDF (pic_kind_name and labs left out of
+  EPDF.PRG). Pads against v2.54 (EP_PAD_GD, EP_PAD_EO, EP_PAD_PD new; EConvert's ecdirpad, ecgdpad,
+  ecpppad, ecpdpad; CONVTEST's ctpppad, ctpdpad, ctlcpad). The gate: the six, files, mint ext2/ct60,
+  fbalert and make cf-test (the FireBee stand-in runs neither build since 2.44: gui.py FireBee:16 is
+  not a row), econv_fsel, econv_settings, econv, libview, photo, ovl, gwsettings, gateway,
+  library-test, pi-test. Pairs: three against v2.54; Falcon-4:16's a page scrolled 70 -> 80 and
+  ST:mono's rows cleared on gemprof (the same work to 0.1 ms). In all three 2.54 runs on ST:mono,
+  tos_ms() read the 200 Hz clock about 3.6 % fast and scaled (odd ms, 661 against 705 for the start;
+  its AESSTART 608 scaled is about 631, 2.55's 625): a rig comparing ST:mono reads the AESGAP lines'
+  ms and checks both sides are multiples of 5. EConvert's folder dialog opens in 575 ms on ST:mono
+  (common's folder.py).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
