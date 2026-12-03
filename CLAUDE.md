@@ -812,6 +812,9 @@ at first. This section is kept up to date: the build, the tests, what a release 
   opened in 180 s, as 2.52. AERA-Gateway 1.70 takes pdf/ at 2.53. Next: the 3 Dec Settings standard
   (AERA-Atari 980d6ab, common 1483590: no page heading or line, no explanations, Write a log in the
   Options menu only), then option B's mock-ups.
+  Close window ^U and Next window ^W at the Window menu's top, a line, then the windows
+  (decided 3 Dec 2026: not in File; menu.c's menu_win_items, WIN_FIXED; multiwin.py clicks Next
+  window there and shoots the menu).
   The 3 Dec Settings standard on main (common 1da444052): pages from row 2 with no heading, the
   dialog 14 rows (gatedlg.c's d.height), Write a log only in Options (EPDF and EConvert), the guide's
   Settings chapter with a part for each page (General, Optimisation, Gateway, EConvert's Settings,

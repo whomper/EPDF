@@ -136,7 +136,8 @@ icon shows the page you are on.
 | ^+, ^-, ^0 (and the keypad's + and -) | the page larger, smaller, as it was (View > Pages) |
 | ^, | Settings (the Gateway) |
 | Insert | the menu for the selection (as the right mouse button) |
-| ^U, ^Q | quit (EPDF has one window, so ^U closes it and quits) |
+| ^U, ^W | close the window (the last one quits), the next window (Window menu) |
+| ^Q | quit |
 | Help | this guide |
 
 The Control keys work even when EPDF was busy as you pressed them.

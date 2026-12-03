@@ -42,7 +42,7 @@ The README's highlights, each in more detail. How to use them is in the user gui
   writing it anywhere; RC4 and AES, up to AES-256. The author's restrictions are kept: Copy and Print
   are greyed where the PDF forbids them, and its pages can't be edited. EConvert and the Gateway warn
   first that the optimised copy won't need the password.
-- **Several documents at once,** each in its own window: File > Close window ^U, Next window ^W, and
-  the Window menu.
+- **Several documents at once,** each in its own window: the Window menu's Close window ^U, Next
+  window ^W and the list of windows.
 - **The FireBee:** `epdf-x.y-firebee.zip` holds the same files built for its ColdFire; a program
   started on the other kind of machine says which package to install.

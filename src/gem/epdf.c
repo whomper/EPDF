@@ -420,10 +420,10 @@ static void wins_menu(void)
 	if (!has_menu)
 		return;
 	epdoc_set_title(epdoc_current(), doc_is_open() || doc_opening() ? doc_name() : "");
-	n = winset_menu(&wins, menu_win_items, win_text, win_listed, WIN_MENU, CMD_WIN, win_title_of, &front, &changed);
+	n = winset_menu(&wins, menu_win_items + WIN_FIXED, win_text, win_listed, WIN_MENU, CMD_WIN, win_title_of, &front, &changed);
 	for (i = 0; i < n; i++) {	/* (each its title padded: the menu as wide as a title can be) */
 		snprintf(win_pad[i], WINSET_TITLE, "%-*s", WINSET_TITLE - 1, win_text[i]);
-		menu_win_items[i].text = win_pad[i];
+		menu_win_items[WIN_FIXED + i].text = win_pad[i];
 	}
 	if (n != win_built_n) {
 		menu_rebuild();

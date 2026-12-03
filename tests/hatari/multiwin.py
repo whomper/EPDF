@@ -32,6 +32,10 @@ speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
 
+WINDOW_X = 288      # " Window ", after EPDF, File, Edit, View and Page
+NEXT_Y = 43         # its second row, Next window (ST:mono and Falcon-4:16 640x400)
+
+
 def wait(r, what, most, after=0):
     end = time.time() + most
     while time.time() < end and what not in r.console()[after:]:
@@ -86,6 +90,16 @@ def run(work, machine):
         if len(fronts) != 2 or fronts[0] == fronts[1]:
             bad.append("^W twice: %s" % fronts)
         r.shot("next")
+        # the Window menu (decided 3 Dec 2026: Close window and Next window at
+        # its top, a line, then the windows): its shot, then Next window by mouse
+        a = len(r.console())
+        r.click(WINDOW_X, 8)
+        time.sleep(1.5)
+        r.shot("winmenu")
+        r.click(WINDOW_X + 20, NEXT_Y)
+        time.sleep(3)
+        if len(lines(r, "front", a)) != 1:
+            bad.append("Window > Next window: %s" % lines(r, "front", a))
         # ^U: the front one closed, the other left
         a = len(r.console())
         r.key("ctrl+u")

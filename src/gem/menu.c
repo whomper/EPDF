@@ -26,10 +26,6 @@ static const MBAR_ITEM file_items[] = {
 	{ "-", NULL, CMD_NONE },
 	{ "Print...", "^P", CMD_PRINT },	/* through NVDI (decided 21 Nov 2026); ^P the family's */
 	{ "-", NULL, CMD_NONE },
-	/* several documents, each in its window (decided 1 Dec 2026): the
-	   family's Close window, Next window, Quit after a line (3.1, 3.2) */
-	{ "Close window", "^U", CMD_CLOSE },
-	{ "Next window", "^W", CMD_NEXTWIN },
 	{ "Quit", "^Q", CMD_QUIT },
 	{ NULL, NULL, CMD_NONE }
 };
@@ -87,10 +83,17 @@ static const MBAR_ITEM help_items[] = {
 	{ NULL, NULL, CMD_NONE }
 };
 
-/* (padded to a title's whole length, so the menu is built that wide and a
-   name is written into it in place: epdf.c's wins_menu) */
-MBAR_ITEM menu_win_items[WIN_MENU + 1] = { { "No window                              ", NULL, CMD_WIN },
-					   { NULL, NULL, CMD_NONE } };
+/* Close window and Next window at the Window menu's top, a line, then the
+   open documents (decided 3 Dec 2026: the window commands with the windows,
+   not in File). The first entry after the line is padded to a title's whole
+   length, so the menu is built that wide and a name is written into it in
+   place: epdf.c's wins_menu */
+MBAR_ITEM menu_win_items[WIN_FIXED + WIN_MENU + 1] = {
+	{ "Close window", "^U", CMD_CLOSE },
+	{ "Next window", "^W", CMD_NEXTWIN },
+	{ "-", NULL, CMD_NONE },
+	{ "No window                              ", NULL, CMD_WIN },
+	{ NULL, NULL, CMD_NONE } };
 
 static const MBAR_TITLE titles[] = {
 	{ " EPDF ", desk_items },

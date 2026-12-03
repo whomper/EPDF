@@ -13,10 +13,12 @@ enum {
 };
 
 /* the Window menu (decided 1 Dec 2026, as EWeb's): its entries CMD_WIN + i,
-   the open documents (common's winset_menu fills menu_win_items) */
+   Close window and Next window, a line, then the open documents (common's
+   winset_menu fills menu_win_items from WIN_FIXED) */
 #define WIN_MENU 8
+#define WIN_FIXED 3
 #define CMD_WIN 100
-extern MBAR_ITEM menu_win_items[WIN_MENU + 1];
+extern MBAR_ITEM menu_win_items[WIN_FIXED + WIN_MENU + 1];
 
 int menu_build(MBAR *m, short cw, short ch, short screen_w, short screen_h);
 
