@@ -45,7 +45,7 @@ static char *stack;
 static int started;
 static REPO *rp;
 static int state;			/* 0 not asked, 1 connecting, 2 there, 3 failed */
-static unsigned long failed_at, slice_end;
+static unsigned long failed_at, slice_end, last_ok;
 static char host[64], pass[64], cache[160];
 static unsigned short port = 2121;
 
@@ -229,27 +229,46 @@ static void lib_path(const char *in, char *out, int n, int atari_last)
 		snprintf(out, (size_t)n, "/");
 }
 
+/* the session opened (again), its variant set: on the job's stack */
+static int connect(char *vb, int nvb, const char **lines)
+{
+	int n, rc;
+	if (rp)
+		repo_close(rp);
+	rp = repo_open(host, port, pass, q_err, sizeof q_err);
+	if (!rp)
+		return 0;
+	snprintf(rp->cache, sizeof rp->cache, "%s", cache);
+	n = variant_lines(vb, nvb, lines, 16);
+	rc = repo_variant(rp, lines, n, 0);
+	if (rc != 1)
+		snprintf(q_err, sizeof q_err, "%s", rp->err);
+	return rc;
+}
+
+/* the Gateway closes a session left idle (eftpgate: 15 minutes) and a line
+   can drop: a session older than this is opened again before it is used */
+#define LIB_FRESH_MS (10UL * 60 * 1000)
+
 static void job(void)
 {
 	for (;;) {
 		char vb[2200];
 		const char *lines[16];
-		int n;
+		int n, again = 0;
 
 		q_err[0] = 0;
+		if (q != Q_CONNECT && (!rp || !ftp_alive(rp->f) || tos_ms() - last_ok > LIB_FRESH_MS)) {
+			log_event("library", "again", rp ? "idle" : "closed");
+			if (connect(vb, sizeof vb, lines) != 1) {
+				q_rc = 0;
+				goto done;
+			}
+		}
+	retry:
 		switch (q) {
 		case Q_CONNECT:
-			if (rp)
-				repo_close(rp);
-			rp = repo_open(host, port, pass, q_err, sizeof q_err);
-			if (rp) {
-				snprintf(rp->cache, sizeof rp->cache, "%s", cache);
-				n = variant_lines(vb, sizeof vb, lines, 16);
-				q_rc = repo_variant(rp, lines, n, 0);
-				if (q_rc != 1)
-					snprintf(q_err, sizeof q_err, "%s", rp->err);
-			} else
-				q_rc = 0;
+			q_rc = connect(vb, sizeof vb, lines);
 			break;
 		case Q_LIST:
 			q_rc = repo_list(rp, q_path, REPO_BY_NAME, 0, ent, 0);
@@ -261,7 +280,6 @@ static void job(void)
 			if (q_pw_on) {		/* (the variant again, its password last: this PREPARE's alone) */
 				n = variant_lines(vb, sizeof vb, lines, 16);
 				q_rc = repo_variant(rp, lines, n, q_pw);
-				pw_wipe();
 				if (q_rc != 1)
 					break;
 			}
@@ -296,6 +314,21 @@ static void job(void)
 				q_rc = 0;
 			break;
 		}
+		/* a read on a line that dropped under it: the session opened again and
+		   the read made once more, before anyone is told */
+		if (q_rc != 1 && !again && !conn_stop && (q == Q_LIST || q == Q_FIND || q == Q_FETCH) && rp &&
+		    !ftp_alive(rp->f)) {
+			again = 1;
+			log_event("library", "again", "dropped");
+			if (connect(vb, sizeof vb, lines) == 1) {
+				q_err[0] = 0;
+				goto retry;
+			}
+			q_rc = 0;
+		}
+	done:
+		if (q_rc == 1)
+			last_ok = tos_ms();
 		if (rp && q_rc != 1 && !q_err[0])
 			snprintf(q_err, sizeof q_err, "%s", rp->err);
 		pw_wipe();
@@ -351,8 +384,9 @@ static int run(int what)
 static void lost(void)
 {
 	/* the session gone (a failure on the line): opened again on the next ask */
-	if (rp && !ftp_alive(rp->f)) {
-		repo_close(rp);
+	if (!rp || !ftp_alive(rp->f)) {
+		if (rp)
+			repo_close(rp);
 		rp = 0;
 		state = 3;
 		failed_at = tos_ms();
@@ -543,12 +577,20 @@ int lib_copy(const char *from, const char *to, long base)
 
 int lib_busy(void)
 {
-	return q && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
+	return q && q != Q_CONNECT && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
 }
 
 int lib_slice(int ms)
 {
 	return slice(ms);
+}
+
+/* the session opened from EPDF's start, a turn at a time, so the file
+   dialog's first look finds the Library there: 1 while it is opening */
+int lib_warm(void)
+{
+	p_ready();
+	return state == 1;
 }
 
 static void size_words(char *s, size_t n, long bytes)

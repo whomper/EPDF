@@ -3200,6 +3200,7 @@ static EPDOC long rows_pic, rows_from, rows_to;	/* a picture being made: its new
 static int pic_turn;			/* pictures and pages take turns */
 static int gw_turn;			/* the Gateway's exchange and the reading take turns */
 static int lib_turn;			/* and the Library's */
+static int lib_warming;			/* the Library's session opening from the start */
 static int tr_turn;			/* and the translation */
 
 /* the reading on for a piece of the slice; 1 when a page came, whose rows
@@ -3551,6 +3552,10 @@ int main(void)
 		snprintf(m, sizeof m, "%ld %ld %ld", (long)Malloc(-1L) / 1024, (heap_st + heap_tt) / 1024, heap_use / 1024);
 		log_event("free-kb", m, NULL);
 	}
+	/* the Library's session opened from the start, in the loop's turns, so
+	   the file dialog's first look has the Library among the drives */
+	if (gate_host[0] && lib_offer())
+		lib_warming = 1;
 	/* about_ready: once, at the first timer event, and only where it has
 	   work (the 256-colour icon's pens): no turn of its own elsewhere */
 	static int about_due = 1;
@@ -3564,7 +3569,7 @@ int main(void)
 		pics_focus = doc_view() ? dv_page_at_top(doc_view()) : -1;
 		int strip_now;
 		int pending = doc_pending() || find_dir || doc_pic_busy() || pics_waiting() || cp.on || gw_busy() ||
-			      tr_busy() || ljob_on || prjob_on() || edjob_on() || lib_busy();
+			      tr_busy() || ljob_on || prjob_on() || edjob_on() || lib_busy() || lib_warming;
 		/* a document behind with reading left (several documents) */
 		EPDOC_T *behind = winset_count(&wins) > 1 ? epdoc_next_with_work(last_behind, epdoc_current()) : NULL;
 
@@ -3716,6 +3721,9 @@ int main(void)
 						}
 					}
 				}
+			} else if (lib_warming && (bg_may_work() || !doc_is_open()) && ((lib_turn ^= 1) || !doc_pending())) {
+				bg_begin();
+				lib_warming = lib_warm();
 			} else if (lib_busy() && (bg_may_work() || !doc_is_open()) && ((lib_turn ^= 1) || !doc_pending())) {
 				/* (with no document yet: the first may be the Library's) */
 				/* the Library's exchange (opening or storing), every other turn with the reading */

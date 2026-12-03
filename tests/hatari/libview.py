@@ -9,6 +9,8 @@ tools as the Pi makes them (build/econvert as aerapdf, pdftext, pdfedit):
     libview.py WORK [MACHINE...]        (Falcon:16 ST:mono)
 
 EPDF with GATE= and LIBPORT=, a local book open:
+  - the Library's session opened from the start ("library there" before any
+    dialog), so the first dialog's drive pop-up has it;
   - Save as... (Shift+^S): the Library from the drive pop-up, the book stored
     there as it is (the Pi's file the same bytes);
 File > Open (^O) is the family dialog:
@@ -29,7 +31,9 @@ File > Open (^O) is the family dialog:
   - Secret.pdf (protected): the password asked, given: opened;
   - Zebra.jpg, a photo: made a one-page PDF by the Pi, opened under its name;
   - a book with a Hebrew name: right to left in the dialog (a shot), opened;
-  - folders with Hebrew names (Reports): right to left too (a shot);
+  - the Gateway restarted under EPDF (its session dropped, as its idle close
+    does), then folders with Hebrew names (Reports): listed after the session
+    is opened again quietly, no alert; right to left too (a shot);
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
 network()), the Gateway at 127.0.0.1."""
@@ -173,6 +177,11 @@ def run(work, machine):
         natfeats.on(r.hd)
         r.start("C:\\LAUNCH.PRG", ready="EPDF started")
         wait(r, "EPDF opened BOOK", 120)
+        # the Library's session opened from the start, before any dialog asks (2.54 opened it with the
+        # first dialog, whose drive pop-up then had no Library line)
+        if not wait(r, "EPDF library there", 60):
+            bad.append("the Library's session wasn't opened at the start: %s" %
+                       [l for l in r.console().splitlines() if "library" in l][-3:])
         time.sleep(4)
         # Save as... a local PDF into the Library (the Library's top): the name proposed (the file's, no title),
         # stored as it is, its master the same bytes
@@ -388,12 +397,25 @@ def run(work, machine):
                 cx, cy, cw, ch = geometry(r.console())["cancel"]
                 r.click(cx + cw // 2, cy + ch // 2)   # Cancel (Esc clears the name field)
                 time.sleep(2)
+        # the session dropped under EPDF (the Gateway restarted, as its idle close does): the next listing
+        # opens it again and lists, with no alert (2.54 said "The Library isn't answering" and fell back
+        # to a drive)
+        args = gate.args
+        gate.terminate()
+        gate.wait(10)
+        time.sleep(2)
+        gate = subprocess.Popen(args, stdout=open(os.path.join(lw, "eftpgate2.log"), "w"), stderr=subprocess.STDOUT)
+        time.sleep(4)
         # Reports' Hebrew folders: up from Manuals, Reports chosen (the second folder) and opened (a shot:
         # their names right to left, as the documents')
         time.sleep(4)
         n_open = r.console().count("EPDF geom")
+        n_man = r.console().count("EPDF library-list /Manuals")
         r.key("ctrl+o")
         if wait(r, "EPDF geom", 30, n_open + 1):
+            if not wait(r, "EPDF library-list /Manuals", 60, n_man + 1):   # (listed once the session is back)
+                bad.append("Manuals not listed after the session dropped: %s" %
+                           [l for l in r.console().splitlines() if "library" in l][-3:])
             time.sleep(3)
             r.still()
             g = geometry(r.console())
@@ -414,6 +436,9 @@ def run(work, machine):
                 r.shot("11-hebrew-folders")
             cx, cy, cw, ch = g["cancel"]
             r.click(cx + cw // 2, cy + ch // 2)
+        if "EPDF library-list failed" in r.console() or "EPDF library again" not in r.console():
+            bad.append("the dropped session wasn't opened again quietly: %s" %
+                       [l for l in r.console().splitlines() if "library" in l][-4:])
         time.sleep(4)
         r.shot("9-end")
         r.key("ctrl+q")

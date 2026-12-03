@@ -105,6 +105,7 @@
 	X(lib_stop, void, (void)) \
 	X(lib_store, int, (const char *, const char *, long)) \
 	X(lib_title, void, (const char *, char *, int)) \
+	X(lib_warm, int, (void)) \
 	X(lib_words, const char *, (char *, int, long *, long *))
 
 #define EPOVL_MEMBER(name, ret, args) ret (*name) args;

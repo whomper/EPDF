@@ -372,6 +372,7 @@ void lib_setup(const char *host, unsigned short port, const char *pass, const ch
 		LIB->lib_setup(lib_host, port, "", lib_dir);
 }
 int lib_slice(int ms) { return LIB ? LIB->lib_slice(ms) : 1; }
+int lib_warm(void) { return LIB ? LIB->lib_warm() : 0; }
 void lib_stop(void) { if (LIB) LIB->lib_stop(); }
 int lib_store(const char *local, const char *path, long base) { return LIB ? LIB->lib_store(local, path, base) : 0; }
 void lib_title(const char *path, char *out, int n)
