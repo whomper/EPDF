@@ -190,6 +190,9 @@ EConvert's **Options > Settings...** (^,) has two pages:
 - **General: Keep the original pages** (off at first): the converted PDF also carries each page as
   it was, so EPDF still draws a page sharp and zoomed when the original PDF is gone. The files are
   bigger.
+- **General: Use the system file selector** (off at first): ticked, **Add files...** asks with the
+  system's file selector, a file at a time, instead of the family's file dialog, and **Add
+  folder...** and **Write to...** take the folder of the file you pick in it.
 - **Gateway:** the Gateway's address and port; until you set them, EPDF's, from `EPDF.INF` in the
   folder above.
 
@@ -282,13 +285,16 @@ Atari, an ST too, it can have the Gateway convert them instead.
 - **Install:** copy the `econvert` folder (`ECONVERT.PRG` and its `fonts` folder) anywhere. It
   keeps its settings in `ECONVERT.INF` beside itself.
 - **The batch:** the list shows each PDF, its size and how it went (✓ converted, with its size
-  before and after; ► under way, with its page). **Add files...** (^O) adds a PDF; **Add
-  folder...** adds every PDF in the folder you pick a file in and in all its subfolders (the
+  before and after; ► under way, with its page). **Add files...** (^O) opens the family's file dialog: choose
+  several PDFs and JPEGs at once (click, Shift-click, All), and a folder chosen there is added with
+  all its PDFs as **Add folder...** adds it; **Add
+  folder...** opens the family's folder dialog: open the folder (double-click it, or click it and
+  press Return), then **Choose**; every PDF in it and in all its subfolders is added (the
   list shows a subfolder's PDF with its place, such as `2021\B.PDF`); **Remove** (Delete) takes out the
   one you clicked; **Clear** empties the list. You can also drop PDFs on its window or on
   `ECONVERT.PRG`. The band at the top says how many PDFs there are, where they go and where they
   are converted.
-- **Write to...** chooses the folder the converted PDFs go to, with their own names: a folder of
+- **Write to...** chooses, in the same folder dialog, the folder the converted PDFs go to, with their own names: a folder of
   their own, not the PDFs' own. PDFs added with **Add folder...** keep their subfolders there:
   `2021\B.PDF` is written to `2021\B.PDF` in that folder, the subfolders made as needed.
 - **Whole pages**, **Photos**, **Convert on** and **Translate** are buttons that open their choices

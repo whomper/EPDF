@@ -80,7 +80,8 @@ static void langs_act(SETTINGS *s, void *user)
 
 /* "Use the system file selector" (guidelines 5.12, decided 25 Nov 2026; off
    by default): File > Save Optimised... through the AES's selector, not the
-   family's save dialog; EPDF's General only (EConvert saves nothing) */
+   family's save dialog; EPDF's General and EConvert's (decided 3 Dec 2026:
+   EConvert's files through the family dialog too) */
 short settings_fsel;
 
 static void page_general(SETTINGS *s, short x, short y, void *user)
@@ -107,6 +108,7 @@ static void page_conv(SETTINGS *s, short x, short y, void *user)
 	set_popup(s, x + 15, y, 18, optimise, 2, &optimise_edit);
 	set_tick(s, x, set_y(s, 2), "Page previews", &previews_edit);
 	set_tick(s, x, set_y(s, 3), "Keep the original pages", &keep_edit);	/* (decided 29 Nov 2026) */
+	set_tick(s, x, set_y(s, 5), "Use the system file selector", &settings_fsel);
 }
 
 /* EPDF's Optimisation page: how Open on the Gateway has a PDF converted (decided

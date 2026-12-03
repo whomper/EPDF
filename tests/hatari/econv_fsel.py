@@ -5,17 +5,18 @@
 
     econv_fsel.py WORK [MACHINE...]        (default: the reference configuration, erz.py)
 
-EConvert started with no files; Add files..., a PDF double-clicked in the
-file selector; Write to..., up to the drive, OUT opened, OK; then
+EConvert started with no files; Add files..., the family dialog (decided 3
+Dec 2026), IN.PDF clicked, Add; Add folder..., the folder dialog, up to the
+drive, MORE opened, Choose; Write to..., up, OUT opened, Choose; then
 Convert. Checked from its log: the list holds the file after it was
-added ("ECONVERT files 1") and still after the folder was chosen (no
-"files 0" after it), and the batch converts it. The clicks are at the
-window's places on a 640 x 480 screen with the system font's 16-pixel
-cells (Falcon:16, Falcon:256, TT high's lower half is not covered).
-On TOS 4.04 the selector's steps are its own (STEPS_TOS4, the hub's).
+added ("ECONVERT files 1"), then MORE's TWO.PDF too ("files 2", not lost
+when the folder to write to was chosen), "out-dialog C:\\OUT", and the batch
+converts both into C:\\OUT. The clicks are at the window's places on a 640 x
+480 screen with the system font's 16-pixel cells (Falcon:16, Falcon:256, TT
+high's lower half is not covered); the dialogs are EConvert's own on every TOS.
 ECONVERT_PRG another build: 1.2's prints no "files" lines, so with it only
 the shots' "Files to convert: N" say anything. The band's colour icon must
-be whole after the list changes (step2 against start). Shots in WORK/<machine>/shots.
+be whole after the list changes (step3 against start). Shots in WORK/<machine>/shots.
 """
 import os
 import shutil
@@ -33,24 +34,22 @@ _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
-# (what, x, y): the window's buttons and the file selector's places (EmuTOS
-# and TOS 4 centre both the same way on a 640 x 480 screen)
+# (what, x, y): the window's buttons and the family dialog's places (centred
+# the same way on a 640 x 480 screen by every TOS: the dialog is EConvert's own)
 STEPS = [
     ("click", 515, 135),        # Add files... (the B2 window's buttons at its right, centred on 640 x 480)
-    ("double", 250, 222),       # IN.PDF, the first in C:\PDFS
-    ("click", 515, 231),        # Write to...
-    ("click", 193, 186),        # the list's close box: up to C:\
-    ("click", 235, 238),        # OUT, the second folder
-    ("click", 220, 400),        # OK
-]
-# TOS 4.04's selector (the hub's, 5 Nov): no OUT at that place, its OK
-# further right; the folder typed into the Directory line instead
-STEPS_TOS4 = STEPS[:3] + [
-    ("click", 300, 145),        # the selector's Directory line
-    ("key", "Escape", 0),       # clears the line
-    ("type", "C:\\OUT\\*.PDF", 0),
-    ("key", "Return", 0),       # takes the folder (without it the old one stays)
-    ("click", 264, 393),        # OK: TOS 4.04's button is at x 226-306
+    ("click", 220, 206),        # IN.PDF, the first in C:\PDFS, in the family dialog
+    ("click", 440, 401),        # Add
+    ("click", 515, 159),        # Add folder...: the folder dialog at C:\PDFS
+    ("click", 476, 108),        # up to C:\
+    ("folder", "MORE", 0),      # MORE's row (the drive's folders by name: NVDI's too)
+    ("key", "Return", 0),       # opens it
+    ("click", 440, 401),        # Choose: TWO.PDF added
+    ("click", 515, 231),        # Write to...: at C:\MORE
+    ("click", 476, 108),        # up to C:\
+    ("folder", "OUT", 0),       # OUT's row
+    ("key", "Return", 0),       # opens it
+    ("click", 440, 401),        # Choose
 ]
 
 
@@ -68,12 +67,13 @@ def run(work, machine):
     r = speed.Rig(os.path.join(work, machine.replace(":", "_")), machine, display=os.environ.get("XDISPLAY", ":91"))
     bad = []
     try:
-        for d in ("ECONV", "PDFS", "OUT"):
+        for d in ("ECONV", "PDFS", "MORE", "OUT"):
             os.makedirs(os.path.join(r.hd, d), exist_ok=True)
         shutil.copy(os.environ.get("ECONVERT_PRG") or os.path.join(TOP, "binary", "ECONVERT.PRG"),
                     os.path.join(r.hd, "ECONV", "ECONVERT.PRG"))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         make_pdf(os.path.join(r.hd, "PDFS", "IN.PDF"), book(2))
+        make_pdf(os.path.join(r.hd, "MORE", "TWO.PDF"), book(1))
         r.write("ECONV/ECONVERT.INF", "FOLDER=C:\\PDFS\n")
         r.write("LAUNCH.TXT", "C:\\ECONV\\ECONVERT.PRG\n")
         natfeats.on(r.hd)
@@ -84,11 +84,13 @@ def run(work, machine):
         time.sleep(3)
         r.still()
         start = r.shot("start")
-        steps = STEPS_TOS4 if "TOS 4" in r.describe() else STEPS
-        for i, (what, x, y) in enumerate(steps):
+        for i, (what, x, y) in enumerate(STEPS):
             if what == "key":
                 r.key(x)
                 time.sleep(1)
+            elif what == "folder":      # the list's rows from y 206, 16 high, folders by name
+                names = sorted(f.upper() for f in os.listdir(r.hd) if os.path.isdir(os.path.join(r.hd, f)))
+                r.click(260, 206 + 16 * names.index(x))
             elif what == "type":
                 r.type(x)
             elif what == "double":
@@ -104,21 +106,27 @@ def run(work, machine):
         # the band's colour icon whole after the list changed (2.45 and before
         # redrew the band's second line only, painted it navy over the icon's
         # lower half and left the icon so)
-        icon = icon_differs(start, os.path.join(r.shots, "step2.png"))
+        icon = icon_differs(start, os.path.join(r.shots, "step3.png"))
         if icon:
             bad.append("the band's icon changed after a file was added: %d pixels" % icon)
         con = r.console()
         counts = [l.split()[2] for l in con.splitlines() if l.startswith("ECONVERT files ")]
         if "1" not in counts:
             bad.append("the file never came into the list (%s)" % " ".join(counts))
-        elif counts[-1] != "1":
-            bad.append("the list lost the file: files %s" % " ".join(counts))
+        elif counts[-1] != "2":
+            bad.append("the list isn't IN.PDF and the folder's TWO.PDF: files %s" % " ".join(counts))
+        if "ECONVERT out-dialog C:\\OUT" not in con:
+            bad.append("Write to... didn't choose C:\\OUT: %s" % [l for l in con.splitlines() if "-dialog" in l])
         r.click(515, 415)            # Convert
         end = time.time() + 120
         while time.time() < end and "ECONVERT batch-done" not in r.console():
             time.sleep(1)
-        if "ECONVERT converted IN.PDF 0" not in r.console():
-            bad.append("IN.PDF not converted")
+        for f in ("IN.PDF", "TWO.PDF"):
+            if "ECONVERT converted %s 0" % f not in r.console():
+                bad.append("%s not converted" % f)
+        made = [f.upper() for f in os.listdir(os.path.join(r.hd, "OUT"))]
+        if len(made) != 2:
+            bad.append("C:\\OUT holds %s" % made)
         r.still()
         r.shot("done")
         print("%s: %s  (%s)" % (r.describe(), "ok" if not bad else "; ".join(bad), r.shots))
