@@ -71,7 +71,7 @@ def library(work):
     os.makedirs(state, exist_ok=True)
     make_pdf(os.path.join(root, "Welcome.pdf"), book(2))
     make_pdf(os.path.join(root, "Manuals", "Atari ST Internals.pdf"), book(6))
-    make_pdf(os.path.join(root, "Manuals", HEB + ".pdf"), book(2))     # (a Hebrew name: the first by its bytes)
+    make_pdf(os.path.join(root, "Manuals", HEB + ".pdf"), book(2))     # (a Hebrew name: the last, after Latin)
     # listed by the Pi, never in its index (not a document): left out of the dialog (2.54 listed it, and
     # choosing it said "Can't make the document: no such document")
     open(os.path.join(root, "Manuals", "notes.txt"), "w").write("not a document\n")
@@ -237,8 +237,7 @@ def run(work, machine):
         time.sleep(2)
         r.still()
         r.shot("5-back")
-        r.key("Down")               # Atari ST Internals: the second document (the Hebrew name sorts first:
-        r.key("Return")             # dirlist compares its bytes as signed, 0xD7 below 'A')
+        r.key("Return")             # Atari ST Internals: the first document, the keys' place
         if not wait(r, "EPDF library-opened", 300):
             bad.append("the book never opened: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
             return bad
@@ -329,8 +328,7 @@ def run(work, machine):
             time.sleep(3)
             r.still()
             r.shot("7-again")
-            # the dialog opens where it was: \Manuals\; Secret.pdf is the third document by name
-            r.key("Down")
+            # the dialog opens where it was: \Manuals\; Secret.pdf is the second document by name
             r.key("Down")
             r.key("Return")
             if wait(r, "EPDF password-asked first library", 120):
@@ -351,7 +349,6 @@ def run(work, machine):
             r.still()
             r.key("Down")
             r.key("Down")
-            r.key("Down")
             r.key("Return")
             if not wait(r, "EPDF opened Zebra.jpg", 300):
                 bad.append("the photo didn't open from the Library: %s" %
@@ -370,7 +367,9 @@ def run(work, machine):
         if wait(r, "EPDF geom", 30, n_open + 1):
             time.sleep(3)
             r.still()
-            time.sleep(1)              # (the first document: the keys' place)
+            for _ in range(3):         # (the last document by name: Hebrew after Latin, common cc036bb)
+                r.key("Down")
+            time.sleep(1)
             r.still()
             r.shot("10-hebrew")
             r.key("Return")
