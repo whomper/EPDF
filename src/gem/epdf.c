@@ -38,6 +38,7 @@
 #include "menu.h"
 #include "strip.h"
 #include "pics.h"
+#include "pic.h"
 #include "dspjpeg.h"
 #include "rdraw.h"
 #include "click.h"
@@ -314,6 +315,9 @@ static void ed_reset(void);
 static int ed_quiet;
 
 static void pw_for(const char *path);
+static void photo_mark(const char *p);
+static int photo_tmp(const char *path);
+static void photo_gone(const char *path);
 static void pw_forget_all(void);
 static const char *pw_kept(const char *path);
 
@@ -321,6 +325,7 @@ static void open_here(const char *p)
 {
 	if (!ed_may_close())
 		return;
+	photo_mark(NULL);	/* (open_doc marks a photo again) */
 	if (!ed_quiet) {
 		ed_reset();
 		ed_forget(0);
@@ -505,11 +510,30 @@ static int new_window(void)
 
 /* a file the user opens (Open..., a drop, VA_START, the command line):
    in the window shown when it has no document, else in a new one */
+static int photo_open(const char *p, char *tmp, int n);
+static int jpeg_name(const char *p);
+
 static void open_doc(const char *p)
 {
-	if ((doc_is_open() || doc_opening()) && !new_window())
+	char tmp[200];
+	int photo = photo_open(p, tmp, sizeof tmp);
+
+	if (photo < 0)
 		return;
-	open_here(p);
+	if ((doc_is_open() || doc_opening()) && !new_window()) {
+		if (photo)
+			pf_remove(tmp);
+		return;
+	}
+	if (photo) {	/* (the photo's page, under the photo's name) */
+		const char *b = strrchr(p, '\\');
+
+		open_here(tmp);
+		photo_mark(p);
+		doc_set_name(b ? b + 1 : p);
+		win_title();
+	} else
+		open_here(p);
 	wins_menu();
 }
 
@@ -564,7 +588,13 @@ static int close_window(EPDOC_T *d)
 	tr_stop();
 	ed_close_file();
 	ed_forget(0);
-	doc_close();
+	{
+		char was_path[200];
+
+		snprintf(was_path, sizeof was_path, "%s", doc_is_open() ? doc_path() : "");
+		doc_close();
+		photo_gone(was_path);	/* (a photo's page: never kept) */
+	}
 	winset_remove(&wins, win_handle());
 	win_close();
 	epdoc_free(d);
@@ -715,6 +745,8 @@ static struct edpaths {
 	long *lib_map, lib_npages, *lib_next, lib_nnext;
 	int lib_nins;
 	char lib_ins[4][200];
+	char photo[200];			/* opened from a JPEG on a disk: its path (the window's name, Save as...'s
+						   folder); the document is photoN.pdf beside EPDF (photo_open) */
 } *edp EPDOC;
 static char ed_title[64] EPDOC;
 static int ed_changed EPDOC;
@@ -927,8 +959,9 @@ static void lib_save(const char *path)
 	menus_due = 1;
 }
 
-static const DL_TYPE open_types[] = { { "PDF files", "PDF" }, { "All files", "" } };
-static const FP_SPEC open_spec = { "Open a PDF", "Open", "No folder opened from yet", "EPDF", open_types, 2 };
+static const DL_TYPE open_types[] = { { "PDF and JPEG files", "PDF JPG JPEG" }, { "PDF files", "PDF" },
+				       { "JPEG files", "JPG JPEG" }, { "All files", "" } };
+static const FP_SPEC open_spec = { "Open a PDF or a photo", "Open", "No folder opened from yet", "EPDF", open_types, 4 };
 #define OPEN_MOST 8
 static char (*picked)[FP_PATH + FP_LONG];
 static int npicked;
@@ -1124,6 +1157,100 @@ static void ed_forget(int all)
 		if (all || strcasecmp(p, doc_is_open() ? doc_path() : ""))
 			pf_remove(p);
 	}
+}
+
+/* ---------------------------------------------------------------- a photo
+   (decided 3 Dec 2026: a JPEG opens from a disk as from the Library): made a
+   one-page PDF beside the program by EConvert's picpdf.c (in epdfedit.ovl),
+   photo1.pdf to photo8.pdf, the first not open; removed when its window
+   closes, and every one at the end */
+#define PHOTO_MOST 8
+static int photo_made;
+static unsigned char photo_taken;	/* (bit k-1: photoK.pdf a window's, from its making to its window's close) */
+
+static void photo_path(char *p, size_t n, int k)
+{
+	snprintf(p, n, "%s%sphoto%d.pdf", start_dir, start_dir[0] ? "\\" : "", k);
+}
+
+/* a name that ends in .jpg or .jpeg */
+static int jpeg_name(const char *p)
+{
+	const char *dot = strrchr(p, '.');
+
+	return dot && (!strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg"));
+}
+
+/* the document opened from a photo at p (NULL: not from one) */
+static void photo_mark(const char *p)
+{
+	if (edp)
+		snprintf(edp->photo, sizeof edp->photo, "%s", p ? p : "");
+}
+
+/* path one of the photos' PDFs */
+static int photo_tmp(const char *path)
+{
+	char t[200];
+	int k;
+
+	for (k = 1; photo_made && k <= PHOTO_MOST; k++) {
+		photo_path(t, sizeof t, k);
+		if (!strcasecmp(t, path))
+			return k;
+	}
+	return 0;
+}
+
+/* path, if it is a photo's page, removed and its name free again */
+static void photo_gone(const char *path)
+{
+	int k = photo_tmp(path);
+
+	if (k) {
+		pf_remove(path);
+		photo_taken &= (unsigned char)~(1 << (k - 1));
+	}
+}
+
+/* p a JPEG (by its first bytes)? Then its page made in tmp: 1; 0 not a JPEG (opened as a PDF); -1 it
+   couldn't be made (said) */
+static int photo_open(const char *p, char *tmp, int n)
+{
+	unsigned char b[3];
+	long size = 0;
+	char why[80];
+	void *h = pdf_os_open(p, &size);
+	int k;
+
+	if (!h)
+		return 0;	/* (open_here says what is wrong) */
+	k = pdf_os_read(h, 0, b, 3) == 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff;
+	pdf_os_close(h);
+	if (!k)
+		return 0;
+	for (k = 1; k <= PHOTO_MOST; k++) {
+		photo_path(tmp, (size_t)n, k);
+		if (!(photo_taken & (1 << (k - 1))) && !doc_open_anywhere(tmp))
+			break;
+	}
+	if (k > PHOTO_MOST) {
+		alert(1, "[1][EPDF shows eight photos at|most: close one first.][ OK ]");
+		return -1;
+	}
+	if (!epovl_need(EPOVL_EDIT_ID))
+		return -1;
+	photo_made = 1;
+	if (cv_picture_pdf(PIC_JPEG, p, tmp, why, sizeof why)) {
+		const char *s = strrchr(p, '\\');
+
+		log_event("photo", "failed", why);
+		alert(1, "[1][%.30s can't be shown:|%.40s.][ OK ]", s ? s + 1 : p, why);
+		return -1;
+	}
+	photo_taken |= (unsigned char)(1 << (k - 1));
+	log_event("photo", p, tmp);
+	return 1;
 }
 
 /* an edit file open (the document's changes): closed before it is removed */
@@ -1386,12 +1513,22 @@ static int save_doc(int ask)
 		return 0;
 	if (!ask && !ed_changed)
 		return 1;
+	if (!ask && (edp->photo[0] || jpeg_name(edp->lib_from)))
+		ask = 1;	/* (a photo's page: kept as a PDF of its own, the photo as it is) */
 	if (!ask && edp->lib_from[0]) {	/* (a Library document: saved there) */
 		lib_save(edp->lib_from);
 		return 1;
 	}
 	if (ask) {
 		snprintf(name, sizeof name, "%s", ed_title[0] ? ed_title : doc_name());
+		if (jpeg_name(name)) {	/* (a photo: "photo.pdf", the PDF beside it) */
+			char *dot = strrchr(name, '.');
+
+			if ((size_t)(dot - name) + 5 <= sizeof name)
+				strcpy(dot, ".pdf");
+		}
+		if (edp->photo[0])
+			own = edp->photo;
 		s = strrchr(own, '\\');
 		if (s && s - own < FP_PATH - 1)
 			snprintf(dir, sizeof dir, "%.*s", (int)(s - own + 1), own);
@@ -1411,7 +1548,7 @@ static int save_doc(int ask)
 				char *dot;
 
 				snprintf(t, sizeof t, "%s", ed_title[0] ? ed_title : doc_name());
-				if ((dot = strrchr(t, '.')) != NULL && !strcasecmp(dot, ".pdf"))
+				if ((dot = strrchr(t, '.')) != NULL && (!strcasecmp(dot, ".pdf") || jpeg_name(t)))
 					*dot = 0;
 			}
 			lib_set_save(doc_prepared() && !strcasecmp(doc_original(), doc_path()), t);
@@ -3643,6 +3780,15 @@ int main(void)
 	if (ed_origin[0])
 		doc_close();	/* (the edit file open: closed before it is removed) */
 	ed_forget(1);			/* the edit files: never kept */
+	if (photo_made) {		/* (nor the photos' pages) */
+		char t[200];
+		int k;
+
+		for (k = 1; k <= PHOTO_MOST; k++) {
+			photo_path(t, sizeof t, k);
+			pf_remove(t);
+		}
+	}
 	if (prjob_on()) {
 		/* a job still printing: stopped at its next band and the printer's
 		   workstation closed (v_clswk), which sends what the driver holds;

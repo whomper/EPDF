@@ -826,7 +826,7 @@ EPDF_OBJS = $(filter-out $(EP_NET_OBJ) $(EP_EDIT_OBJ) $(EP_LIB_OBJ),$(call JB2AS
 # ColdFire's takes no division helpers, which common's tos.c gives both).
 EP_NET_OBJ = $(addprefix build/m68000/,src/gem/gwopen.o src/pigate.o src/gem/trview.o src/view/trpara.o \
              common/src/translate.o common/ui/langs.o)
-EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsave.o src/gem/prjob.o common/ui/print.o)
+EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsave.o src/gem/prjob.o common/ui/print.o src/conv/picpdf.o)
 # epdflib.ovl (the Library, decided 1 Dec 2026; docs/LIBRARY.md): EPDF's side and common's client, loaded
 # into TT RAM where there is some (epovl.c's pf_ovl_alloc). pigate.o's option builder (pg_query) is in it
 # too, as in epdfnet.ovl: the variant is the Gateway's options

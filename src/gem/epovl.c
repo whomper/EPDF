@@ -290,6 +290,13 @@ int translate_languages(const char *host, unsigned short port, SBUF *out, char *
 
 /* ---------------------------------------------------------------- epdfedit.ovl */
 
+int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int errlen)
+{
+	if (EDIT)
+		return EDIT->cv_picture_pdf(kind, in, out, err, errlen);
+	snprintf(err, (size_t)errlen, "EPDFEDIT.OVL isn't loaded");
+	return -1;
+}
 int edjob_copy(const char *from, const char *to) { return EDIT ? EDIT->edjob_copy(from, to) : 0; }
 int edjob_edit(const char *const *srcs, int n, const PSPAGE *pg, long np, const char *to)
 {

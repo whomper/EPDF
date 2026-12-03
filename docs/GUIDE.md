@@ -24,6 +24,9 @@ joined and wrapped to the window, or each line as it is on the page.
 - **Open a PDF:** **File > Open...** (^O), drop a PDF on EPDF's window or on `EPDF.PRG`, or
   double-click a PDF once EPDF is installed as the application for `PDF` files (on TOS 2, 3 and 4:
   **Options > Install application...** on the desktop).
+- **Open a photo:** a JPEG opens the same way, from a disk or the Library. EPDF shows it as a page
+  of its own, the right way up, under the photo's name. To keep it with changes (pages inserted),
+  **Save as...** writes a PDF beside it; the photo itself is never changed.
 
 **Needs:** any ST, STE, TT or Falcon with 1 MB or more; TOS 1.04 or newer, EmuTOS, MagiC or MiNT;
 a screen 640 pixels wide or more. EPDF takes about 390 KB when it starts, and more as it reads: on a

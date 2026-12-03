@@ -32,6 +32,7 @@
 #include "edjob.h"
 #include "prjob.h"
 #include "libcli.h"
+#include "conv/picpdf.h"
 
 #define EPOVL_NET_MAGIC 0x45504E31UL	/* "EPN1" */
 #define EPOVL_EDIT_MAGIC 0x45504531UL	/* "EPE1" */
@@ -76,6 +77,7 @@
 	X(translate_languages, int, (const char *, unsigned short, SBUF *, char *, int))
 
 #define EPOVL_EDIT_LIST(X) \
+	X(cv_picture_pdf, int, (int, const char *, const char *, char *, int)) \
 	X(edjob_copy, int, (const char *, const char *)) \
 	X(edjob_edit, int, (const char *const *, int, const PSPAGE *, long, const char *)) \
 	X(edjob_on, int, (void)) \

@@ -26,6 +26,7 @@ File > Open (^O) is the family dialog:
     from the original's master (4 pages, a master, its page 1 the
     original's page 2), the original unchanged;
   - Secret.pdf (protected): the password asked, given: opened;
+  - Zebra.jpg, a photo: made a one-page PDF by the Pi, opened under its name;
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
 network()), the Gateway at 127.0.0.1."""
@@ -72,6 +73,10 @@ def library(work):
         make_pdf(plain, book(3))
         subprocess.run(["qpdf", "--encrypt", "--user-password=" + PASSWORD, "--owner-password=o", "--bits=256", "--",
                         plain, os.path.join(root, "Manuals", "Secret.pdf")], check=True)
+    # a photo (decided 3 Dec 2026: a JPEG opens from the Library; AERA-Gateway's AERA.kind=picture), last
+    # by name in Manuals
+    from PIL import Image
+    Image.new("RGB", (240, 160), (30, 140, 200)).save(os.path.join(root, "Manuals", "Zebra.jpg"), quality=85)
     for d, _, fs in os.walk(root):
         for n in fs:
             os.utime(os.path.join(d, n), (time.time() - 600, time.time() - 600))
@@ -315,6 +320,22 @@ def run(work, machine):
                     bad.append("the protected book didn't open with its password")
             else:
                 bad.append("no password asked for Secret.pdf: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
+        # Zebra.jpg, a photo: made a PDF by the Pi and opened under its name
+        time.sleep(4)
+        n_open = r.console().count("EPDF geom")
+        r.key("ctrl+o")
+        if wait(r, "EPDF geom", 30, n_open + 1):
+            time.sleep(3)
+            r.still()
+            r.key("Down")
+            r.key("Down")
+            r.key("Return")
+            if not wait(r, "EPDF opened Zebra.jpg", 300):
+                bad.append("the photo didn't open from the Library: %s" %
+                           [l for l in r.console().splitlines() if "library" in l][-4:])
+            time.sleep(4)
+            r.still()
+            r.shot("9-photo")
         time.sleep(4)
         r.shot("9-end")
         r.key("ctrl+q")

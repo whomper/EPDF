@@ -287,6 +287,20 @@ not indexed or searched, with no variants; the other way is
 `--library-other refuse|keep`, refuse until the owner answers. Whether the
 Library window shows such files is the owner's, with the screens.
 
+A photo (decided 3 Dec 2026: EPDF opens a JPEG from the Library and from a
+disk; AERA-Gateway's dd48ca7): a `.jpg` or `.jpeg` whose bytes start
+`FF D8 FF` is a document of its own, `AERA.kind=picture;AERA.pages=1` in
+MLSD, indexed by its name. PREPARE makes its variant with aerapdf as for a
+PDF: one page in the photo's shape, upright by its EXIF orientation
+(src/conv/picpdf.c). A STOR or SITE EDIT over the photo's own name is
+`553 a picture: save it under another name`; EPDF goes to Save as...
+itself (^S on a photo asks for a name, proposing NAME without `.jpg`). An
+`L ID` line naming a picture takes its page from aerapdf's
+`--keep-original` copy (an edit that began from a photo). On a disk EPDF
+makes the page itself with the same picpdf.c (in epdfedit.ovl), as
+`photo1.pdf` to `photo8.pdf` beside EPDF.PRG, removed when its window
+closes (tests/hatari/photo.py; the Library's in libview.py).
+
 ## What EPDF's sources give the Pi (built by AERA-Gateway from pdf/)
 
 - `build/pdftext --index FILE.pdf`: the index's text and facts in one run.
