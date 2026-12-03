@@ -77,6 +77,27 @@ def main():
             rc, out, err = read(pdf, "ownerpw", 2)
             check(rc == 0 and out == plain and "owner 1 print 1 copy 1" in err,
                   "%s, the owner's: opened, the restrictions lifted" % name)
+        # /P written unsigned (pypdf's 4294967292 for -4, nothing restricted):
+        # its 32 bits go into revisions 2-4's key; 2.52's lexer saturated
+        # 429496729x to 0xFFFFFFFF and no password opened it
+        if shutil.which("fix-qdf"):
+            for name, opts in (("RC4 40", ["--bits=40"]), ("RC4 128", ["--bits=128", "--use-aes=n"]),
+                               ("AES-128", ["--bits=128", "--use-aes=y"])):
+                q = os.path.join(w, "q.pdf")
+                subprocess.run(["qpdf", "--allow-weak-crypto", "--qdf", "--encrypt", "--user-password=userpw",
+                                "--owner-password=ownerpw"] + opts + ["--", src, q], check=True, capture_output=True)
+                data = open(q, "rb").read()
+                check(b"/P -4 " in data, "%s, nothing restricted: qpdf's /P -4" % name)
+                q2 = os.path.join(w, "q2.pdf")
+                with open(q2, "wb") as f:
+                    f.write(subprocess.run(["fix-qdf"], input=data.replace(b"/P -4 ", b"/P 4294967292 "),
+                                           capture_output=True, check=True).stdout)
+                for pw in ("userpw", "ownerpw"):
+                    rc, out, err = read(q2, pw, 2)
+                    check(rc == 0 and out == plain and "print 1 copy 1" in err,
+                          "%s, /P 4294967292, the %s: opened" % (name, pw[:-2]))
+        else:
+            print("password: /P unsigned SKIPPED (no fix-qdf)")
         # an empty user password: nothing asked, the restrictions as set
         pdf = os.path.join(w, "e.pdf")
         protect(src, pdf, "", "ownerpw", ["--bits=256", "--print=none", "--extract=n"], False)
