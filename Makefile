@@ -1131,6 +1131,10 @@ track-test: binary/EPDF.PRG binary/LAUNCH.PRG
 goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/gotopage.py build/goto
 .PHONY: goto-test
+# the Library's session against a Gateway that never answers: given up and tried again under File > Open
+libwait-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/libwait.py build/libwait
+.PHONY: libwait-test
 # a Word document opened (File > Open's Word files): made a PDF by pdfgate's LibreOffice, ST:mono
 word-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/word.py build/word

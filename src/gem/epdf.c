@@ -1021,7 +1021,7 @@ static void lib_save(const char *path)
 	menus_due = 1;
 }
 
-static const DL_TYPE open_types[] = { { "PDF, JPEG and Word files", "PDF JPG JPEG DOC DOCX" }, { "PDF files", "PDF" },
+static const DL_TYPE open_types[] = { { "PDF/JPG/Word files", "PDF JPG JPEG DOC DOCX" }, { "PDF files", "PDF" },
 				       { "JPEG files", "JPG JPEG" }, { "Word files", "DOC DOCX" }, { "All files", "" } };
 static const FP_SPEC open_spec = { "Open a PDF or a photo", "Open", "No folder opened from yet", "EPDF", open_types, 5 };
 #define OPEN_MOST 8

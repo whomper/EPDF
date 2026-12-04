@@ -231,19 +231,31 @@ static void lib_path(const char *in, char *out, int n, int atari_last)
 }
 
 /* the session opened (again), its variant set: on the job's stack */
+/* the session's opening waits at most this for each of the Gateway's
+   replies (its TCP connect: net_tos's 20 s); a reply that never came held
+   the Library away for a minute (4 Dec 2026). The session's own commands
+   keep ftp_timeout's 60 s: a page made on the Pi takes its time */
+#define LIB_REPLY_S 10
+
 static int connect(char *vb, int nvb, const char **lines)
 {
 	int n, rc;
+	short was = ftp_timeout;
 	if (rp)
 		repo_close(rp);
+	ftp_timeout = LIB_REPLY_S;
 	rp = repo_open(host, port, pass, q_err, sizeof q_err);
-	if (!rp)
-		return 0;
-	snprintf(rp->cache, sizeof rp->cache, "%s", cache);
-	n = variant_lines(vb, nvb, lines, 16);
-	rc = repo_variant(rp, lines, n, 0);
-	if (rc != 1)
-		snprintf(q_err, sizeof q_err, "%s", rp->err);
+	if (rp) {
+		snprintf(rp->cache, sizeof rp->cache, "%s", cache);
+		n = variant_lines(vb, nvb, lines, 16);
+		rc = repo_variant(rp, lines, n, 0);
+		if (rc != 1)
+			snprintf(q_err, sizeof q_err, "%s", rp->err);
+	} else
+		rc = 0;
+	ftp_timeout = was;
+	if (rp && rp->f && rp->f->c)
+		rp->f->c->timeout_ms = (long)was * 1000L;
 	return rc;
 }
 
@@ -405,26 +417,32 @@ static void lost(void)
 
 /* ---- the place ---- */
 
+/* filepick's place: 1 the session answers, 0 it is opening (the drive
+   pop-up shows "Library (connecting...)" greyed), -1 none (no Gateway
+   given, no network, or the last try failed: tried again LIB_AGAIN_MS
+   after it) */
+#define LIB_AGAIN_MS 10000UL
+
 static int p_ready(void)
 {
 	if (state == 2)
 		return 1;
 	if (!host[0])
-		return 0;
-	if (state == 0 || (state == 3 && tos_ms() - failed_at > 30000UL)) {
+		return -1;
+	if (state == 0 || (state == 3 && tos_ms() - failed_at > LIB_AGAIN_MS)) {
 		static int net_ready;
 
 		if (q && !q_done)
-			return 0;
+			return state == 3 ? -1 : 0;
 		if (!net_ready && !(net_ready = net_init())) {	/* (STinG or MiNTnet: none, no Library) */
 			state = 3;
 			failed_at = tos_ms();
 			log_event("library", "failed", "no network");
-			return 0;
+			return -1;
 		}
 		measure();	/* (the AES's, here on the main stack) */
 		if (!begin(Q_CONNECT))
-			return 0;
+			return state == 3 ? -1 : 0;
 		state = 1;
 		log_event("library", "connecting", host);
 	}
@@ -434,7 +452,7 @@ static int p_ready(void)
 		failed_at = tos_ms();
 		log_event("library", state == 2 ? "there" : "failed", state == 2 ? "" : q_err);
 	}
-	return state == 2;
+	return state == 2 ? 1 : state == 1 ? 0 : -1;
 }
 
 static int p_list(const char *dir, DLIST *d)
@@ -499,8 +517,9 @@ void lib_setup(const char *h, unsigned short p, const char *pw, const char *dir)
 	snprintf(cache, sizeof cache, "%s%s", dir, dir[0] && dir[strlen(dir) - 1] != '\\' ? "\\" : "");
 	if (p)
 		port = p;
-	if (!rp)
-		state = 0;
+	if (!rp && state != 1)
+		state = 0;	/* (never while it opens: 2.56 set 0 under a connect in flight, which then
+				   had no more turns, and the Library never came; 4 Dec 2026) */
 }
 
 void lib_set_conv(int pages, int photos, int optimise, int previews, int keep, int thumbs)
