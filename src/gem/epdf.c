@@ -3599,6 +3599,13 @@ int main(void)
 		{
 			long pw = win_progress_wait();	/* the row to go once nothing has run for a while */
 
+			/* the Library's session opening: its turns wait on the network
+			   (10 ms at most), so the mouse moving doesn't slow them to one
+			   reply each 500 ms (a session took 2 s to its sixth command,
+			   4 Dec 2026, and the file dialog came before it) */
+			if (lib_warming && t > BG_PACE)
+				t = BG_PACE;
+
 			if (pw >= 0) {
 				if (!(flags & MU_TIMER) || (unsigned long)pw < t)
 					t = (unsigned long)pw;
@@ -3721,7 +3728,7 @@ int main(void)
 						}
 					}
 				}
-			} else if (lib_warming && (bg_may_work() || !doc_is_open()) && ((lib_turn ^= 1) || !doc_pending())) {
+			} else if (lib_warming && ((lib_turn ^= 1) || !doc_pending())) {
 				bg_begin();
 				lib_warming = lib_warm();
 			} else if (lib_busy() && (bg_may_work() || !doc_is_open()) && ((lib_turn ^= 1) || !doc_pending())) {
