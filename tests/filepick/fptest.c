@@ -198,10 +198,15 @@ int main(void)
 			char t[8] = "";
 			Fread((short)h, 4, t);
 			Fclose((short)h);
-			late = !strncmp(t, "late", 4);
+			late = !strncmp(t, "late", 4) || !strncmp(t, "lone", 4);
 			now = !strncmp(t, "now", 3);	/* (answering already: a save that opens in it) */
 			filepick_place = &stand_in;
 			strcpy(recent[1], "LIB:\\Manuals\\");
+			if (!strncmp(t, "lone", 4)) {	/* (no drive's folder among the recent: the dialog
+							   opens on the drive's root, from a literal "") */
+				strcpy(recent[0], recent[1]);
+				recent[1][0] = 0;
+			}
 			if (Fopen("C:\\FPFOLDER.TXT", 0) >= 0) {
 				strcpy(dir, "LIB:\\Manuals\\");
 				folder_mode(dir, recent);
@@ -224,6 +229,12 @@ int main(void)
 			nf_debug(b);
 			snprintf(b, sizeof(b), "FPT dir %s; recent %s\n", dir, recent[0]);
 			nf_debug(b);
+			{	/* the program's empty strings, one merged literal: never written (EPDF 2.55's
+				   took the folder of a dialog that opened as the Library waited) */
+				const char *volatile e = "";
+				snprintf(b, sizeof(b), "FPT empty %s\n", e[0] ? "written" : "kept");
+				nf_debug(b);
+			}
 			appl_exit();
 			return 0;
 		}
