@@ -61,6 +61,7 @@ static const MBAR_ITEM page_items[] = {
 	{ "-", NULL, CMD_NONE },
 	{ "First page", "^Home", CMD_FIRST },
 	{ "Last page", "\x01^Home", CMD_LAST },
+	{ "Go to page...", NULL, CMD_GOTO },	/* a page by its number (4 Dec 2026) */
 	{ "-", NULL, CMD_NONE },
 	/* the page in view, or the pages selected in the strip ("Delete pages"
 	   then); Del while the strip has the keys (decided 29 Nov 2026) */

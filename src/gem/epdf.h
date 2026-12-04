@@ -243,5 +243,6 @@ void font_text(short id, short w, short h);	/* text_font, when the font or cell 
 
 /* find.c */
 int find_dialog(char *text);		/* text: 65 bytes; 1 when Find was chosen */
+int goto_dialog(long now, long last, long *page);	/* pages 1..last: 1 and *page (from 1) when Go was chosen */
 
 #endif

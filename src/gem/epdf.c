@@ -1827,17 +1827,17 @@ static long find_left EPDOC;			/* pages it may still look at */
    every step of a selection dragged) */
 /* what the menu tree shows (menu_states: set only when it changes); -1 not
    known (a tree just built: menu_rebuild) */
-static signed char ms_was[14] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+static signed char ms_was[15] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 static signed char ms_tick = -1, ms_ztick = -1, ms_plural = -1;
 
 static void menu_states(void)
 {
-	static const short cmd[14] = { CMD_COPY, CMD_SELALL, CMD_FIND, CMD_FINDNEXT, CMD_FINDPREV, CMD_PAGES,
+	static const short cmd[15] = { CMD_COPY, CMD_SELALL, CMD_FIND, CMD_FINDNEXT, CMD_FINDPREV, CMD_PAGES,
 				       CMD_SAVEOPT, CMD_ZOOMTOGGLE, CMD_OPEN, CMD_PRINT,
-				       CMD_INSERT, CMD_SAVE, CMD_SAVEAS, CMD_DELPAGE };
+				       CMD_INSERT, CMD_SAVE, CMD_SAVEAS, CMD_DELPAGE, CMD_GOTO };
 	signed char *was = ms_was;
 	DOCVIEW *v = doc_view();
-	signed char now[14], z;
+	signed char now[15], z;
 	/* a job the user started (a copy, a search, the Gateway's conversion):
 	   the commands that would start another are greyed till it ends (D19,
 	   decided 9 Nov 2026) */
@@ -1864,6 +1864,7 @@ static void menu_states(void)
 	now[10] = v && !job && !doc_encrypted();	/* Insert PDF... */
 	now[11] = v && !job && ed_changed;	/* Save: with changes */
 	now[12] = v && !job && !doc_encrypted();	/* Save as... */
+	now[14] = v && doc_pages() > 1;		/* Go to page...: a document of more than one page */
 	{
 		/* Delete page: not the only page, nor every page selected */
 		long np = doc_pages(), sel = strip_selected(NULL, np);
@@ -1883,7 +1884,7 @@ static void menu_states(void)
 			}
 		}
 	}
-	for (i = 0; i < 14; i++)
+	for (i = 0; i < 15; i++)
 		if (now[i] != was[i]) {
 			/* an item's state is its own tree's bit, seen when its menu
 			   drops: set here, no AES call (a copy greys and ungreys ten
@@ -2652,6 +2653,15 @@ static void command(int c)
 	case CMD_LAST:
 		page_step(doc_pages());
 		break;
+	case CMD_GOTO: {		/* a page by its number: 1 to the document's last */
+		DOCVIEW *v = doc_view();
+		long p;
+
+		if (v && doc_pages() > 1 && goto_dialog(dv_page_at_top(v) + 1, doc_pages(), &p))
+			page_step(p - 1 - dv_page_at_top(v));
+		font_touch();
+		break;
+	}
 	case CMD_COPY:
 		if (doc_may_copy())	/* (its author's restriction: greyed, ^C too) */
 			copy();

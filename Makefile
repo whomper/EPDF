@@ -1127,6 +1127,10 @@ hebfont-test: binary/EPDF.PRG binary/LAUNCH.PRG
 track-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/track.py build/track
 .PHONY: track-test
+# Page > Go to page... (its range alert, Undo) on ST:mono and Falcon:16
+goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/gotopage.py build/goto
+.PHONY: goto-test
 # a Word document opened (File > Open's Word files): made a PDF by pdfgate's LibreOffice, ST:mono
 word-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/word.py build/word
