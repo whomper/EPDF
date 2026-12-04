@@ -864,6 +864,13 @@ at first. This section is kept up to date: the build, the tests, what a release 
   reproducible on FAKESTNG, to look at with the owner's STinG setup. Folders with a space in their
   name refused 550 (eftpgate took the argument's first word): AERA-Gateway's c93381f, its release after
   1.73.
+  After 2.56 (for the next release): a click on the scroll bar moved two screens on EmuTOS (its AES
+  repeats WM_ARROWED at once, with no delay); common 8227499's gem_emu.c (this session's patch,
+  AERA-Atari 5dfeeba; the hub's 3355450 a weak alias in gem.c) gives a press its first message, none
+  for 250 ms, then one each 60 ms, on EmuTOS's own AES only; gem_emu.o linked last in EPDF.PRG,
+  ECONVERT.PRG, LAUNCH and APTERM (EP_PAD_U 250 -> 200, EC_LAST_PAD 60 -> 10: every section at
+  v2.56's places by the link maps). Not seen on TOS 4.04 with NVDI (asked through the hub). Rig
+  tests/hatari/track.py (`make track-test`; AERA_TOS=emutos: 2.56 fails it).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
