@@ -1428,6 +1428,7 @@ static int run(const FP_SPEC *sp, char *dir, char recent[FP_RECENT][FP_PATH], vo
 {
 	short x, y, w, h, idx = 0, m[8];
 	int done = 0, added = 0, i;
+	const char *start;
 	AEVENT e;
 	spec = sp;
 	field_idx = &idx;
@@ -1441,17 +1442,21 @@ static int run(const FP_SPEC *sp, char *dir, char recent[FP_RECENT][FP_PATH], vo
 	build();
 	ted_path.te_txtlen = FP_PATH;
 	finding = 0;
+	start = dir;
 	if (place_dir(dir) && PLACE->ready() <= 0) {
-		/* the place isn't there: the newest folder of a drive, else the drive's root */
-		dir = "";
+		/* the place isn't there: the newest folder of a drive, else the
+		   drive's root. Only start moves: dir is written back at the end,
+		   and a literal "" or a recent entry must never be (EPDF 2.55's
+		   empty strings held the dialog's folder after it, 4 Dec 2026) */
+		start = "";
 		for (i = 0; i < FP_RECENT && recent[i][0]; i++)
 			if (recent[i][1] == ':') {
-				dir = recent[i];
+				start = recent[i];
 				break;
 			}
 	}
-	if (dir[0] && (dir[1] == ':' || place_dir(dir)))
-		snprintf(dir_now, sizeof(dir_now), "%s", dir);
+	if (start[0] && (start[1] == ':' || place_dir(start)))
+		snprintf(dir_now, sizeof(dir_now), "%s", start);
 	else
 		snprintf(dir_now, sizeof(dir_now), "%c:\\", (char)('A' + Dgetdrv()));
 	read_folder();
