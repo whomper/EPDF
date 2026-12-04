@@ -501,7 +501,7 @@ static const char *p_propose(void)
 static const FP_PLACE place = {
 	"Library", "Lib", PREFIX, "Find", "%ld found, best first. Esc: back to %s",
 	"\\/:*?\"<>|", "[1][A name in the Library can't|have \\ / : * ? \" < or >.][ OK ]",
-	p_ready, p_list, p_find, lib_name_shown, p_note, p_propose
+	p_ready, p_list, p_find, lib_name_shown, p_note, p_propose, "Library (connecting...)"
 };
 
 /* ---- EPDF's calls ---- */
