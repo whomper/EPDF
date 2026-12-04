@@ -729,7 +729,7 @@ binary/ECONVERT.PRG: XCPU = -m68000
 # the two editions' alerts (common's cpucheck.c, fbalert.c), linked last
 # and a pad at the very end (2.44: after them), so the tables, the variables
 # and the bss start at 2.43's places
-EC_LAST = build/m68000ec/common/atari/cpucheck.o build/m68000ec/src/econv/fbalert.o build/m68030/eclastpad.o
+EC_LAST = build/m68000ec/common/atari/cpucheck.o build/m68000ec/src/econv/fbalert.o build/m68030/eclastpad.o build/m68000ec/common/atari/gem_emu.o
 # after util.o (2.46: common bfc4656's sb_printf)
 build/m68030/ecutpad.o: FT_PAD = -DFT_PAD_NAME=ec_ut_pad -DFT_PAD_TEXT=$(EC_UT_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_UT_PAD ?= 208
@@ -754,7 +754,7 @@ CT_LC_PAD ?= 0
 build/m68030/ecavpad.o: FT_PAD = -DFT_PAD_NAME=ec_av_pad -DFT_PAD_TEXT=$(EC_AV_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_AV_PAD ?= 232
 build/m68030/eclastpad.o: FT_PAD = -DFT_PAD_NAME=ec_last_pad -DFT_PAD_TEXT=$(EC_LAST_PAD) -DFT_PAD_RO=$(EC_LAST_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_LAST_PAD_DATA)
-EC_LAST_PAD ?= 60
+EC_LAST_PAD ?= 10
 EC_LAST_PAD_RO ?= 144
 EC_LAST_PAD_DATA ?= 220
 binary/ECONVERT.PRG: $(EC_OBJS) $(EC_LAST) build/m68000ec/crt0_ec.o build/m68000/nf.o build/m68000ec/crash_s.o build/m68000ec/coro.o common/atari/link.ld | binary
@@ -952,7 +952,7 @@ build/m68000/eppad_rd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_rd -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_ut.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ut -DFT_PAD_TEXT=$(EP_PAD_UT) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_ab.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ab -DFT_PAD_TEXT=$(EP_PAD_AB) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_AV ?= 164
-EP_PAD_U ?= 250
+EP_PAD_U ?= 200
 EP_PAD_AB ?= 148
 EP_PAD_RD ?= 246
 EP_PAD_RD_BSS ?= 252
@@ -1026,7 +1026,7 @@ EP_KEEP = -Wl,-u,ep_pad_a -Wl,-u,ep_pad_a_data -Wl,-u,ep_pad_a_ro -Wl,-u,ep_pad_
 # there moves off its cache places (text, its tables, its variables)
 EPDF_LAST = \
   build/m68000/common/atari/cpucheck.o build/m68000/src/gem/fbalert.o \
-  build/m68000/common/ui/filepick.o build/m68000/common/src/dirlist.o build/m68000/common/ui/fsel.o build/m68000/eppad_u.o
+  build/m68000/common/ui/filepick.o build/m68000/common/src/dirlist.o build/m68000/common/ui/fsel.o build/m68000/eppad_u.o build/m68000/common/atari/gem_emu.o
 EPDF_ORDER0 = $(patsubst %/src/gem/epdf.o,%/src/gem/epdf.o build/m68000/eppad_b.o,$(patsubst %/common/src/conn.o,%/common/src/conn.o build/m68000/eppad_c.o,$(patsubst %/common/src/ovl.o,%/common/src/ovl.o build/m68000/eppad_d.o,$(EPDF_HOT) $(filter-out $(EPDF_HOT) $(EPDF_LAST),$(EPDF_OBJS)) $(EPDF_LAST))))
 EPDF_ORDER1 = $(patsubst %/src/gem/pics.o,%/src/gem/pics.o build/m68000/eppad_m.o,$(patsubst %/src/gem/doc.o,%/src/gem/doc.o build/m68000/eppad_j.o,$(patsubst %/src/pdfimg.o,%/src/pdfimg.o build/m68000/eppad_h.o,$(patsubst %/src/jpx.o,%/src/jpx.o build/m68000/eppad_i.o,$(EPDF_ORDER0)))))
 EPDF_ORDER2 = $(patsubst %/src/pigate.o,%/src/pigate.o build/m68000/eppad_x.o,$(patsubst %/common/ui/text.o,%/common/ui/text.o build/m68000/eppad_w.o,$(patsubst %/common/atari/gem.o,%/common/atari/gem.o build/m68000/eppad_n.o,$(patsubst %/common/ui/dialog.o,%/common/ui/dialog.o build/m68000/eppad_v.o,$(patsubst %/common/ui/textcells.o,%/common/ui/textcells.o build/m68000/eppad_o.o,$(patsubst %/common/atari/net_tos.o,%/common/atari/net_tos.o build/m68000/eppad_p.o,$(patsubst %/src/gem/font.o,%/src/gem/font.o build/m68000/eppad_q.o,$(EPDF_ORDER3))))))))
@@ -1044,16 +1044,16 @@ binary/EPDF.PRG: $(EPDF_ORDER) build/m68000/crt0_epdf.o build/m68000/nf.o build/
 build/m68000/epdf.elf: binary/EPDF.PRG ;
 
 # starts a program with a command line, for the rigs (atari/launch.c)
-binary/LAUNCH.PRG: build/m68000/atari/launch.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o common/atari/link.ld | binary
+binary/LAUNCH.PRG: build/m68000/atari/launch.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o build/m68000/common/atari/gem_emu.o common/atari/link.ld | binary
 	$(XCC) -m68000 -nostdlib -static -no-pie -Wl,--emit-relocs -Wl,-T,common/atari/link.ld -Wl,--gc-sections \
 	  -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--no-warn-rwx-segments -o build/m68000/launch.elf \
-	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/launch.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o -lgcc
+	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/launch.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/common/atari/gem_emu.o -lgcc
 	python3 common/tools/elf2tos.py build/m68000/launch.elf $@
 # a shutdown's AP_TERM sent to EPDF (tests/hatari/mint.py's "apterm")
-binary/APTERM.PRG: build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o common/atari/link.ld | binary
+binary/APTERM.PRG: build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o build/m68000/common/atari/gem_emu.o common/atari/link.ld | binary
 	$(XCC) -m68000 -nostdlib -static -no-pie -Wl,--emit-relocs -Wl,-T,common/atari/link.ld -Wl,--gc-sections \
 	  -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--no-warn-rwx-segments -o build/m68000/apterm.elf \
-	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o -lgcc
+	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/common/atari/gem_emu.o -lgcc
 	python3 common/tools/elf2tos.py build/m68000/apterm.elf $@
 
 # ---------------------------------------------------------------- the icons (guidelines 5.5)
@@ -1122,6 +1122,11 @@ gui-test: binary/EPDF.PRG binary/LAUNCH.PRG
 hebfont-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/hebfont.py build/hebfont
 .PHONY: hebfont-test
+# a click on the scroll bar moves one screen (common's gem_emu.c on EmuTOS): ST:mono and Falcon:16,
+# with AERA_TOS=emutos too
+track-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/track.py build/track
+.PHONY: track-test
 # the page strip (View > Page strip): ST:mono and Falcon:16, a converted PDF's previews
 strip-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/strip.py build/strip
