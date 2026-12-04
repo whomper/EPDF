@@ -848,6 +848,22 @@ at first. This section is kept up to date: the build, the tests, what a release 
   ms and checks both sides are multiples of 5. EConvert's folder dialog opens in 575 ms on ST:mono
   (common's folder.py). 2.55 went out on 4 Dec 2026 (the hub's go on ee5392aa9: the six on real TOS
   and NVDI, its family check on Falcon:256 NVDI with five accessories, two boots).
+  2.56 (a 2.55 report, 4 Dec 2026; out on its own: it saved a corrupted EPDF.INF and stopped the
+  Library working): common 9073da1's filepick fix (AERA-Atari 8e0f381, this session's patch: a
+  dialog asked to open in a place not yet ready pointed dir at a literal "" and wrote its folder back
+  through it, over EPDF.PRG's merged empty strings: every "" (log lines, the drive pop-up's labels,
+  the status bar) read as that folder, FOLDER= saved so, a Library path ending in "K:" refused 550;
+  place.py's late and lone, "FPT empty kept"); libcli.c's run() through common's busy_bee/busy_idle
+  (guideline 7.1: Esc or Undo stops a listing or search the Pi doesn't answer; no alert after a stop,
+  the alert kept after a failed reconnect; 2.55 waited 60 s, then up to 80 more, with no way out),
+  busy.o in epdflib.ovl. libview.py holds eftpgate still (SIGSTOP): Esc stops ^O's listing (0.6 s;
+  v2.55 fails it). Pads against v2.55: EP_PAD_AV 164 (av_modal_message kept for the overlay), EP_PAD_U
+  250 (a text pad, -u ep_pad_u) and EP_PAD_U_RO 226; text 0 of 149 objects off, rodata 4 (the dialog's
+  and the FireBee alert's strings). The stall in that report was on the Atari's side (the Pi's log:
+  the EPSV and the new connection never reached it; the Atari's clock about 65 s ahead): not
+  reproducible on FAKESTNG, to look at with the owner's STinG setup. Folders with a space in their
+  name refused 550 (eftpgate took the argument's first word): AERA-Gateway's c93381f, its release after
+  1.73.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
