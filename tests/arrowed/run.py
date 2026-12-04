@@ -6,8 +6,10 @@ Clicks the window slider's track below the slider, once for each hold
 time (the button held that long; a person's click is 50 to 150 ms), and
 prints what the program was sent for each. A click held up to 200 ms
 must give one WM_ARROWED (TOS 4.04 sent two until common's evnt_multi_
-dropped the second); one held longer may give the AES's repeats.
+dropped the second; EmuTOS 1.4 sent four to ten, its repeats with no delay, until
+gem_emu.c dropped them: 4 Dec 2026); one held longer may give the AES's repeats.
   make && python3 run.py WORK Falcon-4:16 [--busy 300] [--hold 20,120,600]
+  AERA_TOS=emutos python3 run.py WORK Falcon-4:16 --hold 20,60,120,300,600
   python3 run.py WORK ST:mono --y 300    (TOS 1.04: one a click, as ever)"""
 import os, shutil, subprocess, sys, time
 
