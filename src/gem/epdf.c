@@ -85,6 +85,7 @@ static GWCONV gwc = { GWP_AUTO, 0, 1, GWV_STRIP, 0 };
 static char open_dir[160] = "";		/* where Open looks first (FOLDER=) */
 static int find_dir EPDOC;			/* a search runs: 1 forwards, -1 back; 0 none */
 static EPDOC_T *gw_owner;		/* the document the Gateway's conversion is of (several documents) */
+static int gw_word;			/* that conversion is a Word document's, opened from File > Open */
 static EPDOC_T *job_owner;		/* the one a print or a page edit is of */
 static void menu_states(void);
 /* a menu item's tick, its tree's own CHECKED bit: seen when its menu drops,
@@ -513,10 +514,19 @@ static int new_window(void)
 static int photo_open(const char *p, char *tmp, int n);
 static int jpeg_name(const char *p);
 
+static int word_file(const char *p);
+static void word_open(const char *p);
+
 static void open_doc(const char *p)
 {
 	char tmp[200];
-	int photo = photo_open(p, tmp, sizeof tmp);
+	int photo;
+
+	if (word_file(p)) {	/* (a Word document: made a PDF by the Gateway) */
+		word_open(p);
+		return;
+	}
+	photo = photo_open(p, tmp, sizeof tmp);
 
 	if (photo < 0)
 		return;
@@ -697,6 +707,8 @@ static void gateway_end(void)
 		gw_owner = NULL;
 
 	menus_due = 1;			/* (D19: the commands back after the conversion) */
+	if (r != 0)
+		gw_word = 0;
 	snprintf(q, sizeof q, "%d", r);
 	log_event("gateway-done", q, NULL);
 	if (r == 0 && gw_owner) {
@@ -706,10 +718,17 @@ static void gateway_end(void)
 		snprintf(src, sizeof src, "%s", gw_source());
 		epdoc_use(gw_owner);	/* (in the window of the document converted) */
 		open_here(copy);
-		if (doc_is_open() || doc_opening())
+		if (gw_word) {		/* (under the Word document's name: no original to draw from) */
+			const char *b = strrchr(src, '\\');
+
+			if (doc_is_open() || doc_opening())
+				doc_set_name(b ? b + 1 : src);
+			log_event("word-opened", b ? b + 1 : src, NULL);
+		} else if (doc_is_open() || doc_opening())
 			doc_set_original(src);	/* (its name the PDF's: the copy is EPDF's own) */
 		win_title();
 		gw_owner = NULL;
+		gw_word = 0;
 		epdoc_use(was);
 		wins_menu();
 	}
@@ -718,6 +737,49 @@ static void gateway_end(void)
 		      gw_host());
 	else if (r == -1)
 		alert(1, "[1][%.110s][ OK ]", why);
+}
+
+/* a Word document (.doc, .docx; decided 3 Dec 2026): EPDF doesn't read
+   one, the Gateway makes it an optimised PDF (pdfgate's LibreOffice), as
+   Open on the Gateway does a PDF, and the PDF opens under its name */
+static int word_file(const char *p)
+{
+	const char *e = strrchr(p, '.');
+
+	return e && !strchr(e, '\\') && (!strcasecmp(e, ".doc") || !strcasecmp(e, ".docx"));
+}
+
+static void word_open(const char *p)
+{
+	int r;
+
+	if (gw_busy()) {
+		alert(1, "[1][The Gateway is converting another document. Open this one when it is done.][ OK ]");
+		return;
+	}
+	if (!gate_host[0] && (alert(1, "[1][A Word document is made a PDF by the Gateway. Give its address in Settings.][Settings|Cancel]") != 1 ||
+			      !settings_dialog() || !gate_host[0]))
+		return;
+	if ((doc_is_open() || doc_opening()) && !new_window())
+		return;
+	if (!epovl_need(EPOVL_NET_ID))
+		return;
+	gw_set_translate(tr_on() ? tr_to() : "");
+	gw_set_thumbs(strip_on());
+	gw_set_conv(gwc.pages, gwc.photos, gwc.optimise, gwc.previews);
+	gw_set_keep(gwc.keep);
+	gw_set_password(NULL);
+	r = gw_start(p, NULL, gate_host, gate_port);
+	if (r == GW_STARTED) {
+		gw_owner = epdoc_current();
+		gw_word = 1;
+	} else if (r == GW_NO_NETWORK)
+		alert(1, "[1][The Gateway is reached through STinG, MiNTnet or MagiC-Net, and none of them is running.][ OK ]");
+	else if (r == GW_NO_MEMORY)
+		alert(1, "[3][Not enough memory to send it to the Gateway.][ OK ]");
+	menus_due = 1;
+	log_event("word", r == GW_STARTED ? "started" : "not-started", p);
+	wins_menu();
 }
 
 static void opened(void)
@@ -959,9 +1021,9 @@ static void lib_save(const char *path)
 	menus_due = 1;
 }
 
-static const DL_TYPE open_types[] = { { "PDF and JPEG files", "PDF JPG JPEG" }, { "PDF files", "PDF" },
-				       { "JPEG files", "JPG JPEG" }, { "All files", "" } };
-static const FP_SPEC open_spec = { "Open a PDF or a photo", "Open", "No folder opened from yet", "EPDF", open_types, 4 };
+static const DL_TYPE open_types[] = { { "PDF, JPEG and Word files", "PDF JPG JPEG DOC DOCX" }, { "PDF files", "PDF" },
+				       { "JPEG files", "JPG JPEG" }, { "Word files", "DOC DOCX" }, { "All files", "" } };
+static const FP_SPEC open_spec = { "Open a PDF or a photo", "Open", "No folder opened from yet", "EPDF", open_types, 5 };
 #define OPEN_MOST 8
 static char (*picked)[FP_PATH + FP_LONG];
 static int npicked;
