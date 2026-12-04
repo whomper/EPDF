@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * Copyright (C) 2026 AERA | Erez Yaary */
 /*
- * gem_emu.c - one click, one step on EmuTOS's own AES (guidelines 5.1).
+ * gem_emu.c - one click, one step on EmuTOS's and TOS's own AES (guidelines 5.1).
  *
  * EmuTOS 1.4's AES sends WM_ARROWED again at once while the button is held
  * on a window's arrow or slider track, every 10 to 15 ms with no delay, and
@@ -14,13 +14,21 @@
  * this rule inside it and moved gem.o's functions off their places: EWeb's
  * pairs, reverted in 03da703). Link this file after the program's others.
  *
- * On EmuTOS (not under MagiC or MiNT) a press is given its first message,
+ * TOS's own AES (version under 4.00: TOS 1.04 to 4.04) repeats the same way
+ * while the button is held: every 20 ms from the first message, with no
+ * delay (Hatari, Falcon-4:16, TOS 4.04: a 250 ms hold gave two, the second
+ * 20 ms after the first with the button still down, which gem.c's echo rule
+ * keeps; on a 50 MHz Falcon with NVDI EPDF's scroll ends before the finger
+ * lifts and a click moved two screens, 4 Dec 2026). So the rule below is
+ * for both, gem.c's own left as it is.
+ *
+ * On EmuTOS and TOS's own AES (not under MagiC or MiNT) a press is given its first message,
  * then nothing for EMU_DELAY ms, then at most one each EMU_EVERY ms while it
  * is held, as TOS's own repeat. A message for the same window and part within
  * EMU_GAP ms of the last one seen belongs to the same press; one waiting when
  * the call came, for the last window and part, with the button up, is a press
- * the program was too busy to see end, and goes too. TOS and other AESes:
- * evnt_multi_ as it is.
+ * the program was too busy to see end, and goes too. Other AESes (MagiC,
+ * XaAES, N.AES, MyAES): evnt_multi_ as it is.
  */
 #define GEM_NO_EMU	/* (gem.h: evnt_multi_ is gem.c's here) */
 #include "tos.h"
@@ -44,12 +52,14 @@ static void emu_sup_magic(void)
 	emu_magic = *(const unsigned long *)(os + 0x2c);
 }
 
-/* EmuTOS's own AES: the OS header's 'ETOS', and no MagiC or MiNT */
+/* EmuTOS's own AES (the OS header's 'ETOS') or TOS's (an AES under 4.00),
+   and no MagiC or MiNT */
 static int emu_arrows(void)
 {
 	if (!emu_on) {
 		Supexec(emu_sup_magic);
-		emu_on = emu_magic == 0x45544F53L && !get_cookie(0x4D616758L) && !get_cookie(0x4D694E54L) ? 2 : 1;
+		emu_on = (emu_magic == 0x45544F53L || aes_version() < 0x0400) && !get_cookie(0x4D616758L) &&
+			 !get_cookie(0x4D694E54L) ? 2 : 1;
 	}
 	return emu_on == 2;
 }
