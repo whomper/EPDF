@@ -60,7 +60,7 @@ speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 B = os.path.join(TOP, "build")
 PASSWORD = "sesame"
-PAGE_X, DELETE_Y = 232, 124     # Page > Delete page (pagedit.py's places)
+PAGE_X, DELETE_Y = 232, 140     # Page > Delete page (pagedit.py's places; its eighth row since Go to page)
 
 
 def free_port():

@@ -871,6 +871,23 @@ at first. This section is kept up to date: the build, the tests, what a release 
   ECONVERT.PRG, LAUNCH and APTERM (EP_PAD_U 250 -> 200, EC_LAST_PAD 60 -> 10: every section at
   v2.56's places by the link maps). Not seen on TOS 4.04 with NVDI (asked through the hub). Rig
   tests/hatari/track.py (`make track-test`; AERA_TOS=emutos: 2.56 fails it).
+  Then (4 Dec 2026, a 2.56 report): the Library missing from File > Open when the dialog was opened
+  during the session's connect (libcli.c's lib_setup set state 0 under a connect in flight, which then
+  had no more turns: the Library never came; tests/hatari/libwait.py, `make libwait-test`, a Gateway
+  that takes the connection and never answers: v2.56 fails it); the opening waits 10 s a reply
+  (LIB_REPLY_S, ftp_timeout for repo_open and the variant only), a failed try again after 10 s
+  (LIB_AGAIN_MS), the session opened at 50 ms turns whether the mouse moves or not; the place's ready()
+  1 / 0 connecting / -1 none, for common's filepick showing "Library (connecting...)" greyed (decided
+  4 Dec 2026; the patch with the hub, then EPDF's place gives the words). The file dialogs in the system
+  font (font_for_dialog/font_back round filepick: a GDOS font drew TOS's Hebrew codes as accented Latin;
+  libview.py's LV_FONT=FreeMono,14 on erz, v2.56 shows the fault). File > Open takes Word files (.doc,
+  .docx; decided 4 Dec 2026): made a PDF by the Gateway (gw_start with the file, pdfgate's aera-word),
+  opened under the Word file's name ("word-opened"); no Gateway: an alert to Settings; the type list's
+  first "PDF/JPG/Word files" (the button shows 12 characters); tests/hatari/word.py (`make word-test`,
+  LibreOffice on the host). Page > Go to page... (decided 4 Dec 2026, no key): find.c's goto_dialog,
+  the page in view proposed, a number outside 1..N an alert naming the range and the dialog again;
+  Delete page is now the Page menu's eighth row (y 140 in pagedit.py and libview.py);
+  tests/hatari/gotopage.py (`make goto-test`).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...

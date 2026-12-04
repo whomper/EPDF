@@ -41,7 +41,7 @@ speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
 FILE_X, INSERT_Y = 88, 44       # File, its second row
-PAGE_X, DELETE_Y = 232, 124     # Page, its seventh row (after the four moves and two lines)
+PAGE_X, DELETE_Y = 232, 140     # Page, its eighth row (after the five items and two lines)
 STRIP_X, CELL1_Y, CELL2_Y = 60, 110, 260    # the page strip's first two cells
 
 
