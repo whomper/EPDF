@@ -34,10 +34,13 @@ File > Open (^O) is the family dialog:
   - the Gateway restarted under EPDF (its session dropped, as its idle close
     does), then folders with Hebrew names (Reports): listed after the session
     is opened again quietly, no alert; right to left too (a shot);
+  - the Gateway held still (SIGSTOP: no answers), ^O's listing stopped by
+    Esc, quietly, the dialog on a drive (a shot);
   - the Atari's copies deleted at the quit.
 The network is the family's FAKESTNG and its serial bridge (machines.py
 network()), the Gateway at 127.0.0.1."""
 import os
+import signal
 import re
 import shutil
 import socket
@@ -439,6 +442,33 @@ def run(work, machine):
         if "EPDF library-list failed" in r.console() or "EPDF library again" not in r.console():
             bad.append("the dropped session wasn't opened again quietly: %s" %
                        [l for l in r.console().splitlines() if "library" in l][-4:])
+        # the Pi silent (eftpgate held still: its answers stop, connections still taken), as after a 2.55
+        # report's fourth document: ^O's listing waits under the busy bee; Esc stops it at once (2.55
+        # had no way out for 60 s, then up to 80 more), quietly (no alert: the dialog opens on a drive)
+        time.sleep(4)
+        gate.send_signal(signal.SIGSTOP)
+        try:
+            n_open = r.console().count("EPDF geom")
+            n_fail = r.console().count("EPDF library-list failed")
+            r.key("ctrl+o")
+            time.sleep(6)
+            t_esc = time.time()
+            r.key("Escape")
+            if not wait(r, "EPDF library-list failed", 20, n_fail + 1):
+                bad.append("Esc didn't stop a listing the Pi didn't answer: %s" %
+                           [l for l in r.console().splitlines() if "library" in l][-3:])
+            elif not wait(r, "EPDF geom", 20, n_open + 1):
+                bad.append("the dialog didn't open after the stopped listing (an alert?)")
+            else:
+                print("  the silent Pi: Esc stopped the listing in %.1f s" % (time.time() - t_esc))
+                time.sleep(2)
+                r.still()
+                r.shot("12-stopped")
+                cx, cy, cw, ch = geometry(r.console())["cancel"]
+                r.click(cx + cw // 2, cy + ch // 2)
+                time.sleep(2)
+        finally:
+            gate.send_signal(signal.SIGCONT)
         time.sleep(4)
         r.shot("9-end")
         r.key("ctrl+q")

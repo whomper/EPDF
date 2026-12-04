@@ -851,7 +851,8 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 # epdflib.ovl (the Library, decided 1 Dec 2026; docs/LIBRARY.md): EPDF's side and common's client, loaded
 # into TT RAM where there is some (epovl.c's pf_ovl_alloc). pigate.o's option builder (pg_query) is in it
 # too, as in epdfnet.ovl: the variant is the Gateway's options
-EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o)
+EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o \
+             common/ui/busy.o)
 EP_OVL_ABI := $(shell cat VERSION $(sort $(HDRS)) | cksum | cut -d' ' -f1)UL
 EP_OVL_CPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68000/src/gem/epovl.o: XFLAGS += -DEP_OVL_ABI=$(EP_OVL_ABI)

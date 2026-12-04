@@ -34,6 +34,7 @@
 #include "gatedlg.h"
 #include "libcli.h"
 #include "libname.h"
+#include "busy.h"
 
 void log_event(const char *what, const char *a, const char *b);	/* (epdf.c's) */
 
@@ -368,30 +369,38 @@ static int begin(int what)
 	return 1;
 }
 
-/* a request run to its end, the dialog waiting under the busy bee */
+/* a request run to its end, the dialog waiting under the busy bee; Esc or
+   Undo stops it (common's busy.c, the guidelines' 7.1): a Pi that stopped
+   answering held the dialog for 60 s, then up to 80 more for the session
+   opened again, with no way out but a reset (4 Dec 2026) */
 static int run(int what)
 {
 	if (!begin(what))
 		return 0;
-	graf_mouse(BUSYBEE, 0);
+	busy_bee(1);
 	while (!slice(100))
-		;
-	graf_mouse(ARROW, 0);
+		if (!conn_stop)
+			busy_idle();
+	busy_bee(0);
 	q = Q_NONE;
 	return q_rc;
 }
 
 static void lost(void)
 {
-	/* the session gone (a failure on the line): opened again on the next ask */
+	/* the session gone (a failure on the line): opened again on the next
+	   ask; stopped with Esc, at once and without a word */
+	int stopped = conn_stop;
 	if (!rp || !ftp_alive(rp->f)) {
 		if (rp)
 			repo_close(rp);
 		rp = 0;
-		state = 3;
+		state = stopped ? 0 : 3;
 		failed_at = tos_ms();
 	}
-	alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
+	conn_stop = 0;
+	if (!stopped)
+		alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
 }
 
 /* ---- the place ---- */
