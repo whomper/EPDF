@@ -846,7 +846,8 @@ at first. This section is kept up to date: the build, the tests, what a release 
   tos_ms() read the 200 Hz clock about 3.6 % fast and scaled (odd ms, 661 against 705 for the start;
   its AESSTART 608 scaled is about 631, 2.55's 625): a rig comparing ST:mono reads the AESGAP lines'
   ms and checks both sides are multiples of 5. EConvert's folder dialog opens in 575 ms on ST:mono
-  (common's folder.py).
+  (common's folder.py). 2.55 went out on 4 Dec 2026 (the hub's go on ee5392aa9: the six on real TOS
+  and NVDI, its family check on Falcon:256 NVDI with five accessories, two boots).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
