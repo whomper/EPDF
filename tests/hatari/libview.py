@@ -6,7 +6,8 @@ screens of 2 Dec 2026; docs/LIBRARY.md), against eftpgate's --library
 itself from gateway/ on this computer, its documents made by this build's
 tools as the Pi makes them (build/econvert as aerapdf, pdftext, pdfedit):
 
-    libview.py WORK [MACHINE...]        (Falcon:16 ST:mono)
+    libview.py WORK [MACHINE...]        (Falcon:16 ST:mono; erz: the reference configuration)
+    LV_FONT=FreeMono,14 libview.py WORK erz     (the view in a GDOS font)
 
 EPDF with GATE= and LIBPORT=, a local book open:
   - the Library's session opened from the start ("library there" before any
@@ -173,8 +174,17 @@ def run(work, machine):
         r.extra += r.m.network()
         os.makedirs(os.path.join(r.hd, "EPDF"))
         shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
+        if os.environ.get("EPDF_PRG"):     # (another build's: its overlays from beside it, a release's)
+            d = os.path.dirname(os.environ["EPDF_PRG"])
+            for f in os.listdir(d):
+                if f.lower().endswith(".ovl"):
+                    shutil.copy(os.path.join(d, f), os.path.join(r.hd, "EPDF", f.lower()))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
-        r.write("EPDF/epdf.inf", "GATE=127.0.0.1\nLIBPORT=%d\n" % port)
+        # LV_FONT: the view in a GDOS font (the reference configuration's NVDI: "FreeMono,14"), the
+        # dialog's Hebrew names still TOS's letters (4 Dec 2026: drawn in a GDOS font they came out
+        # as its accented Latin ones)
+        r.write("EPDF/epdf.inf", "GATE=127.0.0.1\nLIBPORT=%d\n" % port +
+                ("FONT=%s\n" % os.environ["LV_FONT"] if os.environ.get("LV_FONT") else ""))
         make_pdf(os.path.join(r.hd, "BOOK.PDF"), book(3))
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\BOOK.PDF\n")
         natfeats.on(r.hd)
@@ -494,6 +504,10 @@ def main(argv):
     work = os.path.abspath(argv[0])
     fails = 0
     for m in argv[1:] or ["Falcon:16", "ST:mono"]:
+        if m == "erz":             # (the reference configuration: NVDI, with LV_FONT its GDOS fonts)
+            import erz
+            erz.setup()
+            m = erz.MACHINE
         fails += bool(run(work, m))
     return 1 if fails else 0
 

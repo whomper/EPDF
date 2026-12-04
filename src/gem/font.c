@@ -214,6 +214,22 @@ int font_gdos(void)
 	return font_id != 1;
 }
 
+/* the family's file dialog in the system font at the AES's size, its
+   Hebrew at TOS's codes: it lays out in gl_wchar cells, and drawn in a GDOS
+   font a Library folder's Hebrew name came out as that font's accented
+   Latin letters at 0xC2-0xDC (4 Dec 2026). font_back() after it */
+void font_for_dialog(void)
+{
+	short w, h;
+
+	if (!font_gdos())
+		return;
+	sys_size(gl_hchar >= 16 ? 16 : 8, &w, &h);
+	font_text(1, w, h);
+	text_hebrew(FS_HEB_MAP, NULL, 1, gl_hchar >= 16 ? 16 : 8);
+	text_cells(TEXT_RUNS, w, h);
+}
+
 void font_back(void)
 {
 	set(font_id, font_pt);

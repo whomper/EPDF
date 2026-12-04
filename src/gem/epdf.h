@@ -235,6 +235,7 @@ void font_exit(void);
 /* the system's small font (6x6, the desktop's icon labels) on vdi_h and
    the text drawing told its cell (*w, *h), then the view's font back */
 void font_small(short *w, short *h);
+void font_for_dialog(void);
 void font_back(void);
 int font_gdos(void);
 void font_touch(void);			/* the font told to the VDI again, after a family dialog */

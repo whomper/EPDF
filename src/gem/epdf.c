@@ -990,7 +990,9 @@ static void open_dialog(void)
 	filepick_system = settings_fsel;
 	filepick_place = lib_offer();
 	npicked = 0;
+	font_for_dialog();
 	filepick_run(&open_spec, dir, recent, took, NULL);
+	font_back();
 	filepick_place = NULL;
 	free(recent);
 	log_event("open-dialog", npicked ? "ok" : "cancel", NULL);
@@ -1059,7 +1061,9 @@ static void save_optimised(void)
 		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
 		return;
 	}
+	font_for_dialog();
 	r = filepick_save(&save_spec, dir, recent, name, (int)sizeof name, full, (int)sizeof full, NULL);
+	font_back();
 	free(recent);
 	log_event("save-dialog", r ? "ok" : "cancel", filepick_system ? "system" : "family");
 	if (!r)
@@ -1585,7 +1589,9 @@ static int save_doc(int ask)
 			}
 			lib_set_save(doc_prepared() && !strcasecmp(doc_original(), doc_path()), t);
 		}
+		font_for_dialog();
 		k = (size_t)filepick_save(&sv_spec, dir, recent, name, (int)sizeof name, full, (int)sizeof full, NULL);
+		font_back();
 		filepick_place = NULL;
 		free(recent);
 		log_event("saveas-dialog", k ? "ok" : "cancel", NULL);
