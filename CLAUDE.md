@@ -888,6 +888,11 @@ at first. This section is kept up to date: the build, the tests, what a release 
   the page in view proposed, a number outside 1..N an alert naming the range and the dialog again;
   Delete page is now the Page menu's eighth row (y 140 in pagedit.py and libview.py);
   tests/hatari/gotopage.py (`make goto-test`).
+  Highlights and notes (decided 5 Dec 2026, after 2.57): marks made in another program (a PDF's
+  annotations) are read by neither the reader nor the converter today, so the optimised copy and
+  View > Pages lose them; the converter (EConvert, the Gateway's aerapdf) draws each annotation's
+  appearance onto the page, and the text view marks highlighted text. EPDF's page editing already
+  keeps them in the file (pdfcopy.c copies a page's dictionary whole).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
