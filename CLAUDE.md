@@ -888,6 +888,15 @@ at first. This section is kept up to date: the build, the tests, what a release 
   the page in view proposed, a number outside 1..N an alert naming the range and the dialog again;
   Delete page is now the Page menu's eighth row (y 140 in pagedit.py and libview.py);
   tests/hatari/gotopage.py (`make goto-test`).
+  2.57 went out on 5 Dec 2026 (the hub's go on 64c9b94be: its family check on Falcon:256 NVDI with five
+  accessories, two boots, "free-kb 55441 64 11"): all the above but the Library window, with common at
+  a2ec483 (gem_emu.c on TOS's own AES as well as EmuTOS's, the button read by graf_mkstate, a "press
+  over" dropped only at the first call after an arrow; track.py's one click, three clicks and held
+  arrow on TOS 1.04 and 4.04). Pads against v2.56 (EP_PAD_B, _Q, _A_RO, _B_RO, _Z_RO, _B_BSS, _M_BSS,
+  EC_LAST_PAD): EPDF.PRG text 8 of 136 objects off, EConvert, CONVTEST and render.ovl at v2.56's places.
+  The gate's six and track, libwait, libview (LV_FONT too), ovl, library-test, word, gateway, pi-test,
+  gotopage, pagedit, files, hebfont, multiwin, fbalert (binary/fb built first), cf-test, econv_fsel;
+  three pairs against v2.56 with nothing slower beyond a step. Word needs AERA-Gateway 1.72 or later.
   Highlights and notes (decided 5 Dec 2026, after 2.57): marks made in another program (a PDF's
   annotations) are read by neither the reader nor the converter today, so the optimised copy and
   View > Pages lose them; the converter (EConvert, the Gateway's aerapdf) draws each annotation's
