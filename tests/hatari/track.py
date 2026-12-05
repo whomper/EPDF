@@ -10,6 +10,11 @@ gem_emu.c drops them), on common's speed rig:
 A book of 30 pages through LAUNCH.PRG, read whole. From the top, a click
 below the slider (held 80 ms, a person's click) must give Shift+Down's
 screen; from the end (Shift+Clr/Home), a click above it Shift+Up's.
+Then a held arrow (5 Dec 2026: gem_emu.c dropped every repeat of a held
+arrow in a program waiting with MU_BUTTON, TOS giving mbutton 0 with a
+message event; EPDF's loop waits so): a click on the down arrow (80 ms)
+must give Down's line, and from the top the arrow held 1.5 s (about 650 ms
+of the emulator's) must move further than Down twice.
 AERA_TOS=emutos runs it on EmuTOS, where the fault was. EPDF_PRG names another EPDF.PRG (2.56's fails on EmuTOS).
 """
 import os
@@ -92,6 +97,27 @@ def run(work, machine):
         n = differ(keyed, settle(r, "above"))
         if n > SAME:
             bad.append("a click above the slider isn't Shift+Up's screen (%d pixels differ)" % n)
+        # the down arrow, above the sizer at the bar's foot: a click is Down's line, a hold repeats
+        arrow_y = h - 28
+        r.key("Home")
+        top = settle(r, "arrow-top")
+        r.key("Down")
+        line1 = settle(r, "down1")
+        r.key("Down")
+        line2 = settle(r, "down2")
+        r.key("Home")
+        settle(r, "arrow-top-again")
+        press(r, bar_x, arrow_y, 80)
+        n = differ(line1, settle(r, "arrow-click"))
+        if n > SAME:
+            bad.append("a click on the down arrow isn't Down's line (%d pixels differ)" % n)
+        r.key("Home")
+        settle(r, "arrow-top-held")
+        press(r, bar_x, arrow_y, 1500)
+        held = settle(r, "arrow-held")
+        moved = [differ(s, held) for s in (top, line1, line2)]
+        if min(moved) <= SAME:
+            bad.append("the down arrow held 1.5 s moved two lines or fewer (%s pixels from 0, 1 and 2 lines)" % moved)
         print("%s: %s" % (r.describe(), "ok" if not bad else "; ".join(bad)))
     finally:
         r.stop()
