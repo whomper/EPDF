@@ -754,7 +754,7 @@ CT_LC_PAD ?= 0
 build/m68030/ecavpad.o: FT_PAD = -DFT_PAD_NAME=ec_av_pad -DFT_PAD_TEXT=$(EC_AV_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_AV_PAD ?= 232
 build/m68030/eclastpad.o: FT_PAD = -DFT_PAD_NAME=ec_last_pad -DFT_PAD_TEXT=$(EC_LAST_PAD) -DFT_PAD_RO=$(EC_LAST_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_LAST_PAD_DATA)
-EC_LAST_PAD ?= 10
+EC_LAST_PAD ?= 254
 EC_LAST_PAD_RO ?= 144
 EC_LAST_PAD_DATA ?= 220
 binary/ECONVERT.PRG: $(EC_OBJS) $(EC_LAST) build/m68000ec/crt0_ec.o build/m68000/nf.o build/m68000ec/crash_s.o build/m68000ec/coro.o common/atari/link.ld | binary
@@ -969,10 +969,10 @@ build/m68000/eppad_z.o: FT_PAD = -DFT_PAD_NAME=ep_pad_z -DFT_PAD_TEXT=0 -DFT_PAD
 build/m68000/eppad_y.o: FT_PAD = -DFT_PAD_NAME=ep_pad_y -DFT_PAD_TEXT=0 -DFT_PAD_RO=$(EP_PAD_Y_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X) -DFT_PAD_RO=$(EP_PAD_X_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_X_BSS)
 EP_PAD_A ?= 108
-EP_PAD_A_RO ?= 114
+EP_PAD_A_RO ?= 200
 EP_PAD_A_STR ?= 216
 EP_PAD_A_DATA ?= 152
-EP_PAD_B ?= 214
+EP_PAD_B ?= 204
 EP_PAD_C ?= 158
 EP_PAD_D ?= 136
 EP_PAD_E ?= 206
@@ -991,7 +991,7 @@ EP_PAD_M ?= 148
 EP_PAD_N ?= 0
 EP_PAD_O ?= 130
 EP_PAD_P ?= 72
-EP_PAD_Q ?= 192
+EP_PAD_Q ?= 14
 EP_PAD_R ?= 144
 EP_PAD_R_RO ?= 184
 EP_PAD_S ?= 52
@@ -1005,13 +1005,13 @@ EP_PAD_X ?= 166
 EP_PAD_X_RO ?= 152
 EP_PAD_X_BSS ?= 146
 EP_PAD_Y_RO ?= 178
-EP_PAD_B_RO ?= 150
-EP_PAD_Z_RO ?= 172
+EP_PAD_B_RO ?= 140
+EP_PAD_Z_RO ?= 160
 EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
-EP_PAD_B_BSS ?= 124
+EP_PAD_B_BSS ?= 120
 EP_PAD_J_BSS ?= 252
-EP_PAD_M_BSS ?= 240
+EP_PAD_M_BSS ?= 232
 EP_PAD_M_RO ?= 244
 build/m68000/eppad_a.o build/m68000/eppad_b.o build/m68000/eppad_c.o build/m68000/eppad_d.o \
 build/m68000/eppad_e.o build/m68000/eppad_f.o build/m68000/eppad_g.o build/m68000/eppad_h.o \
