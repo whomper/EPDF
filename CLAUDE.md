@@ -897,6 +897,9 @@ at first. This section is kept up to date: the build, the tests, what a release 
   The gate's six and track, libwait, libview (LV_FONT too), ovl, library-test, word, gateway, pi-test,
   gotopage, pagedit, files, hebfont, multiwin, fbalert (binary/fb built first), cf-test, econv_fsel;
   three pairs against v2.56 with nothing slower beyond a step. Word needs AERA-Gateway 1.72 or later.
+  After 2.57 (a report, 5 Dec 2026): Hebrew set a glyph at a time read with a space between every
+  two letters in the text view (emit_line put one between every two right-to-left pieces): now only
+  where the pieces have a gap (gap_is_space, the line's gapmin); tests/hebglyph.py in make test.
   Highlights and notes (decided 5 Dec 2026, after 2.57): marks made in another program (a PDF's
   annotations) are read by neither the reader nor the converter today, so the optimised copy and
   View > Pages lose them; the converter (EConvert, the Gateway's aerapdf) draws each annotation's

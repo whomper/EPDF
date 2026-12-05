@@ -153,6 +153,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	python3 tests/onebit.py build/onebit
 	python3 tests/glyphwise.py
 	python3 tests/rtlorder.py
+	python3 tests/hebglyph.py
 	python3 tests/pdf20.py
 	python3 tests/cidgid.py
 	python3 tests/pdfedit.py

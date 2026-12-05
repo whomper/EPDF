@@ -35,16 +35,17 @@ def utf16hex(s):
     return "".join("%04x" % ord(ch) for ch in s)
 
 
-def make(path):
+def make(path, lines=None):
+    lines = lines or LINES
     ops = ["BT", "/F1 10 Tf"]
     y = 760
-    for _logical, pieces in LINES:
+    for _logical, pieces in lines:
         for text, x in pieces:
-            ops.append("1 0 0 1 %d %d Tm <%s> Tj" % (x, y, utf16hex(text)))
+            ops.append("1 0 0 1 %g %d Tm <%s> Tj" % (x, y, utf16hex(text)))
         y -= 20
     ops.append("ET")
     content = "\n".join(ops).encode()
-    codes = sorted({ord(ch) for _l, ps in LINES for t, _x in ps for ch in t})
+    codes = sorted({ord(ch) for _l, ps in lines for t, _x in ps for ch in t})
     cmap = ("/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
             "/CMapName /Identity-UCS def /CMapType 2 def\n"
             "1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
