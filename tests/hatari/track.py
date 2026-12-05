@@ -13,7 +13,9 @@ screen; from the end (Shift+Clr/Home), a click above it Shift+Up's.
 Then a held arrow (5 Dec 2026: gem_emu.c dropped every repeat of a held
 arrow in a program waiting with MU_BUTTON, TOS giving mbutton 0 with a
 message event; EPDF's loop waits so): a click on the down arrow (80 ms)
-must give Down's line, and from the top the arrow held 1.5 s (about 650 ms
+must give Down's line, three separate short clicks on it (5 Dec 2026: a
+click on the same arrow soon after one could be dropped in a program with
+a timer) Down's three lines, and from the top the arrow held 1.5 s (about 650 ms
 of the emulator's) must move further than Down twice.
 AERA_TOS=emutos runs it on EmuTOS, where the fault was. EPDF_PRG names another EPDF.PRG (2.56's fails on EmuTOS).
 """
@@ -105,6 +107,8 @@ def run(work, machine):
         line1 = settle(r, "down1")
         r.key("Down")
         line2 = settle(r, "down2")
+        r.key("Down")
+        line3 = settle(r, "down3")
         r.key("Home")
         settle(r, "arrow-top-again")
         press(r, bar_x, arrow_y, 80)
@@ -112,10 +116,17 @@ def run(work, machine):
         if n > SAME:
             bad.append("a click on the down arrow isn't Down's line (%d pixels differ)" % n)
         r.key("Home")
+        settle(r, "arrow-top-clicks")
+        for i in range(3):          # each press 0.4 s after the pointer's move: about 0.5 s apart
+            press(r, bar_x, arrow_y, 80)
+        n = differ(line3, settle(r, "arrow-clicks"))
+        if n > SAME:
+            bad.append("three clicks on the down arrow aren't Down's three lines (%d pixels differ)" % n)
+        r.key("Home")
         settle(r, "arrow-top-held")
         press(r, bar_x, arrow_y, 1500)
         held = settle(r, "arrow-held")
-        moved = [differ(s, held) for s in (top, line1, line2)]
+        moved = [differ(s, held) for s in (top, line1, line2)]  # (and not 0, 1 or 2 lines)
         if min(moved) <= SAME:
             bad.append("the down arrow held 1.5 s moved two lines or fewer (%s pixels from 0, 1 and 2 lines)" % moved)
         print("%s: %s" % (r.describe(), "ok" if not bad else "; ".join(bad)))
