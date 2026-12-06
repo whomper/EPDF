@@ -1892,6 +1892,12 @@ static void tm_translate(IX *x, fx tx, fx ty)
 
 static int op_grow(IX *x);
 static int run_content(IX *x, const unsigned char *s, long n);
+static void form_matrix(PDOC *d, POBJ *o, fx *m);
+static fx num_of(POBJ *o);
+#ifdef PDF_DRAW
+static void run_annots(IX *x, POBJ *pg, int under);
+#endif
+static void run_form(IX *x, POBJ *o, long onum, const fx *m);
 static int run_content_in(IX *x, const unsigned char *s0, long n0, const unsigned char *p, const unsigned char *e, char *nm);
 
 static void do_xobject(IX *x, const char *name)
@@ -1987,45 +1993,71 @@ static void do_xobject(IX *x, const char *name)
 			else d->st.img_other++;
 			return;
 		}
-		if (!strcmp(sub, "Form") && x->depth < 8 && x->forms_run < 400) {
-			SBUF b;
-			const char *term = NULL;
-			POBJ *fm = pd_get(d, o, "Matrix"), *fres = pd_get(d, o, "Resources");
-			GS save = x->gs;
-			POBJ *save_res = x->res;
+		if (!strcmp(sub, "Form")) {
 			fx m[6];
-			int k;
 
-			x->forms_run++;
-			d->st.forms++;
-			memcpy(m, IDENT, sizeof m);
-			if (fm && fm->t == PO_ARR && fm->a >= 6)
-				for (k = 0; k < 6; k++) {
-					POBJ *e = pa_at(fm, k);
-
-					m[k] = e->t == PO_INT ? e->a << 16 : e->a;
-				}
-			mat_mul(m, x->gs.ctm, x->gs.ctm);
-			if (fres && fres->t == PO_DICT)
-				x->res = fres;
-			if (pdf_stream(d, o, onum, &b, &term, 16L << 20) == 0 && !term) {
-				x->depth++;
-#ifdef PDF_DRAW
-				if (x->t->draw)
-					x->t->draw->op(x->t->draw->u, "q", NULL, 0, NULL, x->gs.ctm, x->res);
-#endif
-				run_content(x, (const unsigned char *)b.s, b.len);
-#ifdef PDF_DRAW
-				if (x->t->draw)
-					x->t->draw->op(x->t->draw->u, "Q", NULL, 0, NULL, x->gs.ctm, save_res);
-#endif
-				x->depth--;
-			}
-			sb_free(&b);
-			x->gs = save;
-			x->res = save_res;
+			form_matrix(d, o, m);
+			run_form(x, o, onum, m);
 		}
 	}
+}
+
+/* a number object's value (0 for anything else) */
+static fx num_of(POBJ *o)
+{
+	if (!o)
+		return 0;
+	return o->t == PO_INT ? (fx)((uint32_t)o->a << 16) : o->t == PO_REAL ? (fx)o->a : 0;
+}
+
+/* a form XObject's /Matrix (the identity where it has none) */
+static void form_matrix(PDOC *d, POBJ *o, fx *m)
+{
+	POBJ *fm = pd_get(d, o, "Matrix");
+	int k;
+
+	memcpy(m, IDENT, 6 * sizeof(fx));
+	if (fm && fm->t == PO_ARR && fm->a >= 6)
+		for (k = 0; k < 6; k++)
+			m[k] = num_of(pdf_res(d, pa_at(fm, k)));
+}
+
+/* a form XObject run at m x the CTM, with its own resources where it has them */
+static void run_form(IX *x, POBJ *o, long onum, const fx *m)
+{
+	PDOC *d = x->d;
+	SBUF b;
+	const char *term = NULL;
+	POBJ *fres;
+	GS save;
+	POBJ *save_res;
+
+	if (x->depth >= 8 || x->forms_run >= 400)
+		return;
+	fres = pd_get(d, o, "Resources");
+	save = x->gs;
+	save_res = x->res;
+	x->forms_run++;
+	d->st.forms++;
+	mat_mul(m, x->gs.ctm, x->gs.ctm);
+	if (fres && fres->t == PO_DICT)
+		x->res = fres;
+	if (pdf_stream(d, o, onum, &b, &term, 16L << 20) == 0 && !term) {
+		x->depth++;
+#ifdef PDF_DRAW
+		if (x->t->draw)
+			x->t->draw->op(x->t->draw->u, "q", NULL, 0, NULL, x->gs.ctm, x->res);
+#endif
+		run_content(x, (const unsigned char *)b.s, b.len);
+#ifdef PDF_DRAW
+		if (x->t->draw)
+			x->t->draw->op(x->t->draw->u, "Q", NULL, 0, NULL, x->gs.ctm, save_res);
+#endif
+		x->depth--;
+	}
+	sb_free(&b);
+	x->gs = save;
+	x->res = save_res;
 }
 
 static int op_grow(IX *x)
@@ -4220,10 +4252,23 @@ int pdf_page_text(PDOC *d, long n, PTEXT *t)
 
 		if (d->use_original)
 			original_of(d, pg, &cont, &raw, &x.res);
+#ifdef PDF_DRAW
+		GS page_gs = x.gs;
+
+		if (t->draw)
+			run_annots(&x, pg, 1);
+#endif
 		if (cont && (cont->t == PO_DICT || cont->t == PO_ARR))
 			/* a stream, or the pieces of one (an operator doesn't straddle two),
 			   read a piece at a time */
 			run_content_pieces(&x, cont, raw);
+#ifdef PDF_DRAW
+		if (t->draw && !d->stopping) {
+			x.gs = page_gs;		/* (the page's state, whatever its content left) */
+			x.in_bt = 0;
+			run_annots(&x, pg, 0);
+		}
+#endif
 	}
 	if (d->stopping) {
 		t->stopped = 1;
@@ -4247,6 +4292,157 @@ int pdf_page_text(PDOC *d, long n, PTEXT *t)
 	sb_free(&x.txt);
 	return 0;
 }
+
+#ifdef PDF_DRAW
+/*
+ * A page's annotations drawn as the program that made them shows them
+ * (decided 5 Dec 2026: highlights and notes in the optimised copy and View
+ * > Pages): each one's normal appearance (/AP /N, or its state /AS of
+ * them), a form fitted to its /Rect as PDF 32000 12.5.5 has it. Hidden and
+ * NoView ones and pop-ups are left out. A highlight goes under the page's
+ * text (under = 1, before the content): its appearance multiplies, which
+ * the renderer doesn't, and drawn over the text it would hide it; one with
+ * no appearance is its /QuadPoints filled in its /C colour. The rest go
+ * over (under = 0, after the content). The text they show is no part of
+ * the page's (its chunks dropped after them).
+ */
+static int is_highlight(const char *sub)
+{
+	return sub && !strcmp(sub, "Highlight");
+}
+
+static fx fxdiv_(fx a, fx b)
+{
+	return b ? (fx)(((int64_t)a << 16) / b) : 0;
+}
+
+/* a highlight with no appearance: its quadrilaterals filled in its colour */
+static void highlight_quads(IX *x, POBJ *an)
+{
+	PDOC *d = x->d;
+	POBJ *q = pd_get(d, an, "QuadPoints"), *c = pd_get(d, an, "C");
+	char b[160];
+	long k;
+	fx rgb[3] = { FX_ONE, FX_ONE, 0 };	/* (yellow where it names none) */
+
+	if (!q || q->t != PO_ARR || q->a < 8)
+		return;
+	if (c && c->t == PO_ARR && c->a == 3)
+		for (k = 0; k < 3; k++)
+			rgb[k] = num_of(pdf_res(d, pa_at(c, k)));
+	else if (c && c->t == PO_ARR && c->a == 1)
+		rgb[0] = rgb[1] = rgb[2] = num_of(pdf_res(d, pa_at(c, 0)));
+	for (k = 0; k + 8 <= q->a; k += 8) {
+		long v[8];
+		int i;
+
+		for (i = 0; i < 8; i++)
+			v[i] = (long)(num_of(pdf_res(d, pa_at(q, k + i))) >> 16);
+		/* the order is x1 y1 x2 y2 x3 y3 x4 y4: top left, top right, bottom
+		   left, bottom right in practice; drawn 1 2 4 3, whole points */
+		snprintf(b, sizeof b, "q %ld.%03ld %ld.%03ld %ld.%03ld rg %ld %ld m %ld %ld l %ld %ld l %ld %ld l h f Q",
+			 (long)(rgb[0] >> 16), (long)(((rgb[0] & 0xFFFF) * 1000L) >> 16),
+			 (long)(rgb[1] >> 16), (long)(((rgb[1] & 0xFFFF) * 1000L) >> 16),
+			 (long)(rgb[2] >> 16), (long)(((rgb[2] & 0xFFFF) * 1000L) >> 16),
+			 v[0], v[1], v[2], v[3], v[6], v[7], v[4], v[5]);
+		run_content(x, (const unsigned char *)b, (long)strlen(b));
+	}
+}
+
+static void run_annots(IX *x, POBJ *pg, int under)
+{
+	PDOC *d = x->d;
+	POBJ *ar = pd_get(d, pg, "Annots");
+	long i, nch = x->nch, tlen = (long)x->txt.len;
+
+	if (!ar || ar->t != PO_ARR || !ar->a)
+		return;
+	{
+		fx on = FX_ONE;		/* the renderer told: no drawing's part */
+
+		x->t->draw->op(x->t->draw->u, "%annot", &on, 1, NULL, x->gs.ctm, x->res);
+	}
+	for (i = 0; i < ar->a && i < 500 && !d->stopping; i++) {
+		POBJ *an = pdf_res(d, pa_at(ar, i)), *ap, *n, *nraw, *bb, *rc;
+		const char *sub, *as;
+		long fl;
+		fx m[6], a[6], r[4], bx[4], c[8], lo[2], hi[2];
+		int k;
+
+		if (!an || an->t != PO_DICT)
+			continue;
+		sub = pd_name(d, an, "Subtype");
+		if (!sub || !strcmp(sub, "Popup") || !strcmp(sub, "Link") || is_highlight(sub) != under)
+			continue;
+		fl = pd_int(d, an, "F", 0);
+		if (fl & (2 | 32))		/* Hidden, NoView */
+			continue;
+		ap = pd_get(d, an, "AP");
+		n = ap && ap->t == PO_DICT ? pd_get(d, ap, "N") : NULL;
+		nraw = ap && ap->t == PO_DICT ? pd_getraw(ap, "N") : NULL;
+		if (n && n->t == PO_DICT && !n->flag) {
+			/* states: the one /AS names */
+			as = pd_name(d, an, "AS");
+			nraw = as ? pd_getraw(n, as) : NULL;
+			n = as ? pd_get(d, n, as) : NULL;
+		}
+		if (!n || n->t != PO_DICT || !n->flag) {
+			if (under)
+				highlight_quads(x, an);
+			continue;
+		}
+		rc = pd_get(d, an, "Rect");
+		bb = pd_get(d, n, "BBox");
+		if (!rc || rc->t != PO_ARR || rc->a < 4 || !bb || bb->t != PO_ARR || bb->a < 4)
+			continue;
+		for (k = 0; k < 4; k++) {
+			r[k] = num_of(pdf_res(d, pa_at(rc, k)));
+			bx[k] = num_of(pdf_res(d, pa_at(bb, k)));
+		}
+		if (r[2] < r[0]) { fx t = r[0]; r[0] = r[2]; r[2] = t; }
+		if (r[3] < r[1]) { fx t = r[1]; r[1] = r[3]; r[3] = t; }
+		form_matrix(d, n, m);
+		/* the box's corners through the form's matrix, and their bounds */
+		for (k = 0; k < 4; k++) {
+			fx px = bx[(k & 1) ? 2 : 0], py = bx[(k & 2) ? 3 : 1];
+
+			c[2 * k] = fxmul(px, m[0]) + fxmul(py, m[2]) + m[4];
+			c[2 * k + 1] = fxmul(px, m[1]) + fxmul(py, m[3]) + m[5];
+		}
+		lo[0] = hi[0] = c[0];
+		lo[1] = hi[1] = c[1];
+		for (k = 1; k < 4; k++) {
+			if (c[2 * k] < lo[0]) lo[0] = c[2 * k];
+			if (c[2 * k] > hi[0]) hi[0] = c[2 * k];
+			if (c[2 * k + 1] < lo[1]) lo[1] = c[2 * k + 1];
+			if (c[2 * k + 1] > hi[1]) hi[1] = c[2 * k + 1];
+		}
+		if (hi[0] - lo[0] < 64 || hi[1] - lo[1] < 64)
+			continue;
+		/* A: the transformed box onto the rectangle; the form at m x A */
+		a[0] = fxdiv_(r[2] - r[0], hi[0] - lo[0]);
+		a[1] = a[2] = 0;
+		a[3] = fxdiv_(r[3] - r[1], hi[1] - lo[1]);
+		a[4] = r[0] - fxmul(lo[0], a[0]);
+		a[5] = r[1] - fxmul(lo[1], a[3]);
+		{
+			fx ma[6];
+
+			mat_mul(m, a, ma);	/* the form's matrix x A; run_form puts it before the CTM */
+			run_form(x, n, nraw && nraw->t == PO_REF ? nraw->a : -1, ma);
+		}
+		d->st.annots++;
+	}
+	{
+		fx off = 0;
+
+		x->t->draw->op(x->t->draw->u, "%annot", &off, 1, NULL, x->gs.ctm, x->res);
+	}
+	/* their text isn't the page's */
+	x->nch = nch;
+	x->txt.len = (size_t)tlen;
+}
+#endif
 
 /* a converted copy drawn as its original (PDOC.use_original): the page's
    /AERA /Original form, its content and resources for the page's (decided

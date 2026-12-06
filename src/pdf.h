@@ -39,6 +39,7 @@ typedef struct {
 	long img_dct, img_jpx, img_ccitt, img_jbig2, img_flate, img_other;
 	long img_missed;		/* pictures given their line though their Do was lost to memory (missed_pics) */
 	long forms;			/* form XObjects run */
+	long annots;			/* annotations drawn (their appearances) */
 	long chunks;			/* pieces of text */
 	long mem, mem_peak;		/* bytes malloc'd now, the most */
 	long oom;			/* allocations refused (out of memory) */
@@ -318,7 +319,8 @@ typedef struct {
 	   Td TD Tm) and Do: its name (NUL-terminated), its number operands in
 	   order (arrays' numbers included, 16.16), its last name operand or
 	   NULL, the CTM and the resources in force; q and Q come too (and
-	   around a form XObject) */
+	   around a form XObject), and "%annot" with 1 before the page's
+	   annotations and 0 after them */
 	void (*op)(void *u, const char *op, const fx *num, int n, const char *name, const fx *ctm, POBJ *res);
 	/* a glyph shown: its font (the program's object and kind as PGLYPH's,
 	   the font's name), its code and its character (0 none), the matrix
