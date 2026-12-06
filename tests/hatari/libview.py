@@ -459,7 +459,9 @@ def run(work, machine):
                     bad.append("the Hebrew folder's two documents not listed: %s" %
                                [l for l in r.console().splitlines() if "library-list" in l][-2:])
                 time.sleep(2)
-                r.still()
+                g_ = dict(l.split("=") for l in r.xdo("getwindowgeometry", "--shell", r.win()).split())
+                r.xdo("mousemove", str(int(g_["X"]) + lx + lw_ - 40), str(int(g_["Y"]) + ly + lh - 8))
+                r.still()           # (the pointer off the names: the two shots are compared)
                 inside = r.shot("12-hebrew-inside")
                 # the filter changed to PDF files (its pop-up's second row, under the ticked one over the
                 # button): both documents are PDFs, so the list must look the same (6 Dec 2026: with a GDOS
@@ -470,6 +472,7 @@ def run(work, machine):
                 time.sleep(2)
                 r.click(tx + tw // 2, ty + th // 2 + th + 2)
                 time.sleep(3)
+                r.xdo("mousemove", str(int(g_["X"]) + lx + lw_ - 40), str(int(g_["Y"]) + ly + lh - 8))
                 r.still()
                 filtered = r.shot("13-hebrew-filter")
                 from PIL import Image, ImageChops
