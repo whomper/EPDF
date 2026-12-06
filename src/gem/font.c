@@ -23,6 +23,8 @@ static short gdos = FS_UNLOADED;	/* GDOS fonts loaded on vdi_h */
 static char font_nm[FS_NAME] = "System font";
 static char fnt_path[180];		/* EPDF.FNT: the fonts measured once */
 static short saved_cw, saved_ch, pushed;
+static int in_dialog;			/* font_for_dialog's, till font_back */
+static void dialog_font(void);
 
 /* the system font at a cell height of 8 or 16 */
 static void sys_size(short pt, short *w, short *h)
@@ -197,7 +199,13 @@ void font_sys_pop(void)
 		return;
 	cw = saved_cw;
 	ch = saved_ch;
-	set(font_id, font_pt);
+	/* back to the font the pop-up came over: in the file dialog its own,
+	   not the view's (every change of its filter drew the list again in
+	   a GDOS font, its Hebrew names as Latin signs: a report, 6 Dec 2026) */
+	if (in_dialog)
+		dialog_font();
+	else
+		set(font_id, font_pt);
 }
 
 void font_small(short *w, short *h)
@@ -218,20 +226,27 @@ int font_gdos(void)
    Hebrew at TOS's codes: it lays out in gl_wchar cells, and drawn in a GDOS
    font a Library folder's Hebrew name came out as that font's accented
    Latin letters at 0xC2-0xDC (4 Dec 2026). font_back() after it */
-void font_for_dialog(void)
+static void dialog_font(void)
 {
 	short w, h;
 
-	if (!font_gdos())
-		return;
 	sys_size(gl_hchar >= 16 ? 16 : 8, &w, &h);
 	font_text(1, w, h);
 	text_hebrew(FS_HEB_MAP, NULL, 1, gl_hchar >= 16 ? 16 : 8);
 	text_cells(TEXT_RUNS, w, h);
 }
 
+void font_for_dialog(void)
+{
+	if (!font_gdos())
+		return;
+	in_dialog = 1;
+	dialog_font();
+}
+
 void font_back(void)
 {
+	in_dialog = 0;
 	set(font_id, font_pt);
 }
 
