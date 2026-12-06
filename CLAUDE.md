@@ -909,6 +909,10 @@ at first. This section is kept up to date: the build, the tests, what a release 
   View > Pages lose them; the converter (EConvert, the Gateway's aerapdf) draws each annotation's
   appearance onto the page, and the text view marks highlighted text. EPDF's page editing already
   keeps them in the file (pdfcopy.c copies a page's dictionary whole).
+  Its look in the text view (decided 6 Dec 2026): on a colour screen the highlight's colour behind
+  the words (the nearest light pen), on ST high a line under them (a dot pattern made the words hard
+  to read). The converter's half is on the highlights branch (6b70b98d6, tests/annots.py), kept off
+  2.58 so the feature ships whole with the text view's marking and the Library window.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
