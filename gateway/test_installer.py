@@ -171,6 +171,12 @@ class FakePi(ag.Pi):
                 pass
         elif c[0] == "ls":
             rc = 2
+        elif c[0] == "cc" and "-o" in c:    # aeravid's build: a stand-in
+            if self.broken_build:
+                rc = 1
+            else:
+                with open(c[c.index("-o") + 1], "w") as f:
+                    f.write("#!/bin/sh\n")
         elif c[0] == "make":            # aerapens', aerajsc's or aerapdf's build: a stand-in for what it makes
             where = c[c.index("-C") + 1]
             if self.broken_build:
@@ -270,6 +276,20 @@ class Base(unittest.TestCase):
         patch = unittest.mock.patch.object(ag.Translate, "fetch", fetch)
         patch.start()
         self.addCleanup(patch.stop)
+        self.downloads = []
+
+        def download(gw, url, sums_url, name, dest):    # yt-dlp's and Deno's builds, without the network
+            self.downloads.append((url, sums_url, name))
+            if name.endswith(".zip"):
+                import zipfile
+                with zipfile.ZipFile(dest, "w") as z:
+                    z.writestr("deno", "#!/bin/sh\n")
+            else:
+                with open(dest, "w") as f:
+                    f.write("#!/bin/sh\n")
+        patch = unittest.mock.patch.object(ag.Video, "download", download)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def run_ag(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -294,6 +314,49 @@ class RunTest(unittest.TestCase):
         self.assertEqual(pi.out("/no/such/program"), "")
         with self.assertRaises(ag.Failed):
             pi.run("/no/such/program")
+
+
+class ImageTest(unittest.TestCase):
+    def test_nothing_started(self):
+        """while the Docker image is built (AERA_GATEWAY_IMAGE=1) no systemd
+        runs: the units are enabled, nothing is started or waited for"""
+        ran = []
+
+        def run(cmd, **kw):
+            ran.append(tuple(cmd))
+            return subprocess.CompletedProcess(cmd, 0, "", None)
+        with unittest.mock.patch.object(ag, "IMAGE", True), unittest.mock.patch.object(ag.subprocess, "run", run):
+            pi = ag.Pi()
+            pi.run("systemctl", "enable", "--now", "videogate-update.timer")
+            pi.run("systemctl", "disable", "--now", "webgate-js.socket")
+            self.assertTrue(ag.up(pi, "webgate", ["8280"]))
+            self.assertTrue(ag.Translate().memory_ok(pi))
+        self.assertEqual(ran, [("systemctl", "enable", "videogate-update.timer"),
+                               ("systemctl", "disable", "webgate-js.socket")])
+
+
+class RenameTest(unittest.TestCase):
+    def test_across_layers(self):
+        """a folder from a Docker image's layer, renamed in its container
+        (overlayfs says EXDEV): copied and removed instead"""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        os.makedirs(os.path.join(d, "a", "in"))
+        with open(os.path.join(d, "a", "in", "f"), "w") as f:
+            f.write("kept")
+        real = os.rename
+
+        def rename(a, b):
+            if os.path.isdir(a):
+                raise OSError(ag.errno.EXDEV, "Invalid cross-device link")
+            return real(a, b)
+        with unittest.mock.patch.object(ag.os, "rename", rename):
+            ag.Pi(d).rename("/a", "/b")
+            with self.assertRaises(FileNotFoundError):
+                ag.Pi(d).rename("/nowhere", "/c")
+        with open(os.path.join(d, "b", "in", "f")) as f:
+            self.assertEqual(f.read(), "kept")
+        self.assertFalse(os.path.exists(os.path.join(d, "a")))
 
 
 class WriteTest(unittest.TestCase):
@@ -1035,6 +1098,16 @@ class DavFtpTest(Base):
         self.assertIsNone(self.unit("translategate"))
         self.assertEqual(self.run_ag("install", "translate", "--languages", "en"), 2)
 
+    def test_translate_in_the_image(self):
+        """the Docker image's build (AERA_GATEWAY_IMAGE=1, decided 6 Dec 2026):
+        the engine, but not the languages nor the memory of the computer
+        that builds it; those are the first start's, where it runs"""
+        self.pi.write("/proc/meminfo", "MemTotal:        1948304 kB\n")
+        with unittest.mock.patch.object(ag, "IMAGE", True):
+            self.assertEqual(self.run_ag("install", "translate"), 0, self.err)
+        self.assertEqual(self.fetched, [])
+        self.assertIn("/opt/translategate/venv/bin/python3", self.execstart("translategate"))
+
     def test_translate_too_many_languages(self):
         self.assertEqual(self.run_ag("install", "translate", "--languages", "en,he,de"), 0, self.err)
         # he 230 + de 287 + ru 336 + es 355 = 1208 MB: more than translatelangs.CAP_MB
@@ -1104,6 +1177,110 @@ class ClaudeTest(Base):
                 self.assertIn("%s %s" % (flag, value), self.execstart(name), name)
         # and a plain install writes none of them
         self.assertNotIn("--timeout", self.execstart("radiogate").replace("--timeout 30", ""))
+
+    def test_video(self):
+        """EVideo's videogate (decided 5 Dec 2026, port 8780): aeravid built here,
+        ffmpeg, yt-dlp's standalone build and Deno fetched against their
+        makers' sums, and a daily timer keeping them current as a user of its
+        own; an update keeps all of it; remove takes it all"""
+        self.pi.ufw = True
+        self.assertEqual(self.run_ag("install", "evideo", "--allow", "192.168.1.60"), 0, self.err)
+        self.assertEqual(self.execstart("videogate"), "ExecStart=/usr/bin/python3 /opt/aera-gateway/videogate.py "
+                                                      "--port 8780 --allow 192.168.1.60 --aeravid /opt/videogate/bin/aeravid")
+        unit = self.unit("videogate")
+        for want in ("User=videogate", "StateDirectory=videogate", "Environment=HOME=/var/lib/videogate",
+                     "Environment=PATH=/opt/videogate/bin:", "MemoryMax=1024M", "ProtectSystem=strict",
+                     "NoNewPrivileges=yes"):
+            self.assertIn(want, unit)
+        self.assertEqual(self.pi.rules, [("192.168.1.60", "8780")])
+        self.assertIn(("apt-get", "install", "-y", "-qq", "ffmpeg"), self.pi.cmds)
+        self.assertIn("Installing ffmpeg, for the videos", self.out)
+        self.assertIn("Port:        8780", self.out)
+        self.assertTrue(self.pi.exists("/opt/aera-gateway/videogate.py"))
+        for f in ("aeravid", "yt-dlp", "deno"):
+            self.assertTrue(self.pi.exists("/opt/videogate/bin/" + f), f)
+        self.assertEqual(self.downloads, [
+            (ag.Video.YTDLP + "yt-dlp_linux_aarch64", ag.Video.YTDLP + "SHA2-256SUMS", "yt-dlp_linux_aarch64"),
+            (ag.Video.DENO + "deno-aarch64-unknown-linux-gnu.zip",
+             ag.Video.DENO + "deno-aarch64-unknown-linux-gnu.zip.sha256sum", "deno-aarch64-unknown-linux-gnu.zip")])
+        self.assertFalse(self.pi.exists("/opt/videogate/bin/deno.zip"))
+        builds = [c for c in self.pi.cmds if c[0] == "cc"]
+        self.assertEqual(len(builds), 1)
+        # the daily update: as videogate-update, which may write the tools' folder and nothing else
+        self.assertIn(("useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent", "--shell",
+                       "/usr/sbin/nologin", "videogate-update"), self.pi.cmds)
+        svc = self.pi.read("/etc/systemd/system/videogate-update.service")
+        for want in ("User=videogate-update", "ReadWritePaths=/opt/videogate/bin", "ProtectSystem=strict",
+                     "NoNewPrivileges=yes", "/opt/videogate/bin/yt-dlp -U", "/opt/videogate/bin/deno upgrade"):
+            self.assertIn(want, svc)
+        timer = self.pi.read("/etc/systemd/system/videogate-update.timer")
+        self.assertIn("OnCalendar=daily\n", timer)
+        self.assertIn(("systemctl", "enable", "--now", "videogate-update.timer"), self.pi.cmds)
+        self.assertIn(("chown", "videogate-update", self.pi.path("/opt/videogate/bin")), self.pi.cmds)
+        # an update: the settings, the tools and aeravid kept (no fetch, no build)
+        self.assertEqual(self.run_ag("install", "video", "--allow-local"), 0, self.err)
+        self.assertIn("--port 8780 --allow 192.168.1.60 --allow-local --aeravid", self.execstart("videogate"))
+        self.assertEqual(len(self.downloads), 2)
+        self.assertEqual(len([c for c in self.pi.cmds if c[0] == "cc"]), 1)
+        # an update writes the unit again: its own lines once, whatever else is carried
+        self.pi.write(ag.unit_path("videogate"), self.unit("videogate").replace(
+            "Restart=always", "Environment=HTTPS_PROXY=http://192.168.1.2:3128\nRestart=always"))
+        self.assertEqual(self.run_ag("install", "video"), 0, self.err)
+        self.assertEqual(self.run_ag("install", "video"), 0, self.err)
+        for line in ("Environment=HOME=/var/lib/videogate", "Environment=HTTPS_PROXY=http://192.168.1.2:3128"):
+            self.assertEqual(self.unit("videogate").splitlines().count(line), 1, self.unit("videogate"))
+        # remove: the service, the timer, the tools and their user
+        self.assertEqual(self.run_ag("remove", "video"), 0, self.err)
+        self.assertIsNone(self.unit("videogate"))
+        self.assertFalse(self.pi.exists("/etc/systemd/system/videogate-update.timer"))
+        self.assertFalse(self.pi.exists("/opt/videogate"))
+        self.assertIn(("userdel", "videogate-update"), self.pi.cmds)
+
+    def test_video_32_bit(self):
+        """a 32-bit Pi: yt-dlp's armv7l build, and no Deno (there is none for it), said so"""
+        self.pi.arch = "armv7l"
+        self.assertEqual(self.run_ag("install", "video"), 0, self.err)
+        self.assertEqual([d[2] for d in self.downloads], ["yt-dlp_linux_armv7l"])
+        self.assertIn("No Deno for this Pi's 32-bit system", self.out)
+        self.assertIn("[ ! -x /opt/videogate/bin/deno ] ||",
+                      self.pi.read("/etc/systemd/system/videogate-update.service"))
+
+    def test_video_download_checked(self):
+        """a build is taken only when its SHA-256 is its maker's (a .sha256sum
+        or a SUMS list), else nothing is written"""
+        import hashlib as h
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        with open(os.path.join(d, "yt-dlp_linux_aarch64"), "wb") as f:
+            f.write(b"the build")
+        good = h.sha256(b"the build").hexdigest()
+        with open(os.path.join(d, "SUMS"), "w") as f:
+            f.write("%s  yt-dlp_linux\n%s  yt-dlp_linux_aarch64\n" % ("0" * 64, good))
+        with open(os.path.join(d, "one.sha256sum"), "w") as f:
+            f.write(good + "\n")
+        with open(os.path.join(d, "bad"), "w") as f:
+            f.write("%s  yt-dlp_linux_aarch64\n" % ("1" * 64))
+        url = "file://" + os.path.join(d, "yt-dlp_linux_aarch64")
+        unittest.mock.patch.stopall()                      # (the real download, with file: URLs)
+        out = os.path.join(d, "out")
+        v = ag.Video()
+        v.download(url, "file://" + os.path.join(d, "SUMS"), "yt-dlp_linux_aarch64", out)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), b"the build")
+        os.remove(out)
+        v.download(url, "file://" + os.path.join(d, "one.sha256sum"), "yt-dlp_linux_aarch64", out)
+        self.assertTrue(os.path.exists(out))
+        os.remove(out)
+        with self.assertRaises(ag.Failed):
+            v.download(url, "file://" + os.path.join(d, "bad"), "yt-dlp_linux_aarch64", out)
+        with self.assertRaises(ag.Failed):
+            v.download(url, "file://" + os.path.join(d, "SUMS"), "yt-dlp_linux_armv7l", out)
+        self.assertFalse(os.path.exists(out))
+        # no network, a refused certificate: a failure of the install, said so, not a traceback
+        with self.assertRaises(ag.Failed) as e:
+            v.download(url, "file://" + os.path.join(d, "nowhere"), "yt-dlp_linux_aarch64", out)
+        self.assertIn("Couldn't download", str(e.exception))
+        self.assertFalse(os.path.exists(out))
 
     def test_radio(self):
         self.pi.ufw = True
@@ -1279,7 +1456,7 @@ class ClaudeTest(Base):
         # the dashboard: for the Mac or PC, so the home network, not the Atari's --allow
         self.assertEqual(self.execstart("dashgate"), "ExecStart=/usr/bin/python3 /opt/aera-gateway/dashgate.py "
                                                      "--port 8888")
-        self.assertIn("Installed: mail, dav, ftp, web, %stranslate, radio, update, dash, claude" %
+        self.assertIn("Installed: mail, dav, ftp, web, %stranslate, radio, update, video, dash, claude" %
                       ("pdf, " if os.path.isdir(os.path.join(ag.Pdf.PDF_SRC, "epdf")) else ""), self.out)
         # again, without --mail or --allow: everything kept as it is
         self.assertEqual(self.run_ag("install", "all", "--from", self.src), 0, self.err)
@@ -1291,7 +1468,7 @@ class ClaudeTest(Base):
         # install all leaves translate out on a Pi too small for its engine, and installs the others
         self.pi.write("/proc/meminfo", "MemTotal:        1948304 kB\n")
         self.assertEqual(self.run_ag("install", "all", "--allow", "192.168.1.60", "--from", self.src), 0, self.err)
-        self.assertIn("Installed: dav, ftp, web, %sradio, update, dash, claude" %
+        self.assertIn("Installed: dav, ftp, web, %sradio, update, video, dash, claude" %
                       ("pdf, " if os.path.isdir(os.path.join(ag.Pdf.PDF_SRC, "epdf")) else ""), self.out)
         self.assertIn("translate (its engine needs a Pi with 4 GB of memory or more; this one has 1902 MB)", self.out)
         self.assertIsNone(self.unit("translategate"))
