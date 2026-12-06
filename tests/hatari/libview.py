@@ -460,7 +460,24 @@ def run(work, machine):
                                [l for l in r.console().splitlines() if "library-list" in l][-2:])
                 time.sleep(2)
                 r.still()
-                r.shot("12-hebrew-inside")
+                inside = r.shot("12-hebrew-inside")
+                # the filter changed to PDF files (its pop-up's second row, under the ticked one over the
+                # button): both documents are PDFs, so the list must look the same (6 Dec 2026: with a GDOS
+                # font in the view, every change of the filter drew the list again in that font, its
+                # Hebrew names as Latin signs)
+                tx, ty, tw, th = g["type"]
+                r.click(tx + tw // 2, ty + th // 2)
+                time.sleep(2)
+                r.click(tx + tw // 2, ty + th // 2 + th + 2)
+                time.sleep(3)
+                r.still()
+                filtered = r.shot("13-hebrew-filter")
+                from PIL import Image, ImageChops
+                box = (lx + 1, ly + 1, lx + lw_ - 20, ly + lh - 1)
+                a_, b_ = Image.open(inside).convert("RGB").crop(box), Image.open(filtered).convert("RGB").crop(box)
+                diff = ImageChops.difference(a_, b_).getbbox()
+                if diff:
+                    bad.append("the list changed when the filter became PDF files (both are PDFs): %s" % (diff,))
             cx, cy, cw, ch = g["cancel"]
             r.click(cx + cw // 2, cy + ch // 2)
         if "EPDF library-list failed" in r.console() or "EPDF library again" not in r.console():
