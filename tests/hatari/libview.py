@@ -460,7 +460,14 @@ def run(work, machine):
                                [l for l in r.console().splitlines() if "library-list" in l][-2:])
                 time.sleep(2)
                 g_ = dict(l.split("=") for l in r.xdo("getwindowgeometry", "--shell", r.win()).split())
-                r.xdo("mousemove", str(int(g_["X"]) + lx + lw_ - 40), str(int(g_["Y"]) + ly + lh - 8))
+
+                def off_list():
+                    # (the pointer off the names, a pixel apart twice: Hatari missed one move while the list
+                    # was drawn)
+                    for d in (0, 1):
+                        r.xdo("mousemove", str(int(g_["X"]) + lx + lw_ - 40 + d), str(int(g_["Y"]) + ly + lh - 8))
+                        time.sleep(0.5)
+                off_list()
                 r.still()           # (the pointer off the names: the two shots are compared)
                 inside = r.shot("12-hebrew-inside")
                 # the filter changed to PDF files (its pop-up's second row, under the ticked one over the
@@ -472,7 +479,7 @@ def run(work, machine):
                 time.sleep(2)
                 r.click(tx + tw // 2, ty + th // 2 + th + 2)
                 time.sleep(3)
-                r.xdo("mousemove", str(int(g_["X"]) + lx + lw_ - 40), str(int(g_["Y"]) + ly + lh - 8))
+                off_list()
                 r.still()
                 filtered = r.shot("13-hebrew-filter")
                 from PIL import Image, ImageChops
