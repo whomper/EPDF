@@ -235,7 +235,9 @@ void filepick_cell(short *w, short *h)
 {
 	if (in_dialog) {
 		*w = view_cw;
-		*h = view_ch;
+		/* a row at least the system font's height: the slider's arrows are
+		   its characters, centred in a box a row high */
+		*h = view_ch > gl_hchar ? view_ch : gl_hchar;
 	}
 }
 
