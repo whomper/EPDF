@@ -60,6 +60,47 @@ int main(void)
 	/* a page with nothing to send */
 	check(tp_split("\x7F" "3 10x10\n\n", 9, &p) == 0 && p.nsend == 0, "nothing to send");
 	tp_free(&p);
+	/* a page in Greek, made here: the Atari's set has few Greek letters, so
+	   its store reads "?" for most; the paragraphs go in the page's own
+	   UTF-8 (a picture's line in the UTF-8 that the store's text has
+	   otherwise, a question in Latin letters, a line in Latin left as it was) */
+	{
+		static const char src[] =
+			"\xce\x9a\xce\xb1\xce\xbb\xce\xb7\xce\xbc\xce\xad\xcf\x81\xce\xb1 \xcf\x83\xce\xb1\xcf\x82,\r"
+			"\xce\xbd\xce\xad\xce\xb5 \xce\xbc\xce\xad\xcf\x81\xce\xb1.\n"
+			"\x7F" "9 10x10 v\n"
+			"Why? Because.\n"
+			"\xce\xa4\xce\xad\xce\xbb\xce\xbf\xcf\x82";
+		const char *want = "\xce\x9a\xce\xb1\xce\xbb\xce\xb7\xce\xbc\xce\xad\xcf\x81\xce\xb1 \xcf\x83\xce\xb1\xcf\x82, "
+			"\xce\xbd\xce\xad\xce\xb5 \xce\xbc\xce\xad\xcf\x81\xce\xb1.\n\nWhy? Because.\n\n"
+			"\xce\xa4\xce\xad\xce\xbb\xce\xbf\xcf\x82";
+		long al, i;
+		char *at = cs_to_atari(src, (long)strlen(src), CS_UTF8, &al);
+		char *store = malloc((size_t)al + 16);
+		long sl = 0;
+
+		/* the store's text: its picture line rewritten (as EConvert does) */
+		for (i = 0; i < al; i++) {
+			if ((unsigned char)at[i] == 0x7F) {
+				memcpy(store + sl, "\x7F" "3 10x10", 8);
+				sl += 8;
+				while (at[i] != '\n')
+					i++;
+			}
+			store[sl++] = at[i];
+		}
+		check(memchr(store, '?', (size_t)sl) != NULL, "Greek lost in the Atari's set");
+		check(tp_split(store, sl, &p) == 0 && p.utf8 && strstr(p.utf8, "??"), "without the source: '?' sent");
+		tp_free(&p);
+		check(tp_split_u(store, sl, src, (long)strlen(src), &p) == 0 && p.nsend == 3, "split with the source");
+		check(p.utf8 && !strcmp(p.utf8, want), "the Greek sent as it was");
+		tp_free(&p);
+		/* a source that doesn't match: the Atari text, as before */
+		check(tp_split_u(store, sl, "other\n", 6, &p) == 0 && p.utf8 && strstr(p.utf8, "??"), "a mismatch falls back");
+		tp_free(&p);
+		free(at);
+		free(store);
+	}
 	printf("trpara: %s\n", fails ? "FAILED" : "ok");
 	return fails != 0;
 }

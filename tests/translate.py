@@ -7,6 +7,9 @@ each page's /Translation beside its /Text, the paragraphs in their places
 and the picture lines where they were; /From and the catalog's /Translate;
 "from en" at the end; a page already in the language /Same and "same";
 the translator's 2/3/4 passed on; no --translate: byte for byte as before.
+A page in Greek (made here, rtlorder's Unicode font): the Atari's set has
+few Greek letters, so its /Text reads '?' for most; the translator is sent
+the page's own Greek, never the '?'s.
 """
 import os
 import re
@@ -18,6 +21,11 @@ import zlib
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(TOP, "tests", "hatari"))
 from pdfgen import make_pdf, book  # noqa: E402
+sys.path.insert(0, os.path.join(TOP, "tests"))
+import rtlorder  # noqa: E402
+
+GREEK = "Καλημέρα σε όλους τους φίλους"
+GREEK2 = "Ευχαριστώ πολύ για τη βοήθεια"
 
 ECONV = os.path.join(TOP, "build", "econvert")
 FAKE = os.path.join(TOP, "tests", "pigate", "faketranslate.py")
@@ -36,8 +44,9 @@ def streams(path):
     return d, out
 
 
-def conv(src, dst, *extra):
-    return subprocess.run([ECONV, "--fonts", FONTS] + list(extra) + [src, dst], capture_output=True, text=True)
+def conv(src, dst, *extra, env=None):
+    return subprocess.run([ECONV, "--fonts", FONTS] + list(extra) + [src, dst], capture_output=True, text=True,
+                          env=dict(os.environ, **(env or {})))
 
 
 def main():
@@ -76,6 +85,23 @@ def main():
             r = conv(src, tr, "--translate", code, "--translator", FAKE)
             if r.returncode != want:
                 bad.append("translator exit %d: econvert %d" % (want, r.returncode))
+        # Greek: the paragraphs go to the translator in Greek
+        gsrc, gtr = os.path.join(w, "greek.pdf"), os.path.join(w, "greek-tr.pdf")
+        rtlorder.make(gsrc, [(GREEK, [(GREEK, 72)]), (GREEK2, [(GREEK2, 72)])])
+        r = conv(gsrc, gtr, "--translate", "en", "--translator", FAKE, env={"FAKETR_NO_QUESTION": "1"})
+        if r.returncode:
+            bad.append("Greek: exit %d %s" % (r.returncode, r.stderr))
+        else:
+            d, st = streams(gtr)
+            pages = re.findall(rb"/AERA << /Text (\d+) 0 R[^>]*?/Translation (\d+) 0 R /From /(\w+)", d)
+            if len(pages) != 1:
+                bad.append("Greek: no /Translation (%s)" % ("/Same: sent as '?'" if b"/From /Same" in d else "none"))
+            else:
+                text, trans = st[int(pages[0][0])][1], st[int(pages[0][1])][1]
+                if b"?" not in text:
+                    bad.append("Greek: the Atari's set kept every letter? %r" % text[:60])
+                if pages[0][2] != b"el" or not trans.startswith(b"[en] "):
+                    bad.append("Greek: the translator wasn't sent Greek: %r /From /%s" % (trans[:80], pages[0][2].decode()))
         r1 = conv(src, os.path.join(w, "plain2.pdf"))
         if r0.returncode or r1.returncode or open(plain, "rb").read() != open(os.path.join(w, "plain2.pdf"), "rb").read():
             bad.append("without --translate the file isn't the same each time")

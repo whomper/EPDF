@@ -923,7 +923,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   about.o back), EConvert's EC_MS_PAD and CONVTEST's CT_MS_PAD new after pdfmeas.o, EC_DIR_PAD_BSS,
   EC_LAST_PAD 70 (gem_emu.o, last, 32 bytes on, so the tables and variables keep their places);
   EPDF.PRG off only in menu.o, settings.o, dlgbuild.o, dirlist.o and fsel.o; CONVTEST and
-  render.ovl at v2.57's places.
+  render.ovl at v2.57's places. 2.58 went out on 6 Dec 2026 (v2.58 on dc66bb505, the hub's go on 1befee763).
+  After 2.58 (a report, 6 Dec 2026): a Greek PDF translated came back in Greek. The store holds the
+  Atari's set, which has few Greek letters (α ß Γ π Σ σ µ τ Φ Θ Ω δ): the rest became '?' before they
+  were sent, in View > Translate and in the converter (EConvert, the Gateway's aerapdf). trpara.c's
+  tp_split_u sends a paragraph with a '?' in the page's own UTF-8 (the run of its lines the Atari's set
+  makes into the paragraph exactly, else as before); conv.c gives it the extractor's text; doc.c keeps
+  one page's UTF-8 while Translate is on where the store lost letters (usrc_note), and a page read
+  before Translate was on is read again for it once (doc_page_source, u_page; trview waits for it).
+  Tests: test_trpara's Greek page, translate.py's (faketranslate.py's FAKETR_NO_QUESTION),
+  translate_view.py's greek mode (Translate turned on after the page is read; v2.58 fails it).
+  The Gateway's copies need AERA-Gateway to rebuild aerapdf from this. The text view still shows '?'
+  for those letters (the Atari's fonts have none).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...

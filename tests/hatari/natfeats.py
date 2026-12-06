@@ -28,6 +28,9 @@ def overlays(root, prg):
     fb = os.path.join(TOP, "binary", "fb")
     src = fb if os.path.exists(os.path.join(fb, "EPDF.PRG")) and \
         filecmp.cmp(os.path.join(root, prg), os.path.join(fb, "EPDF.PRG"), shallow=False) else os.path.join(TOP, "binary")
+    alt = os.path.dirname(os.environ.get("EPDF_PRG", ""))
+    if alt and os.path.exists(os.path.join(alt, OVLS[0])):
+        src = alt                       # (another build's: its own overlays, which suit it)
     have = set(f.lower() for f in os.listdir(root))
     for o in OVLS:
         if o not in have and os.path.exists(os.path.join(src, o)):

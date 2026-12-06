@@ -57,6 +57,9 @@ const char *doc_tr_from(long n);
 /* page n's translation (Atari text; NULL with TR_SAME, TR_FAILED, TR_NOTHING) */
 int doc_tr_put(long n, int state, const char *text, long len, const char *from);
 const char *doc_page_original(long n, long *len);	/* the page as read */
+/* its words as read (UTF-8) where the store lost letters, for its translation:
+   NULL none; *wait 1 being read again (doc.c) */
+const char *doc_page_source(long n, long *len, int *wait);
 int doc_tr_from_file(void);
 const char *lang_name(const char *code);	/* epdf.c: "he" -> "Hebrew" */		/* a converted PDF translated into it: nothing to ask */
 const char *doc_tr_file_to(void);
