@@ -88,6 +88,7 @@ def library(work):
     for f in (HEB_DIR1, HEB_DIR2):
         os.makedirs(os.path.join(root, "Reports", f), exist_ok=True)
     make_pdf(os.path.join(root, "Reports", HEB_DIR1, "Water.pdf"), book(1))
+    make_pdf(os.path.join(root, "Reports", HEB_DIR1, HEB_DOC + ".pdf"), book(1))     # (a Hebrew name inside one)
     if shutil.which("qpdf"):
         plain = os.path.join(work, "plain.pdf")
         make_pdf(plain, book(3))
@@ -121,6 +122,7 @@ def library(work):
 HEB = "\u05d3\u05d5\u05d7 2026"     # "report 2026" in Hebrew: shown right to left, "2026 " first
 HEB_DIR1 = "\u05d7\u05e9\u05d1\u05d5\u05e0\u05d5\u05ea"      # "bills"
 HEB_DIR2 = "\u05d3\u05d5\u05d7\u05d5\u05ea 2026"   # "reports 2026"
+HEB_DOC = "\u05de\u05d9\u05dd"      # "water"
 
 
 def wait(r, text, secs=60, count=1):
@@ -447,6 +449,18 @@ def run(work, machine):
                 time.sleep(2)
                 r.still()
                 r.shot("11-hebrew-folders")
+                # into a Hebrew-named folder (the second row by name: "bills"): its two documents listed,
+                # the Hebrew one right to left (a shot)
+                r.click(lx + 60, ly + 9 + 16)
+                n_list = r.console().count("EPDF library-list")
+                r.key("Return")
+                if not wait(r, "EPDF library-list", 30, n_list + 1) or \
+                        not [l for l in r.console().splitlines() if "EPDF library-list" in l][-1].endswith(" 2"):
+                    bad.append("the Hebrew folder's two documents not listed: %s" %
+                               [l for l in r.console().splitlines() if "library-list" in l][-2:])
+                time.sleep(2)
+                r.still()
+                r.shot("12-hebrew-inside")
             cx, cy, cw, ch = g["cancel"]
             r.click(cx + cw // 2, cy + ch // 2)
         if "EPDF library-list failed" in r.console() or "EPDF library again" not in r.console():
