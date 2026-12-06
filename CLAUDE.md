@@ -913,6 +913,17 @@ at first. This section is kept up to date: the build, the tests, what a release 
   the words (the nearest light pen), on ST high a line under them (a dot pattern made the words hard
   to read). The converter's half is on the highlights branch (6b70b98d6, tests/annots.py), kept off
   2.58 so the feature ships whole with the text view's marking and the Library window.
+  2.58 (decided 6 Dec 2026: what main held, released through the gate): the Hebrew glyph-wise fix
+  above; the file dialog's list in the chosen font (common's filepick_cell, 994c78db: font.c gives
+  the view font's cell while the dialog is up, gemui.c's text_at through text_cells_n for a GDOS
+  font's Hebrew; EConvert built -DGEMUI_NO_CELLS, it has no font.c); common 3a098b6f or later;
+  gateway/ at AERA-Gateway 1.75; common's basereg.py in make test over every 68000, 68030 and
+  ColdFire ELF (render.c's RPAD pads are NOPs, not zeros, so objdump reads the code after them in
+  step). Pads against v2.57 by the link maps: EP_PAD_Y and EP_PAD_Z take code too (inflate and
+  about.o back), EConvert's EC_MS_PAD and CONVTEST's CT_MS_PAD new after pdfmeas.o, EC_DIR_PAD_BSS,
+  EC_LAST_PAD 70 (gem_emu.o, last, 32 bytes on, so the tables and variables keep their places);
+  EPDF.PRG off only in menu.o, settings.o, dlgbuild.o, dirlist.o and fsel.o; CONVTEST and
+  render.ovl at v2.57's places.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
