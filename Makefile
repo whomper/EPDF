@@ -176,6 +176,16 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	@if [ -f build/m68000/epdf.elf ]; then python3 common/tools/appdoc_check.py build/m68000/epdf.elf; fi	# (several documents: the switched block NOBITS, its size; the Release workflow tests before it builds)
 	@if [ -f build/m68030/econvert.elf ]; then tools/nofpu.sh build/m68030/econvert.elf; fi
 	@if [ -f build/m68030ovl/render.elf ]; then tools/nofpu.sh build/m68030ovl/render.elf; fi
+	@# (no memory access at An+An*k: GCC 13 made one for a 68030 in EWeb's
+	@# QuickJS, a bus error; common's basereg.py, the family's check, 6 Dec 2026)
+	@set -- ; for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf \
+	  build/m68000/epdflib.elf build/m68000/launch.elf build/m68000/apterm.elf; do [ -f $$f ] && set -- "$$@" $$f:68000; done; \
+	for f in build/m68030/econvert.elf build/m68030/convtest.elf build/m68030ovl/render.elf; do \
+	  [ -f $$f ] && set -- "$$@" $$f:68030; done; \
+	for f in build/cf/m68000/epdf.elf build/cfnet/m68000/epdfnet.elf build/cfedit/m68000/epdfedit.elf \
+	  build/cflib/m68000/epdflib.elf build/cfec/m68030/econvert.elf build/cfovl/m68030ovl/render.elf; do \
+	  [ -f $$f ] && set -- "$$@" $$f:cfv4e; done; \
+	[ $$# = 0 ] || python3 common/tools/basereg.py "$$@"
 	@# (EPDF.PRG's overlays run on a 68000: no 68020 instruction in them, as
 	@# libgcc's division had, its bsr.l; src/gem/epovl.h)
 	@for f in build/m68000/epdfnet.elf build/m68000/epdfedit.elf; do [ -f $$f ] || continue; \
