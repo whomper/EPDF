@@ -48,6 +48,10 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
   or breakage that stops users working goes out on its own at once, with only that fix, its notes saying
   why. A reported fault is fixed with its rig case and rides the next release otherwise; so do the hub's
   shared fixes, unless the hub names one as the exception. Docs and rig changes need no release.
+- **A feature ships whole** (decided 6 Dec 2026: fewer releases, the code combined, complete single
+  releases first; guidelines 1.2, AERA-Atari fc654ca): a body of work is never split across releases to
+  get part of it out sooner, and no session proposes such a split. A feature goes out complete, with the
+  fixes made meanwhile, in one release; only a data-loss, security or crash fault goes out on its own.
 - **Releases go out without asking the owner** (decided 23 Oct 2026; guidelines 1.2), when a body of work
   on `main` is ready, through **the
   regression gate** (decided 17 Nov 2026; AERA-Atari a22574e, guidelines 1.2 and standards/TEST-MATRIX.md's gate table). Every code
