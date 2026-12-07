@@ -38,6 +38,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,7 +65,8 @@ def services(work):
     """translategate (stand-in engine) on a port and a local socket, and
     pdfgate with translateclient over that socket: (procs, tg port, pdf port, logs)"""
     tg_port, pdf_port = free_port(), free_port()
-    sock = os.path.join(work, "local.sock")
+    # (a socket's path is at most 107 bytes: a deep WORK goes past it)
+    sock = os.path.join(tempfile.mkdtemp(prefix="trv"), "local.sock")
     state = os.path.join(work, "tgstate")
     os.makedirs(state, exist_ok=True)
     env = dict(os.environ, TRANSLATECLIENT_SOCKET=sock)
