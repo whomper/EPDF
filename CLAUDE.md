@@ -949,6 +949,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   Dsp_Lock's 16-bit answer as a long, so a refusal looked free and a picture's DSP JPEG could reset
   the DSP another program held (EPlay's MP3); now the 68030 decodes it. TLS.OVL 1.19 with it. The
   gate runs the DSP JPEG rows with the DSP locked by a stand-in, so the fallback is seen.
+  2.59's candidate (7 Dec 2026): those, common 9ab7698f3 and gateway/ at AERA-Gateway 1.81 (3067077).
+  tests/hatari/dsplock.py (`make dsplock-test`): C:\AUTO\DSPHOLD.PRG takes the DSP and stays; the photo
+  then decoded by the 68030 (Falcon-4:16 on TOS 4.04: free 16.8 s, held 36.0 s, the same screen; v2.58
+  decodes on the held DSP and fails). Known: the 68030's JPEG path (a held DSP, a TT) has stretches to
+  about 950 ms. translate_view.py's stand-in socket in a short folder (a deep WORK passed the 107-byte
+  limit). Pads against v2.58 (EP_PAD_J, _F, _C, _PD, _A_RO, _A_DATA, _B_BSS; EConvert's EC_GD_PAD,
+  EC_CV_PAD, EC_PD_PAD, EC_EC_PAD_RO; CONVTEST's CT_CV_PAD, CT_PAD_RO, DJ_PAD; render.ovl's RV_GIF_PAD_RO):
+  EPDF.PRG's text off only inside doc.o, pdfdoc.o, dspjpeg.o and conn.o. The gate: the six, dsplock,
+  rovl, drawn, mint ct60, translate_view, libtrans, econv_translate, econv, prepared, libview, libwait,
+  library-test, gateway, pi-test, ovl, files, fbalert, cf-test; three pairs against v2.58 within a tick
+  but ST:mono's the start (142 -> 148) and About (143 -> 150), medians of odd-ms readings whose ranges
+  overlap (137-160 against 138-155; 142-150 against 143-153), their code unchanged.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
