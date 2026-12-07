@@ -935,7 +935,16 @@ at first. This section is kept up to date: the build, the tests, what a release 
   translate_view.py's greek mode (Translate turned on after the page is read; v2.58 fails it).
   The Gateway's copies need AERA-Gateway to rebuild aerapdf from this. The text view still shows '?'
   for those letters (the Atari's fonts have none).
-  AERA-Gateway 1.78 (7 Dec 2026) carries it for the Gateway's copies. For the next release, from the
+  AERA-Gateway 1.78 (7 Dec 2026) carries it for the Gateway's copies. Then (7 Dec 2026, the same report: a Library
+  document): the Library never translated, and its copy's /Text had the '?' already. Now while View >
+  Translate is on the Library's variant carries translate=CODE (decided 7 Dec 2026: the Library translates
+  on the Pi, as Open on the Gateway; AERA-Gateway 1.81's SITE VARIANT, libcli.c's want_tr/set_variant: a
+  Library that refuses it isn't asked again, "library no-translate"; a copy that can't be made translated
+  is made as it is, "library untranslated"); the converter keeps a page's UTF-8 in /Unicode where the
+  Atari's set lost letters (CONVERTED-PDF.md), which doc_page_source reads for a converted copy too.
+  Rigs: tests/library.py's translate=he variant, translate_view.py's greekcopy, tests/hatari/libtrans.py
+  (`make libtrans-test`: translated and fallback; v2.58 fails all three). Pre-existing, cosmetic: the
+  alert "The pages can't be translated: ..." cuts the reason short. For the next release, from the
   hub (7 Dec 2026): common c525e8f2 (AERA-Atari c331dcc7): dspjpeg.c, dspec.c and dsprsa.c read
   Dsp_Lock's 16-bit answer as a long, so a refusal looked free and a picture's DSP JPEG could reset
   the DSP another program held (EPlay's MP3); now the 68030 decodes it. TLS.OVL 1.19 with it. The
