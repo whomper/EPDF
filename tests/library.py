@@ -19,6 +19,10 @@ here (tests/hatari/pdfgen.py), one of them protected (qpdf).
   - an edit: a page deleted and a local PDF's pages inserted; the master
     the Pi builds has the pages in that order;
   - the password and its Base64 nowhere in the connection log;
+  - a Greek book made in the variant with translate=he (decided 7 Dec 2026:
+    the Library translates as Open on the Gateway does): each page's
+    /Translation, through translateclient and translategate's stand-in
+    engine; the plain variant of the same book has none;
   - a PDF dropped into the Library's folder by other means (the Samba
     share): listed with its id within a minute, and renamed there, its id
     kept.
@@ -42,6 +46,7 @@ from pdfgen import make_pdf, book  # noqa: E402
 
 B = os.path.join(TOP, "build")
 PASSWORD = "sésame"
+GREEK = "Καλημέρα σε όλους τους φίλους"
 fails = []
 
 
@@ -98,18 +103,27 @@ def main():
     im = jpg2pdf.upright(240, 160)
     im.transpose(jpg2pdf.STORE[6]).save(os.path.join(root, "Manuals", "Photo.jpg"), quality=90,
                                         exif=jpg2pdf.exif_with(6))
+    import rtlorder
+    rtlorder.make(os.path.join(root, "Greek.pdf"), [(GREEK, [(GREEK, 72)])])
     # (the Pi takes a file once it has held still 5 s: these were made long ago)
     for d, _, fs in os.walk(root):
         for n in fs:
             os.utime(os.path.join(d, n), (time.time() - 600, time.time() - 600))
     port = free_port()
+    # translategate's stand-in engine on a local socket, for translateclient (aerapdf's translator)
+    sock = os.path.join(w, "local.sock")
+    os.makedirs(os.path.join(w, "tgstate"))
+    tg = subprocess.Popen([sys.executable, os.path.join(TOP, "gateway", "translategate.py"), "--bind", "127.0.0.1",
+                           "--port", str(free_port()), "--engine", "stand-in", "--state", os.path.join(w, "tgstate"),
+                           "--models", w, "--local", sock], stdout=open(os.path.join(w, "translategate.log"), "w"),
+                          stderr=subprocess.STDOUT)
     log = open(os.path.join(w, "eftpgate.log"), "w")
     gate = subprocess.Popen([sys.executable, os.path.join(TOP, "gateway", "eftpgate.py"), "--port", str(port),
                              "--bind", "127.0.0.1", "--allow", "127.0.0.1", "--state", os.path.join(w, "state"),
                              "--library", root, "--aerapdf", os.path.join(B, "econvert"),
                              "--pdftext", os.path.join(B, "pdftext"), "--pdfedit", os.path.join(B, "pdfedit"),
                              "--pdf-fonts", os.path.join(TOP, "third_party", "liberation", "fonts")],
-                            stdout=log, stderr=subprocess.STDOUT)
+                            stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, TRANSLATECLIENT_SOCKET=sock))
     try:
         for _ in range(100):
             try:
@@ -240,6 +254,18 @@ def main():
             check(s2 and not s2[0].startswith("store 1 "), "a PDF stored over the photo: refused (%s)" % s2[:1])
             check(open(os.path.join(root, "Manuals", "Photo.jpg"), "rb").read()[:3] == b"\xff\xd8\xff",
                   "... the photo as it was")
+        # translated on the Pi (translate=CODE): the copy's pages carry /Translation; the plain variant none
+        v = "variant pages=mono&pictures=screen&page_width=640&picture_width=640"
+        out = run(v + "&translate=he\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek-he.pdf") +
+                  v + "\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek.pdf"))
+        print("\n".join(out))
+        f = [l for l in out if l.startswith("fetch ")]
+        check(len(f) == 2 and all(l.startswith("fetch 1 ") for l in f), "the Greek book in both variants (%s)" % f)
+        if len(f) == 2 and all(l.startswith("fetch 1 ") for l in f):
+            he, pl = (open(os.path.join(w, n), "rb").read() for n in ("greek-he.pdf", "greek.pdf"))
+            check(b"/Translation " in he and b"/Translate" in he, "translate=he: the copy translated")
+            check(b"/Unicode " in he and b"/Unicode " in pl, "... and its page's Greek kept in /Unicode, as the plain one's")
+            check(b"/Translation " not in pl, "the plain variant: no translation")
         # dropped in by other means (the Samba share, decided 2 Dec 2026): found within a minute, its
         # copying waited out; a rename keeps its id
         drop = os.path.join(root, "Manuals", "Dropped in.pdf")
@@ -264,6 +290,8 @@ def main():
     finally:
         gate.terminate()
         gate.wait(10)
+        tg.terminate()
+        tg.wait(10)
         log.close()
     print("library: %s" % ("FAILED" if fails else "all passed"))
     if not fails:

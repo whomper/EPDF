@@ -181,21 +181,28 @@ def run(work, machine, tg_port, pdf_port, tglog, mode, he_port=0, he=None):
         shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"),
                     os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
-        if mode == "greek":
+        if mode in ("greek", "greekcopy"):
             rtlorder.make(os.path.join(r.hd, "DOCS", "BOOK.PDF"), [(g, [(g, 72)]) for g in GREEK])
+            if mode == "greekcopy":
+                # an optimised copy (a Library document's kind): its /Text in the Atari's set, its
+                # Greek whole only in /Unicode (CONVERTED-PDF.md)
+                src = os.path.join(work, "greek-src.pdf")
+                os.replace(os.path.join(r.hd, "DOCS", "BOOK.PDF"), src)
+                subprocess.run([os.path.join(TOP, "build", "econvert"), "--fonts", FONTS, src,
+                                os.path.join(r.hd, "DOCS", "BOOK.PDF")], check=True, capture_output=True)
             del he.log[:]
         else:
             make_pdf(os.path.join(r.hd, "DOCS", "BOOK.PDF"), book(4))
-        if mode in ("hebrew", "greek"):
+        if mode in ("hebrew", "greek", "greekcopy"):
             tg_port = he_port
         inf = "GATE=127.0.0.1\nGATEPORT=%d\nTRPORT=%d\nTRANSLATETO=%s\n" % (pdf_port, tg_port,
-                                                                         "he" if mode in ("hebrew", "greek") else "de")
+                                                                         "he" if mode in ("hebrew", "greek", "greekcopy") else "de")
         inf += {"off": "TRANSLATE=0\nGATEWAY=0\n", "direct": "TRANSLATE=1\nGATEWAY=0\n",
                 "gateway": "TRANSLATE=1\nGATEWAY=1\n", "hebrew": "TRANSLATE=1\nGATEWAY=0\n",
-                "greek": "TRANSLATE=0\nGATEWAY=0\n"}[mode]
+                "greek": "TRANSLATE=0\nGATEWAY=0\n", "greekcopy": "TRANSLATE=0\nGATEWAY=0\n"}[mode]
         r.write("EPDF/epdf.inf", inf)
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\DOCS\\BOOK.PDF\n")
-        before = requests(tglog) if mode not in ("hebrew", "greek") else 0
+        before = requests(tglog) if mode not in ("hebrew", "greek", "greekcopy") else 0
         natfeats.on(r.hd)
         r.start("C:\\LAUNCH.PRG", ready="EPDF started")
         end = time.time() + 600
@@ -203,7 +210,7 @@ def run(work, machine, tg_port, pdf_port, tglog, mode, he_port=0, he=None):
             while time.time() < end and r.console().count("EPDF page ") < 4:
                 time.sleep(1)
             time.sleep(8)
-        elif mode == "greek":
+        elif mode in ("greek", "greekcopy"):
             while time.time() < end and "EPDF page 1 " not in r.console():
                 time.sleep(1)
             time.sleep(3)
@@ -227,7 +234,7 @@ def run(work, machine, tg_port, pdf_port, tglog, mode, he_port=0, he=None):
         shot = r.shot("text")
         con = r.console()
         pieces = con.count("EPDF translate-piece")
-        asked = requests(tglog) - before if mode not in ("hebrew", "greek") else pieces
+        asked = requests(tglog) - before if mode not in ("hebrew", "greek", "greekcopy") else pieces
         if mode == "off":
             if pieces or "EPDF translated" in con or asked:
                 bad.append("Translate off asked: %d pieces, %d requests at translategate" % (pieces, asked))
@@ -288,7 +295,7 @@ def run(work, machine, tg_port, pdf_port, tglog, mode, he_port=0, he=None):
             if "EPDF translate-selection ok" not in r.console():
                 bad.append("Translate...: %s" % [l for l in r.console().splitlines() if "selection" in l or "menu" in l][-3:])
             r.key("Return")
-        elif mode == "greek":
+        elif mode in ("greek", "greekcopy"):
             done = re.findall(r"EPDF translated (\d+) (\w+)", con)
             sent = "".join(b.decode("utf-8", "replace") for m, pth, b in he.log
                            if m == "POST" and pth.startswith("/translate"))
@@ -328,7 +335,7 @@ def main(argv):
     import fakegate
     he = fakegate.Gate(port=free_port(), installed=("he",))
     he.start()
-    modes = [m for m in os.environ.get("TRV_MODES", "off direct gateway hebrew greek").split()]
+    modes = [m for m in os.environ.get("TRV_MODES", "off direct gateway hebrew greek greekcopy").split()]
     try:
         erz.setup()
         for m in argv[1:] or ["ST:mono", erz.MACHINE]:

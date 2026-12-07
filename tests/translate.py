@@ -102,6 +102,13 @@ def main():
                     bad.append("Greek: the Atari's set kept every letter? %r" % text[:60])
                 if pages[0][2] != b"el" or not trans.startswith(b"[en] "):
                     bad.append("Greek: the translator wasn't sent Greek: %r /From /%s" % (trans[:80], pages[0][2].decode()))
+                # its text as read, for EPDF's own translation of the copy (CONVERTED-PDF.md's /Unicode)
+                u = re.findall(rb"/AERA << /Text \d+ 0 R[^>]*?/Unicode (\d+) 0 R", d)
+                if len(u) != 1 or GREEK.encode() not in st[int(u[0])][1]:
+                    bad.append("Greek: no /Unicode with the page's Greek (%d)" % len(u))
+        # a page the Atari's set keeps whole has no /Unicode
+        if b"/Unicode" in open(plain, "rb").read():
+            bad.append("a Latin page carries /Unicode")
         r1 = conv(src, os.path.join(w, "plain2.pdf"))
         if r0.returncode or r1.returncode or open(plain, "rb").read() != open(os.path.join(w, "plain2.pdf"), "rb").read():
             bad.append("without --translate the file isn't the same each time")
