@@ -1160,6 +1160,10 @@ libwait-test: binary/EPDF.PRG binary/LAUNCH.PRG
 libtrans-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert build/pdftext build/pdfedit
 	python3 tests/hatari/libtrans.py build/libtrans
 .PHONY: libtrans-test
+# a JPEG on a Falcon with the DSP held by another program: the 68030 decodes it
+dsplock-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/dsplock.py build/dsplock
+.PHONY: dsplock-test
 # a Word document opened (File > Open's Word files): made a PDF by pdfgate's LibreOffice, ST:mono
 word-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/word.py build/word
