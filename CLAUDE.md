@@ -935,6 +935,11 @@ at first. This section is kept up to date: the build, the tests, what a release 
   translate_view.py's greek mode (Translate turned on after the page is read; v2.58 fails it).
   The Gateway's copies need AERA-Gateway to rebuild aerapdf from this. The text view still shows '?'
   for those letters (the Atari's fonts have none).
+  AERA-Gateway 1.78 (7 Dec 2026) carries it for the Gateway's copies. For the next release, from the
+  hub (7 Dec 2026): common c525e8f2 (AERA-Atari c331dcc7): dspjpeg.c, dspec.c and dsprsa.c read
+  Dsp_Lock's 16-bit answer as a long, so a refusal looked free and a picture's DSP JPEG could reset
+  the DSP another program held (EPlay's MP3); now the 68030 decodes it. TLS.OVL 1.19 with it. The
+  gate runs the DSP JPEG rows with the DSP locked by a stand-in, so the fallback is seen.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
