@@ -1413,7 +1413,7 @@ static void draw_zoom(const GRECT *c)
 /* w x h at the screen's depth fits in memory, with room to spare */
 static int zoom_fits(long w, long h)
 {
-	long bytes = (w + 15) / 16 * 2 * (planes > 8 ? 16 : planes) * h;
+	long bytes = (w + 15) / 16 * 2 * pics_pixbits() * h;
 
 	return pics_st_free() >= bytes + 128 * 1024L;	/* (a bitmap: ST RAM) */
 }
@@ -1450,7 +1450,7 @@ static int zoom_page_pic(const DVPIC *b, int pct, DVPIC *out)
    memory holds both */
 static void zoom_set_pic(const DVPIC *p)
 {
-	long bytes = (p->w + 15) / 16 * 2 * (planes > 8 ? 16 : planes) * (long)p->h;
+	long bytes = (p->w + 15) / 16 * 2 * pics_pixbits() * (long)p->h;
 	PICE *b;
 
 	zoom_pre_free();
