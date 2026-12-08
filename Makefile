@@ -64,10 +64,14 @@ build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -Wl,--wrap=realloc -o $@ tools/pdftext.c tests/oomwrap.c src/pdfio_host.c \
 	  $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC)
 
+# vendored code (libjpeg-turbo, nsgif, tjpgd, FreeType on the host) builds quiet but with the errors on
+# that catch a call the compiler can't see (the hub, 8 Dec 2026: -w hid them too)
+VENDOR_W := -Wno-all -Wno-extra -Werror=implicit-function-declaration -Werror=int-conversion \
+            -Werror=incompatible-pointer-types -Werror=return-type
 HPIC_SRC = src/pdfimg.c src/ccitt.c src/jbig2.c src/mq.c src/jpx.c src/rscale.c common/src/pic.c common/src/png.c common/src/jpegdc.c \
            common/third_party/tjpgd/tjpgd.c common/third_party/nsgif/src/gif.c common/third_party/nsgif/src/lzw.c
 build/imgshow: tools/imgshow.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HPIC_SRC) $(HDRS) | build
-	$(CC) $(HCFLAGS) -Icommon/third_party/tjpgd -Icommon/third_party/nsgif/include -Icommon/third_party/nsgif/src -w \
+	$(CC) $(HCFLAGS) -Icommon/third_party/tjpgd -Icommon/third_party/nsgif/include -Icommon/third_party/nsgif/src $(VENDOR_W) \
 	  -o $@ tools/imgshow.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HPIC_SRC)
 
 # the reader's memory a page (phase 0.3: a 1 MB ST); PDF_MEMCAP=KB refuses past it
@@ -438,11 +442,11 @@ HFT_OBJS = $(patsubst $(FT)/src/%.c,build/host-ft/%.o,$(filter $(FT)/src/%,$(FT_
 build/host-ft/%.o: $(FT)/src/%.c
 	@mkdir -p $(dir $@)
 	@$(CC) -O2 -DFT2_BUILD_LIBRARY '-DFT_CONFIG_OPTIONS_H="epdf/ftoption.h"' '-DFT_CONFIG_MODULES_H="epdf/ftmodule.h"' \
-	  -I$(FT)/include -I$(FT) -I$(dir $<) -w -c -o $@ $<
+	  -I$(FT)/include -I$(FT) -I$(dir $<) $(VENDOR_W) -c -o $@ $<
 build/host-ft/epdf/%.o: $(FT)/epdf/%.c
 	@mkdir -p $(dir $@)
 	@$(CC) -O2 -DFT2_BUILD_LIBRARY '-DFT_CONFIG_OPTIONS_H="epdf/ftoption.h"' '-DFT_CONFIG_MODULES_H="epdf/ftmodule.h"' \
-	  -I$(FT)/include -I$(FT) -w -c -o $@ $<
+	  -I$(FT)/include -I$(FT) $(VENDOR_W) -c -o $@ $<
 # its pictures through libjpeg-turbo (CMYK and progressive JPEGs too: pic.c's PIC_LIBJPEG, EWeb's)
 LJ       := common/third_party/libjpeg-turbo
 LJ_C     := jaricom jcomapi jdapimin jdapistd jdarith jdcoefct jdcolor jddctmgr jdhuff jdinput jdmainct jdmarker \
@@ -452,7 +456,7 @@ LJ_DEFS  := -DPIC_LIBJPEG -DNO_GETENV -DNO_PUTENV -DAERA_NO_FLOAT -I$(LJ)/src -I
 HLJ_OBJS = $(addprefix build/host-lj/,$(addsuffix .o,$(LJ_C)))
 build/host-lj/%.o: $(LJ)/src/%.c
 	@mkdir -p $(dir $@)
-	@$(CC) -O2 -w $(LJ_DEFS) -c -o $@ $<
+	@$(CC) -O2 $(VENDOR_W) $(LJ_DEFS) -c -o $@ $<
 CPIC_SRC = src/pdfimg.c src/ccitt.c src/jbig2.c src/mq.c src/jpx.c src/rscale.c common/src/pic.c common/src/png.c common/src/pic_lj8.c \
            common/third_party/nsgif/src/gif.c common/third_party/nsgif/src/lzw.c
 build/econvert: tools/econvert.c $(CONV_SRC) src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(CPIC_SRC) $(HFT_OBJS) $(HLJ_OBJS) $(HDRS) src/conv/*.h | build
@@ -588,7 +592,7 @@ IMGLJ_SRC  = atari/imgbench.c src/ccitt.c src/rscale.c src/pdfio_tos.c common/sr
              $(T)/nsgif/src/gif.c $(T)/nsgif/src/lzw.c common/atari/dspjpeg.c $(LJ_SRC) $(COMMON_SRC) $(RT_C)
 IMGLJ_OBJ  = $(patsubst %.c,%.o,$(IMGLJ_SRC))
 build/m68030lj/%.o: XFLAGS += -DPIC_LIBJPEG -DNO_GETENV -DNO_PUTENV -DAERA_NO_FLOAT -fwrapv -I$(LJ)/src -I$(LJ)/config \
-                              -I$(T)/nsgif/include -I$(T)/nsgif/src -Wno-error -w
+                              -I$(T)/nsgif/include -I$(T)/nsgif/src -Wno-error $(VENDOR_W)
 binary/IMGDSP.PRG: XCPU = -m68030 -msoft-float
 binary/IMGDSP.PRG: $(addprefix build/m68030lj/,$(IMGLJ_OBJ)) build/m68030lj/crt0.o build/m68030lj/nf.o common/atari/link.ld | binary
 	$(XCC) $(XCPU) -nostdlib -static -no-pie -Wl,--emit-relocs -Wl,-T,common/atari/link.ld -Wl,--gc-sections \
@@ -615,7 +619,7 @@ CV_XFLAGS = -DPDF_DRAW -DPIC_LIBJPEG -DNO_GETENV -DNO_PUTENV -DAERA_NO_FLOAT -fw
             -I$(T)/nsgif/include -I$(T)/nsgif/src -Isrc/conv -Isrc/view $(FT_INC) '-DFT_CONFIG_OPTIONS_H="epdf/ftoption.h"' \
             '-DFT_CONFIG_MODULES_H="epdf/ftmodule.h"'
 build/m68030cv/%.o: XFLAGS += $(CV_XFLAGS)
-build/m68030cv/$(LJ)/%.o build/m68030cv/$(T)/%.o: XFLAGS += -w
+build/m68030cv/$(LJ)/%.o build/m68030cv/$(T)/%.o: XFLAGS += $(VENDOR_W)
 build/m68030cv/common/src/inflate.o build/m68030cv/src/pdffilt.o: XFLAGS += -DINFLATE_ASM
 # the heap zones (doc.c's pictures on a 68000) are EPDF.PRG's only: common's libc.c
 # has them with LIBC_ZONES (AERA-Atari c6ef2f0: free() and realloc() check them)
