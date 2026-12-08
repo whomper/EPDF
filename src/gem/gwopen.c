@@ -136,7 +136,9 @@ static void pens_measure(void)
 {
 	DOCVIEW *v = doc_view();
 
-	sz_col = v && v->pic_w > 0 ? v->pic_w : 0;
+	/* the column the text view shows pictures in; the window's width
+	   where it isn't laid out yet (the pens are sent only with a column) */
+	sz_col = v && v->pic_w > 0 ? v->pic_w : sz_pic > 0 ? sz_pic : 0;
 	if (sz_col && planes <= 8 && !sz_rgb)
 		sz_rgb = malloc(256 * sizeof *sz_rgb);
 	sz_pen_n = sz_col && sz_rgb ? scr_pens(vdi_h, planes, sz_rgb) : 0;
