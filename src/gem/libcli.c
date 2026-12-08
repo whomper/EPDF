@@ -116,6 +116,8 @@ static char vline[16][500];
 static char v_tr[8];		/* the translate the session's variant carries ("": none) */
 static int no_tr;		/* this Library refused translate */
 static int tr_skip;		/* a fetch made again without it */
+static int no_tc;		/* this Library refused truecolour (before AERA-Gateway 1.84) */
+static int v_tc;		/* the session's variant carries truecolour=1 */
 
 static const char *want_tr(void)
 {
@@ -126,7 +128,7 @@ static int variant_lines(char *buf, int n, const char **line, int most)
 {
 	static const char *const pg[] = { NULL, "none", "mono", "colouronly", "colour" };
 	static const char *const ok[] = { "pages", "photos", "pictures", "page_width", "picture_width", "double", "pens",
-					  "column", "aspect", "thumbs", "keep", "translate" };
+					  "column", "aspect", "thumbs", "keep", "translate", "truecolour" };
 	PGOPT o;
 	char *p, *e;
 	int k = 0, i;
@@ -142,6 +144,9 @@ static int variant_lines(char *buf, int n, const char **line, int most)
 	o.keep = c_keep;
 	snprintf(v_tr, sizeof v_tr, "%s", want_tr());
 	o.translate = v_tr[0] ? v_tr : NULL;
+	/* a true-colour screen's pages, as a direct conversion's (decided 8 Dec
+	   2026: the Library's copy the same as the Gateway's) */
+	o.true_colour = v_tc = !no_tc && planes > 8 && c_optimise;
 	if (sz_pen_n >= 2) {
 		o.pen_n = sz_pen_n;
 		o.pen_rgb = (const unsigned char (*)[3])sz_rgb;
@@ -182,11 +187,17 @@ static int variant_lines(char *buf, int n, const char **line, int most)
 	return k;
 }
 
-/* the variant set on the session; one with translate refused is set again
-   without it, and translate isn't asked of this Library again */
+/* the variant set on the session; one with truecolour or translate refused
+   is set again without it, and it isn't asked of this Library again */
 static int set_variant(char *vb, int nvb, const char **lines, const char *pw)
 {
 	int n = variant_lines(vb, nvb, lines, 16), rc = repo_variant(rp, lines, n, pw);
+	if (rc != 1 && v_tc && ftp_alive(rp->f)) {
+		log_event("library", "no-truecolour", rp->err);
+		no_tc = 1;
+		n = variant_lines(vb, nvb, lines, 16);
+		rc = repo_variant(rp, lines, n, pw);
+	}
 	if (rc != 1 && v_tr[0] && ftp_alive(rp->f)) {
 		log_event("library", "no-translate", rp->err);
 		no_tr = 1;
