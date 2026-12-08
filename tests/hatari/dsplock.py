@@ -15,7 +15,8 @@ Dsp_Lock and stays resident without giving it back. Both show the photo
 decoded by the 68030 (slower than the DSP's by at least a half: both
 times are printed) and its screen is the free boot's: under 2 % of the
 screen's blocks of 8 x 8 differ by more than 24 of 255 (the noise is
-dithered apart pixel by pixel).
+dithered apart pixel by pixel). The held boot's longest stretch between
+two turns (picture-what's "most") is under 150 ms.
 """
 import os
 import random
@@ -34,6 +35,8 @@ from machines import write_prg  # noqa: E402
 _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "common", "tests", "speed", "speed.py"))
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
+
+MOST_MS = 150                   # the held boot's longest stretch, Falcon-4
 
 # move.w #104,-(sp); trap #14; addq.l #2,sp      Dsp_Lock
 # clr.w -(sp); move.l #256+20,-(sp); move.w #49,-(sp); trap #1   Ptermres
@@ -65,7 +68,7 @@ def photo(path):
 def boot(work, machine, held):
     r = speed.Rig(os.path.join(work, machine.replace(":", "_") + ("-held" if held else "-free")), machine,
                   display=os.environ.get("XDISPLAY", ":97"))
-    out = {"ms": None, "bad": [], "shot": None, "r": r}
+    out = {"ms": None, "most": None, "bad": [], "shot": None, "r": r}
     try:
         d = os.path.join(r.hd, "EPDF")
         os.makedirs(d)
@@ -86,6 +89,8 @@ def boot(work, machine, held):
             ln = [x for x in r.console().splitlines() if x.startswith("EPDF picture-what")][0]
             m = re.search(r" in (\d+) ms", ln)
             out["ms"] = int(m.group(1)) if m else None
+            m = re.search(r" most (\d+)", ln)
+            out["most"] = int(m.group(1)) if m else None
             print("  %s: %s" % ("held" if held else "free", ln.strip()))
         time.sleep(3)
         r.still()
@@ -122,6 +127,10 @@ def run(work, machine):
         if held["ms"] < free["ms"] * 1.5:
             bad.append("held %d ms against free %d: the DSP was used while another program held it" %
                        (held["ms"], free["ms"]))
+    # the 68030's TJpgDec takes a turn after each block (common c0921f98):
+    # a 560-wide row of blocks had been one stretch of 945 ms on Falcon-4
+    if held["most"] is not None and held["most"] >= MOST_MS:
+        bad.append("held: a stretch of %d ms (under %d)" % (held["most"], MOST_MS))
     if free["shot"] and held["shot"]:
         f = differ(free["shot"], held["shot"])
         print("  screens differ in %.2f %% of blocks" % (f * 100))
