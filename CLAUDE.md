@@ -961,6 +961,24 @@ at first. This section is kept up to date: the build, the tests, what a release 
   library-test, gateway, pi-test, ovl, files, fbalert, cf-test; three pairs against v2.58 within a tick
   but ST:mono's the start (142 -> 148) and About (143 -> 150), medians of odd-ms readings whose ranges
   overlap (137-160 against 138-155; 142-150 against 143-153), their code unchanged.
+  2.60 (8 Dec 2026; the hub's go on 2817fdcd7): a tester's bus error on a 24- or 32-bit screen
+  (common 87539a0a's tcpix: pictures right at 15, 16, 24 and 32 bits); the 68030's JPEG path in
+  turns; the Gateway (a report: its pages black and white, the File menu long greyed, slow): the pens
+  sent on an automatic open (it gave column 0), every page in the screen's pens where they are known
+  (decided 8 Dec 2026: the Gateway works exactly as the Atari, mono, 16, 256 or true colour), a
+  true-colour screen's whole pages /DeviceRGB 8-bit (CVOPT.true_colour, econvert --true-colour,
+  pdfgate's and the Library's truecolour=1, AERA-Gateway 1.84; refused by an older one and asked
+  again without), the transfer taking turns with the pictures (net_turn) and not held while the mouse
+  moves, "gateway-time send N work N receive N ms" in the log; "Drawing a sharper page..." draws
+  only its changed letters (band_only). Row 5 of the gate is ARAnyM (common/tests/aranym/run.py,
+  68040, FreeMiNT + XaAES, fVDI at --depth 32, 24, 16): v2.59 shows XaAES's BUS ERROR at 32, which
+  run.py missed till common 915b6cd7's --expect (pass EPDF's "quit out of the AES"). tests/greypage.py
+  in make test; pi-test and library-test check truecolour=1. FAKESTNG's serial line bounds the
+  rigs' transfer: the Gateway's speed can't be measured here. Known: libview.py on Falcon:16 fails
+  about one run in two, v2.59 too (after the session is dropped the click on Reports doesn't take,
+  the Find field shows dots and a find runs). Pairs against v2.59 within a step (Falcon-4:16's Home
+  90 -> 95 over six). Next: common 88125033 (dlg_modal through fast_draw) and 18fc36f5 (http.c's
+  conn_rest), the libview fault.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...
