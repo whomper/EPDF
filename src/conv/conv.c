@@ -1418,13 +1418,22 @@ static int convert_page(CV *c, long n)
 		unsigned char *d;
 		char dict[256];
 
-		if ((c->o->pages == CV_PAGES_COLOUR || c->o->pages == CV_PAGES_COLOUR_ONLY) && has_colour(r, n)) {
+		/* the colour page: where the screen's pens are known (Faster
+		   display, 4 to 256 of them) every page, as the Atari draws it on
+		   that screen (decided 8 Dec 2026: the Gateway works exactly as
+		   the Atari; a page of greys and a small logo had come as the
+		   mono page); else a page with colour enough */
+		if ((c->o->pages == CV_PAGES_COLOUR || c->o->pages == CV_PAGES_COLOUR_ONLY) &&
+		    (c->o->pen_n >= 4 || has_colour(r, n))) {
 			/* TOS's 16 colours, in their registers' order: EPDF shows
 			   the page with each colour's pen, no dither of its own */
-			static const unsigned char pal[16][3] = {
+			static const unsigned char pal_tos[16][3] = {
 				{ 255, 255, 255 }, { 255, 0, 0 }, { 0, 255, 0 }, { 255, 255, 0 }, { 0, 0, 255 },
 				{ 255, 0, 255 }, { 0, 255, 255 }, { 187, 187, 187 }, { 136, 136, 136 }, { 170, 0, 0 },
 				{ 0, 170, 0 }, { 170, 170, 0 }, { 0, 0, 170 }, { 170, 0, 170 }, { 0, 170, 170 }, { 0, 0, 0 } };
+			/* a screen of 16 colours: its own pens where they are known */
+			const unsigned char (*pal)[3] = c->o->pen_n == 16 ?
+							(const unsigned char (*)[3])c->o->pen_rgb : pal_tos;
 			long rb4 = (r->c.w + 1) / 2;
 			int nc = 16;
 			unsigned char *dp = NULL;
