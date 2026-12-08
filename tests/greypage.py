@@ -4,7 +4,8 @@
 """A page of black text and grey shading, no colour, converted with
 --pages colouronly (decided 8 Dec 2026: the Gateway works exactly as the
 Atari draws the page on its screen). With the screen's pens (16 or 256) it
-comes as a colour page in those pens and no mono page; without pens (a
+comes as a colour page in those pens and no mono page, on a true-colour
+screen (--true-colour) in 8-bit RGB; without pens (a
 screen not known) as before, the mono page, since it has no colour. Needs
 build/econvert (make test)."""
 import os
@@ -52,12 +53,13 @@ def pdf(path):
 
 
 def wholes(path):
-    """the whole pages' kinds: 'colour N' (N pens) or 'mono', 400 or more wide"""
+    """the whole pages' kinds: 'colour N' (N pens), 'rgb' or 'mono', 400 or more wide"""
     d = open(path, "rb").read()
     out = []
-    for m in re.finditer(rb"/Width (\d+) /Height \d+ /ColorSpace (\[/Indexed /DeviceRGB (\d+)|/DeviceGray)", d):
+    for m in re.finditer(rb"/Width (\d+) /Height \d+ /ColorSpace (\[/Indexed /DeviceRGB (\d+)|/DeviceGray|/DeviceRGB)", d):
         if int(m.group(1)) >= 400:
-            out.append("colour %d" % (int(m.group(3)) + 1) if m.group(3) else "mono")
+            out.append("colour %d" % (int(m.group(3)) + 1) if m.group(3) else
+                       "mono" if m.group(2) == b"/DeviceGray" else "rgb")
     return out
 
 
@@ -71,11 +73,14 @@ def main():
         p256 = pages256.pens()
         cases = (("no pens", None, ["mono"]),
                  ("16 pens", p256[:16], ["colour 16"]),
-                 ("256 pens", p256, ["colour 256"]))
+                 ("256 pens", p256, ["colour 256"]),
+                 ("true colour", "true", ["rgb"]))
         for name, pens, want in cases:
             out = os.path.join(d, "out.pdf")
             extra = []
-            if pens:
+            if pens == "true":
+                extra = ["--true-colour"]
+            elif pens:
                 pf = os.path.join(d, "pens.bin")
                 open(pf, "wb").write(bytes(c for t in pens for c in t))
                 extra = ["--pens", pf]
@@ -89,7 +94,7 @@ def main():
                 bad.append("%s: the whole page is %s, not %s" % (name, got, want))
     for b in bad:
         print("greypage: " + b)
-    print("greypage: %s" % ("FAILED" if bad else "ok (no pens: mono; 16 and 256 pens: the page in them)"))
+    print("greypage: %s" % ("FAILED" if bad else "ok (no pens: mono; 16 and 256 pens: the page in them; true colour: RGB)"))
     return 1 if bad else 0
 
 

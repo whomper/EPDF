@@ -16,7 +16,7 @@ The document catalog has an entry `/AERA`, a dictionary:
 | `/Type` | `/AERAPrepared` |
 | `/Version` | `1`. A reader that doesn't know the version reads the file as a standard PDF. |
 | `/Creator` | a string: the program and its version, `(EConvert 1.1)` |
-| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (colour only: `/PageColour` alone, and a page without colour still has its `/Mono`), `/Original` when each page keeps its original (below) |
+| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (colour only: `/PageColour` alone, and a page without colour still has its `/Mono`, unless the batch was made for a screen of 16 colours or more, its pens or true colour known: then every page has its `/Colour`), `/Original` when each page keeps its original (below) |
 | `/Photos` | `/Indexed` (256 colours, the default) or `/JPEG`: how the photos are stored (EConvert's per-batch setting) |
 | `/Source` | a dictionary on the original: `/Name` (its file name), `/Bytes` (its size), `/Pages` (its page count), and from EConvert on the Atari `/Path` (the original's path as that Atari names it). EPDF on a Falcon or TT draws a page sharp and zoomed from the original: the file at `/Path`, else `/Name` in the copy's folder's parent, either taken only when its size is `/Bytes`; with none it zooms the stored page. The Gateway writes no `/Path`; EConvert adds it to a copy the Gateway sends back (an update at the file's end: object 1 again, with `/Prev`), so its pages are drawn from the original too. |
 | `/Translate` | only in a file translated by the Gateway (below): a dictionary, `/To` the language the text was translated into, an ISO 639-1 name (`/en`, `/he`, ...) |
@@ -34,7 +34,7 @@ Each page dictionary has an entry `/AERA`, a dictionary:
 |---|---|
 | `/Text` | a stream (FlateDecode): the page's text as EPDF stores it (below) |
 | `/Mono` | when the batch made it (with colour only: on a page without colour): the page whole as a picture, 1 bit a pixel, as wide as EPDF's text column in a window the size of the converting machine's desktop (640 before EConvert 1.3) |
-| `/Colour` | when the batch made it: the page whole in colour, as wide as `/Mono`: 16 colours, 4 bits a pixel, or, made for a screen of 256 colours (Optimise for: Faster display), in that screen's pens, 8 bits a pixel |
+| `/Colour` | when the batch made it: the page whole in colour, as wide as `/Mono`: 16 colours, 4 bits a pixel, or, made for a screen of 256 colours (Optimise for: Faster display), in that screen's pens, 8 bits a pixel, or for a true-colour screen `/DeviceRGB`, 8 bits a component |
 | `/Double` | where the converting machine had the memory: `/Mono` at twice its width, shown when the page is clicked in View > Pages |
 | `/Translation` | in a translated file (the catalog's `/AERA /Translate`): a stream (FlateDecode), the page's text translated into `/To` (below) |
 | `/Unicode` | only where the Atari's character set lost letters of the page's text (Greek, for one): a stream (FlateDecode), the page's text in UTF-8 as the extractor read it, which EPDF sends for translation in place of `/Text`'s `?` |
@@ -177,6 +177,6 @@ pages has no catalog `/AERA`.
 ## Versions
 
 Version 1 is this document; `/Original`, `/AERARotate` and a page's own `/Source` were added to it on 29 Nov
-2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026
+2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), every page's `/Colour` for a known screen and the true-colour `/Colour` on 8 Dec 2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026
 (a reader that doesn't know them shows `/Text`, as before). A later version adds keys. A reader of version 1 ignores keys it doesn't know,
 and a file whose `/Version` it doesn't know is read as a standard PDF.

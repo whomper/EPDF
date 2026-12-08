@@ -191,6 +191,7 @@ static void job(void)
 										   View > Page strip on) */
 		o.keep = gw_keep;		/* (keep=1: decided 29 Nov 2026) */
 		o.password = gw_pw_on ? gw_pw : NULL;	/* (X-PDF-Password: a protected PDF's) */
+		o.true_colour = planes > 8 && gw_optimise;	/* (the page as drawn on a true-colour screen) */
 		if (sz_pen_n >= 2 && gw_optimise) {
 			o.pen_n = sz_pen_n;
 			o.pen_rgb = (const unsigned char (*)[3])sz_rgb;
