@@ -342,8 +342,8 @@ PIC_PAD_RO ?= 64
 build/m68030/djpad.o: FT_PAD = -DFT_PAD_NAME=dj_cv_pad -DFT_PAD_TEXT=$(DJ_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 DJ_PAD ?= 222
 build/m68030/ecabpad.o: FT_PAD = -DFT_PAD_NAME=ec_ab_pad -DFT_PAD_TEXT=$(EC_AB_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_AB_PAD_DATA)
-EC_AB_PAD ?= 234
-EC_AB_PAD_DATA ?= 248
+EC_AB_PAD ?= 122
+EC_AB_PAD_DATA ?= 246
 build/m68030/ecodpad.o: FT_PAD = -DFT_PAD_NAME=ec_od_pad -DFT_PAD_TEXT=$(EC_OD_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_OD_PAD_DATA)
 EC_OD_PAD ?= 142
 EC_OD_PAD_DATA ?= 254
@@ -362,27 +362,27 @@ EC_ST_PAD ?= 154
 # and after its text.o (AERA-Atari f553f93, 19 Nov 2026: no Line-A on a
 # FireBee; text.c, offdraw.c and aboutbox.c grew), against 2.39
 build/m68030/ectxpad.o: FT_PAD = -DFT_PAD_NAME=ec_tx_pad -DFT_PAD_TEXT=$(EC_TX_PAD) -DFT_PAD_RO=$(EC_TX_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_TX_PAD_DATA)
-EC_TX_PAD ?= 84
+EC_TX_PAD ?= 214
 EC_TX_PAD_RO ?= 178
-EC_TX_PAD_DATA ?= 254
+EC_TX_PAD_DATA ?= 252
 # and after its conv.o (Faster display, 2.41: +1,402 bytes), so render.o,
 # raster.o, quant.o and the rest of the converter keep their places
 build/m68030/eccvpad.o: FT_PAD = -DFT_PAD_NAME=ec_cvo_pad -DFT_PAD_TEXT=$(EC_CV_PAD) -DFT_PAD_RO=$(EC_CV_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_CV_PAD_BSS)
-EC_CV_PAD ?= 34
+EC_CV_PAD ?= 226
 EC_CV_PAD_RO ?= 0
 EC_CV_PAD_BSS ?= 0
 # and after its econvert.o and its libc.o (2.41: econvert.o grew, libc.o lost
 # the heap zones), so gem.o and crash.o, and tos.o on, keep their places
 build/m68030/ececpad.o: FT_PAD = -DFT_PAD_NAME=ec_ec_pad -DFT_PAD_TEXT=$(EC_EC_PAD) -DFT_PAD_RO=$(EC_EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_EC_PAD_DATA) -DFT_PAD_BSS=$(EC_EC_PAD_BSS)
 build/m68030/eclcpad.o: FT_PAD = -DFT_PAD_NAME=ec_lc_pad -DFT_PAD_TEXT=$(EC_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_LC_PAD_BSS)
-EC_EC_PAD ?= 178
-EC_EC_PAD_RO ?= 34
+EC_EC_PAD ?= 184
+EC_EC_PAD_RO ?= 160
 EC_EC_PAD_DATA ?= 248
 EC_EC_PAD_BSS ?= 184
 EC_LC_PAD ?= 112
 EC_LC_PAD_BSS ?= 0
 build/m68030/ecpgpad.o: FT_PAD = -DFT_PAD_NAME=ec_pg_pad -DFT_PAD_TEXT=$(EC_PG_PAD) -DFT_PAD_RO=$(EC_PG_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_PG_PAD_BSS)
-EC_PG_PAD ?= 244
+EC_PG_PAD ?= 40
 EC_PG_PAD_RO ?= 239
 EC_PG_PAD_BSS ?= 0
 # EConvert's own after pic.o and before inflate_fast.o (it has no dspjpeg.o
@@ -759,9 +759,9 @@ build/m68030/ecpdpad.o: FT_PAD = -DFT_PAD_NAME=ec_pd_pad -DFT_PAD_TEXT=$(EC_PD_P
 build/m68030/ctpppad.o: FT_PAD = -DFT_PAD_NAME=ct_pp_pad -DFT_PAD_TEXT=$(CT_PP_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68030/ctpdpad.o: FT_PAD = -DFT_PAD_NAME=ct_pd_pad -DFT_PAD_TEXT=$(CT_PD_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68030/ctlcpad.o: FT_PAD = -DFT_PAD_NAME=ct_lc_pad -DFT_PAD_TEXT=$(CT_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_DIR_PAD ?= 198
+EC_DIR_PAD ?= 46
 EC_DIR_PAD_RO ?= 184
-EC_DIR_PAD_BSS ?= 254
+EC_DIR_PAD_BSS ?= 246
 EC_GD_PAD ?= 130
 EC_PP_PAD ?= 0
 EC_PD_PAD ?= 50
@@ -976,7 +976,7 @@ build/m68000/eppad_rd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_rd -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_ut.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ut -DFT_PAD_TEXT=$(EP_PAD_UT) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_ab.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ab -DFT_PAD_TEXT=$(EP_PAD_AB) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_AV ?= 164
-EP_PAD_U ?= 48
+EP_PAD_U ?= 44
 EP_PAD_AB ?= 148
 EP_PAD_RD ?= 246
 EP_PAD_RD_BSS ?= 252
@@ -987,20 +987,20 @@ build/m68000/eppad_gd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_gd -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_eo.o: FT_PAD = -DFT_PAD_NAME=ep_pad_eo -DFT_PAD_TEXT=$(EP_PAD_EO) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_pd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_pd -DFT_PAD_TEXT=$(EP_PAD_PD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_GD ?= 226
-EP_PAD_EO ?= 140
+EP_PAD_EO ?= 116
 EP_PAD_PD ?= 130
 build/m68000/eppad_z.o: FT_PAD = -DFT_PAD_NAME=ep_pad_z -DFT_PAD_TEXT=$(EP_PAD_Z) -DFT_PAD_RO=$(EP_PAD_Z_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_y.o: FT_PAD = -DFT_PAD_NAME=ep_pad_y -DFT_PAD_TEXT=$(EP_PAD_Y) -DFT_PAD_RO=$(EP_PAD_Y_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X) -DFT_PAD_RO=$(EP_PAD_X_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_X_BSS)
 EP_PAD_A ?= 108
-EP_PAD_A_RO ?= 146
+EP_PAD_A_RO ?= 210
 EP_PAD_A_STR ?= 38
 EP_PAD_A_DATA ?= 136
-EP_PAD_B ?= 204
+EP_PAD_B ?= 76
 EP_PAD_C ?= 82
 EP_PAD_D ?= 136
-EP_PAD_E ?= 206
-EP_PAD_E_DATA ?= 234
+EP_PAD_E ?= 108
+EP_PAD_E_DATA ?= 232
 EP_PAD_F ?= 110
 EP_PAD_G ?= 0
 EP_PAD_H ?= 116
@@ -1008,21 +1008,21 @@ EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
 EP_PAD_I_RO ?= 248
 EP_PAD_J ?= 60
-EP_PAD_K ?= 172
+EP_PAD_K ?= 40
 EP_PAD_L ?= 112
-EP_PAD_L_DATA ?= 148
-EP_PAD_M ?= 148
+EP_PAD_L_DATA ?= 146
+EP_PAD_M ?= 2
 EP_PAD_N ?= 0
 EP_PAD_O ?= 130
 EP_PAD_P ?= 72
-EP_PAD_Q ?= 232
+EP_PAD_Q ?= 234
 EP_PAD_R ?= 114
 EP_PAD_R_RO ?= 184
 EP_PAD_S ?= 52
-EP_PAD_S_RO ?= 42
+EP_PAD_S_RO ?= 254
 EP_PAD_T ?= 8
 EP_PAD_V ?= 114
-EP_PAD_W ?= 120
+EP_PAD_W ?= 24
 EP_PAD_W_RO ?= 116
 EP_PAD_W_DATA ?= 0
 EP_PAD_X ?= 166
@@ -1035,9 +1035,9 @@ EP_PAD_Z ?= 184
 EP_PAD_Z_RO ?= 160
 EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
-EP_PAD_B_BSS ?= 12
+EP_PAD_B_BSS ?= 244
 EP_PAD_J_BSS ?= 64
-EP_PAD_M_BSS ?= 224
+EP_PAD_M_BSS ?= 166
 EP_PAD_M_RO ?= 244
 build/m68000/eppad_a.o build/m68000/eppad_b.o build/m68000/eppad_c.o build/m68000/eppad_d.o \
 build/m68000/eppad_e.o build/m68000/eppad_f.o build/m68000/eppad_g.o build/m68000/eppad_h.o \
