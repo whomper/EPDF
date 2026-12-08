@@ -122,6 +122,25 @@ elif cmp -s "$w/keep.pdf" "$w/direct.pdf"; then
 else
 	echo "FAIL keep=1 refused: not asked again without"
 fi
+# truecolour=1 (decided 8 Dec 2026: the Gateway works as the Atari): a
+# Gateway that has it converts as build/econvert --true-colour, byte for
+# byte, its colour pages 8-bit RGB; one without refuses it and is asked
+# again without (the PDF as the colour pages without it)
+PAGES=colour "$w/test_pigate" "$port" "$in" "$w/col.pdf" > /dev/null
+TRUECOLOUR=1 PAGES=colour "$w/test_pigate" "$port" "$in" "$w/tc.pdf" > /dev/null
+if [ -n "$PDFGATE" ] && grep -q '"truecolour"' "$PDFGATE/pdfgate.py"; then
+	build/econvert --fonts "$fonts" --pages colour --pictures screen --page-width 640 --picture-width 640 \
+		--true-colour "$in" "$w/tcdirect.pdf" > /dev/null
+	if grep -aq '/ColorSpace /DeviceRGB /BitsPerComponent 8' "$w/tcdirect.pdf" && cmp -s "$w/tc.pdf" "$w/tcdirect.pdf"; then
+		echo "ok   truecolour=1: RGB colour pages, the Pi's PDF is the direct one with --true-colour"
+	else
+		echo "FAIL truecolour=1"; exit 1
+	fi
+elif cmp -s "$w/tc.pdf" "$w/col.pdf"; then
+	echo "ok   truecolour=1 refused by this Gateway (the stand-in, or a pdfgate before it): asked again without, the PDF as before"
+else
+	echo "FAIL truecolour=1 refused: not asked again without"; exit 1
+fi
 # a protected PDF (decided 1 Dec 2026; docs/PI-GATEWAY.md): the password
 # in X-PDF-Password, never the query; none or a wrong one 401 "needs a
 # password"; the user's converts (no /Encrypt), and the log names neither

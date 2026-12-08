@@ -266,6 +266,18 @@ def main():
             check(b"/Translation " in he and b"/Translate" in he, "translate=he: the copy translated")
             check(b"/Unicode " in he and b"/Unicode " in pl, "... and its page's Greek kept in /Unicode, as the plain one's")
             check(b"/Translation " not in pl, "the plain variant: no translation")
+        # a true-colour screen (truecolour=1, decided 8 Dec 2026: the Library works as the Atari): the
+        # copy's colour pages 8-bit RGB, a variant of its own beside the 16-colour one
+        v = "variant pages=colour&pictures=screen&page_width=640&picture_width=640"
+        out = run(v + "&truecolour=1\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek-tc.pdf") +
+                  v + "\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek-col.pdf"))
+        print("\n".join(out))
+        f = [l for l in out if l.startswith("fetch ")]
+        check(len(f) == 2 and all(l.startswith("fetch 1 ") for l in f), "truecolour=1 and without (%s)" % f)
+        if len(f) == 2 and all(l.startswith("fetch 1 ") for l in f):
+            tc, col = (open(os.path.join(w, n), "rb").read() for n in ("greek-tc.pdf", "greek-col.pdf"))
+            check(b"/ColorSpace /DeviceRGB /BitsPerComponent 8" in tc, "truecolour=1: the pages in 8-bit RGB")
+            check(b"/ColorSpace /DeviceRGB /BitsPerComponent 8" not in col, "... the variant without it: none")
         # dropped in by other means (the Samba share, decided 2 Dec 2026): found within a minute, its
         # copying waited out; a rename keeps its id
         drop = os.path.join(root, "Manuals", "Dropped in.pdf")
