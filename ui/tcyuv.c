@@ -11,8 +11,33 @@
  * Where the screen keeps fewer than 8 bits of a colour, an ordered 4x4
  * dither adds up to one step of it before its top bits are taken.
  */
+#include <stddef.h>
 #include <string.h>
 #include "tcyuv.h"
+
+#if defined(__m68k__) && !defined(TC_NO_ASM)
+#define TC_ASM 1
+#include "tos.h"
+/* tcyuv_s.S: n pixels, a multiple of 4, of a form of 2 or 4 bytes in Motorola's order */
+void tc_yuv_run2(const TC_YUV *t, int line, const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *dst, long n);
+void tc_yuv_run4(const TC_YUV *t, int line, const uint8_t *y, const uint8_t *u, const uint8_t *v, uint8_t *dst, long n);
+/* (the places tcyuv_s.S takes the tables from) */
+_Static_assert(offsetof(TC_YUV, y) == 4 && offsetof(TC_YUV, rv) == 516 && offsetof(TC_YUV, gu) == 1028 &&
+	       offsetof(TC_YUV, gv) == 1540 && offsetof(TC_YUV, bu) == 2052 && offsetof(TC_YUV, clip) == 2564 &&
+	       offsetof(TC_YUV, r) == 3588 && offsetof(TC_YUV, g) == 4740 && offsetof(TC_YUV, b) == 5892 &&
+	       offsetof(TC_YUV, dr) == 7044 && offsetof(TC_YUV, dg) == 7060 && offsetof(TC_YUV, db) == 7076 &&
+	       offsetof(TC_FORM, fill) == 524, "tcyuv_s.S's places");
+
+/* a 68020 or better, or the ColdFire: tcyuv_s.S's instructions */
+static int asm_cpu(void)
+{
+#ifdef __mcoldfire__
+	return 1;
+#else
+	return get_cookie(0x5F435055L) >= 20;	/* '_CPU' */
+#endif
+}
+#endif
 
 /* the 4x4 ordered thresholds, 0 to 15 (Bayer's) */
 static const uint8_t bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
@@ -25,11 +50,9 @@ static int16_t q64(long k, int v)
 	return (int16_t) (x < 0 ? -((-x + 5000) / 10000) : (x + 5000) / 10000);
 }
 
-void tc_yuv_init(TC_YUV *t, const TC_FORM *f)
+void tc_yuv_sums(TC_YUV *t)
 {
-	int i, c, kept[3];
-	memset(t, 0, sizeof *t);
-	t->f = f;
+	int i;
 	for (i = 0; i < 256; i++) {
 		/* (Y's with half of a 64th's step: each sum >> 6 then rounds) */
 		t->y[i] = (int16_t) (q64(11644, i - 16) + 32);
@@ -40,6 +63,14 @@ void tc_yuv_init(TC_YUV *t, const TC_FORM *f)
 	}
 	for (i = 0; i < 1024; i++)
 		t->clip[i] = (uint8_t) (i < 384 ? 0 : i > 384 + 255 ? 255 : i - 384);
+}
+
+void tc_yuv_init(TC_YUV *t, const TC_FORM *f)
+{
+	int i, c, kept[3];
+	memset(t, 0, sizeof *t);
+	t->f = f;
+	tc_yuv_sums(t);
 	for (c = 0; c < 3; c++)
 		kept[c] = f->bits[c] < 8 ? f->bits[c] : 8;
 	for (i = 0; i < 288; i++) {
@@ -67,6 +98,10 @@ void tc_yuv_init(TC_YUV *t, const TC_FORM *f)
 	if (f->deep)
 		for (i = 0; i < 16; i++)
 			t->dr[i] = t->dg[i] = t->db[i] = 0;
+#endif
+#ifdef TC_ASM
+	if (!f->intel && ((f->bytes == 2 && !f->fill) || f->bytes == 4) && asm_cpu())
+		t->run = f->bytes;
 #endif
 }
 
@@ -115,8 +150,16 @@ void tc_yuv_row(const TC_YUV *t, int line, const uint8_t *y, const uint8_t *u, c
 	const uint8_t *dr = t->dr + (line & 3) * 4, *dg = t->dg + (line & 3) * 4, *db = t->db + (line & 3) * 4;
 	const uint8_t *clip = t->clip + 384;
 	int bytes = f->bytes;
-	long i;
-	for (i = 0; i < n; i++) {
+	long i = 0;
+#ifdef TC_ASM
+	if (t->run && n >= 4) {
+		/* (four at a time in tcyuv_s.S, the rest here) */
+		i = n & ~3L;
+		(t->run == 2 ? tc_yuv_run2 : tc_yuv_run4)(t, line, y, u, v, dst, i);
+		dst += i * bytes;
+	}
+#endif
+	for (; i < n; i++) {
 		int cu = u[i >> 1], cv = v[i >> 1], yy = t->y[y[i]], k = (int) (i & 3);
 		int r = clip[(yy + t->rv[cv]) >> 6], g = clip[(yy - t->gu[cu] - t->gv[cv]) >> 6], b = clip[(yy + t->bu[cu]) >> 6];
 		put(f, dst, t->r[r + dr[k]] | t->g[g + dg[k]] | t->b[b + db[k]] | f->fill);

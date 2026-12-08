@@ -651,8 +651,10 @@ static long measure(short pre)
 	   sent no frame for 2 s, until the watchdog's restart put it back
 	   (the hub, 5 Nov 2026, on the owner's TOS; EmuTOS didn't show it) */
 	Supexec(snd_put_regs);
-	if (m_t > 0)
-		return (long)((long long)m_n * TA_HZ / m_t);
+	if (m_t > 0)	/* (m_n * TA_HZ / m_t in 32 bits: a long long divide is
+			   libgcc's 68020 __divdi3, an illegal instruction on a 68000;
+			   the remainder < m_t times TA_HZ fits) */
+		return m_n / m_t * TA_HZ + m_n % m_t * TA_HZ / m_t;
 	return m_t < 0 ? m_n * 1000 / -m_t : 0;
 }
 
@@ -791,6 +793,12 @@ int snd_take(void)
 		return 0;
 	locked = 1;
 	Supexec(keep_regs);
+	/* the DSP port's clock only on a Falcon ('_MCH' 3, a CT60's too): ARAnyM
+	   ($0005) names the Falcon's sound in _SND, but its DMA runs at its own
+	   48.5 kHz whatever clock it is given, read as the FDI's 48 kHz (the
+	   gate's row 5, 8 Dec 2026) */
+	if (!ext_measured && snd_ext_use && (get_cookie(0x5F4D4348L) >> 16) != 3)
+		ext_measured = 1;
 	if (!ext_measured && snd_ext_use) {
 		/* (another program had it at the start; not with snd_ext_use 0:
 		   the 220 ms of the measure, Timer A counting, spared at a
@@ -1168,6 +1176,10 @@ void snd_update(void)
 	if (played + d > written) {	/* past what was written: it played old sound */
 		if (!snd_underruns++)
 			snd_first_under = played;
+		if (snd_raw)
+			snd_silent += played + d - written;	/* (not the program's sound: counted
+								   as silence, a clock of the sound
+								   played holds there, EVideo's) */
 		written = played + d;
 		wpos = p;
 	}

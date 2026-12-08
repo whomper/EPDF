@@ -143,6 +143,13 @@ MACHINES = {
                 ["--machine", "falcon", "--cpulevel", "6", "--cpuclock", "32", "--fpu", "internal",
                  "--memsize", "14", "--ttram", "128", "--addr24", "off", "--dsp", "none", "--monitor", "vga"],
                 ["16", "256", "65536"], None),
+    "CT63": ("a stand-in for a Falcon with a CT63 (68060 and its FPU, the Falcon's DSP), as the family's "
+             "68000 programs see one: _CPU 60 with no _CF_ (tls060.ovl, vdec.ovl), 14 MB ST RAM, 128 MB TT RAM, "
+             "VGA, on EmuTOS (TOS 4.04 runs no 68060; a CT63's own TOS isn't here); no 060 support package, "
+             "so an instruction the 68060 traps stops it (tests the 060 builds, 8 Dec 2026)",
+             ["--machine", "falcon", "--cpulevel", "6", "--cpuclock", "32", "--fpu", "internal",
+              "--memsize", "14", "--ttram", "128", "--addr24", "off", "--dsp", "emu", "--monitor", "vga"],
+             ["16", "256", "65536"], None),
 }
 
 SCREENS = {
@@ -157,6 +164,11 @@ SCREENS = {
 }
 FALCON_MODE = {"16": 0x001A, "256": 0x001B,    # VGA | 80 columns | 4 or 8 planes
                "65536": 0x001C}                 # ... | 16 bits (R5G6B5, Motorola order)
+# the FireBee and CT63 stand-ins' true colour: 640x480 (and 640x400) in 16
+# bits panics EmuTOS 1.4 at its boot on a 68060 Falcon (its screen clear runs
+# past ST RAM's end at 0xE00000: a bus error), so 640x200 on RGB, PAL (8 Dec 2026)
+FIREBEE_MODE = {"65536": 0x002C}
+STANDIN_060 = ("FireBee", "CT63")  # (the 68060 Falcons on EmuTOS)
 
 EMUTOS = ("https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-512k-1.4.zip",
           "1ef7bd25f61bcfc66d19debc2f0ebb0d5e5ba811ccd7f0fddfcb105bb72d1663", "etos512us.img")
@@ -447,12 +459,20 @@ class Machine:
         self.real = bool(real) and tosdir != "emutos" and os.path.exists(path)
         self.tos = path if self.real else emutos()
         self.home = self.hd.rstrip("/") + ".home"
+        # Hatari's sound: off unless a rig sets a rate (m.sound = 48000, or
+        # AERA_SOUND=48000): with it off the Falcon's DMA never moves, and a
+        # program timing itself by its sound's place waits for ever (EVideo,
+        # 8 Dec 2026). SDL's dummy driver plays it (env())
+        self.sound = int(os.environ.get("AERA_SOUND") or 0) or None
 
     def describe(self):
         return "%s:%s, %s" % (self.name, self.screen,
                               "TOS " + tos_version(self.tos) if self.real else "EmuTOS 1.4") + \
             (", a stand-in (a 68060 Falcon with FireTOS's cookies), not a FireBee"
              if self.name == "FireBee" else "") + \
+            (", a stand-in (a 68060 Falcon, no _CF_), not a CT63" if self.name == "CT63" else "") + \
+            (" (640x200 on RGB: EmuTOS panics at 640x480)" if self.name in STANDIN_060 and self.screen in FIREBEE_MODE
+             else "") + \
             ("; with " + ", ".join(self.with_accs) if getattr(self, "with_accs", None) else "") + \
             ("; NVDI" if self.has_nvdi() else "") + \
             (" (the reference configuration)" if "%s:%s" % (self.name, self.screen) == ERZ_MACHINE and self.real and
@@ -468,8 +488,9 @@ class Machine:
         cfg = os.path.join(self.home, ".config", "hatari")
         os.makedirs(cfg, exist_ok=True)
         nv = bytearray(50)                  # the TT's and Falcon's NVRAM, past the clock
-        if self.name.startswith("Falcon") or self.name == "FireBee":
-            mode = FALCON_MODE[self.screen]
+        if self.name.startswith("Falcon") or self.name in STANDIN_060:
+            mode = FIREBEE_MODE.get(self.screen, FALCON_MODE[self.screen]) if self.name in STANDIN_060 \
+                else FALCON_MODE[self.screen]
             nv[14:16] = struct.pack(">H", mode)
             inf = os.path.join(self.hd, "NEWDESK.INF")
             if self.real and not os.path.exists(inf):
@@ -488,8 +509,9 @@ class Machine:
         # under NVDI, TOS's memory count as well (TOS 4.04 on Falcon-4 was
         # still counting after 45 s): fast-boot skips it
         fast = ["--fast-boot", "yes"] if self.has_nvdi() else []
-        return (["--tos", self.tos] + self.base + SCREENS[self.screen] +
-                ["--harddrive", self.hd, "--gemdos-drive", "C", "--sound", "off",
+        fb_rgb = ["--monitor", "rgb"] if self.name in STANDIN_060 and self.screen in FIREBEE_MODE else []
+        return (["--tos", self.tos] + self.base + SCREENS[self.screen] + fb_rgb +
+                ["--harddrive", self.hd, "--gemdos-drive", "C", "--sound", str(self.sound or "off"),
                  "--confirm-quit", "no"] + fast)
 
     def has_nvdi(self):
@@ -502,7 +524,7 @@ class Machine:
         """AERA_WITH_NVDI's machines: the Falcons, or the families AERA_NVDI_ON names (\"Falcon,TT\": the gate's TT
         row with NVDI, 17 Nov 2026). Never the FireBee stand-in"""
         fams = [f.strip() for f in (os.environ.get("AERA_NVDI_ON") or "Falcon").split(",") if f.strip()]
-        return not self.name.startswith("FireBee") and any(self.name.startswith(f) for f in fams)
+        return self.name not in STANDIN_060 and any(self.name.startswith(f) for f in fams)
 
     def nvdi(self):
         """the NVDI copy on C: (see above): True, or False when it isn't here"""
