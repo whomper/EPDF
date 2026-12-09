@@ -979,6 +979,12 @@ at first. This section is kept up to date: the build, the tests, what a release 
   the Find field shows dots and a find runs). Pairs against v2.59 within a step (Falcon-4:16's Home
   90 -> 95 over six). Next: common 88125033 (dlg_modal through fast_draw) and 18fc36f5 (http.c's
   conn_rest), the libview fault.
+  After 2.60 (a report, 9 Dec 2026): several PDFs opened at once with Open on the Gateway gave "cannot
+  open the file": each copy's gw_forget deleted the one before it while that window, behind, was
+  still opening it (a document's path was known to doc_open_anywhere only once its open ended; now
+  from doc_open's start, "" again if it fails). gateway.py's GW_MULTI=1 (four PDFs at once; 2.60 fails
+  it), and its EPDF case replays the converter with the options the Gateway gave it (a wrapper notes
+  them) and checks the sizes and the screen's pens EPDF sent (2.60's rig compared without the pens).
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...

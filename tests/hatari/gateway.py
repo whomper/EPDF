@@ -35,6 +35,11 @@ program (gate1.pdf: byte for byte the direct conversion with EPDF's sizes;
 no folder atari beside the PDF, decided 8 Nov 2026) and opened in its place
 (the Optimised badge: a shot); no Gateway: the alert, the book stays
 shown.
+GW_MULTI=1: EPDF with Open on the Gateway and four PDFs opened at once
+(each its window, the copies converted one after another): every copy is
+opened in its window and none fails ("cannot open the file": 2.60 deleted
+a window's copy while it was still opening behind the front one, 9 Dec
+2026).
 """
 import os
 import re
@@ -62,6 +67,32 @@ FONTS = os.path.join(TOP, "third_party", "liberation", "fonts")
 AERAPDF = os.environ.get("AERAPDF") or os.path.join(TOP, "build", "econvert")
 
 
+def ARGS_NOTED(work):
+    return os.path.join(work, "aerapdf-args.jsonl")
+
+
+def noted_calls(work):
+    """each converter call's options, in order (the wrapper's notes)"""
+    import json
+    p = ARGS_NOTED(work)
+    return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
+
+
+def replay_same(src, call, got, work):
+    """got is byte for byte build/econvert's own conversion of src with the
+    options the Gateway gave the converter for it (call: its argv but the
+    input and output, --progress and --password-fd left out)"""
+    want = os.path.join(work, "replay-" + os.path.basename(src))
+    opts = [a for a in call[:-2] if a != "--progress"]
+    subprocess.run([os.path.join(TOP, "build", "econvert")] + opts + [src, want], check=True,
+                   stdout=subprocess.DEVNULL)
+    return os.path.exists(got) and open(got, "rb").read() == open(want, "rb").read()
+
+
+def opt(call, name):
+    return call[call.index(name) + 1] if name in call else None
+
+
 def free_port():
     import socket
     s = socket.socket()
@@ -79,16 +110,25 @@ def gateway(work):
     gate = os.environ.get("PDFGATE", os.path.join(TOP, "gateway"))
     if gate == "none" or not os.path.exists(os.path.join(gate, "pdfgate.py")):
         gate = None
+    # the converter through a wrapper that notes each call's options, so a
+    # copy is compared with build/econvert given exactly those (EPDF 2.60
+    # sends the screen's pens, column and aspect on an automatic open too)
+    wrap = os.path.join(work, "aerapdf-noted")
+    with open(wrap, "w") as f:
+        f.write("#!/usr/bin/env python3\nimport json, os, sys\n"
+                "open(%r, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                "os.execv(%r, [%r] + sys.argv[1:])\n" % (ARGS_NOTED(work), AERAPDF, AERAPDF))
+    os.chmod(wrap, 0o755)
     if gate:
         with open(os.path.join(work, "SOURCE"), "w") as f:
             f.write("rig\n")
         p = subprocess.Popen([sys.executable, os.path.join(gate, "pdfgate.py"), "--bind", "127.0.0.1",
-                              "--port", str(port), "--aerapdf", AERAPDF,
+                              "--port", str(port), "--aerapdf", wrap,
                               "--fonts", FONTS, "--source", os.path.join(work, "SOURCE"), "-v"],
                              stderr=open(log, "w"))
     else:
         p = subprocess.Popen([sys.executable, os.path.join(TOP, "tests", "pigate", "fakegate.py"),
-                              "--port", str(port), "--aerapdf", AERAPDF,
+                              "--port", str(port), "--aerapdf", wrap,
                               "--fonts", FONTS, "--log", log])
     print("the Gateway: %s" % ("pdfgate.py from " + gate if gate else "EPDF's stand-in, tests/pigate/fakegate.py"))
     time.sleep(1)
@@ -250,18 +290,76 @@ def run_epdf(work, machine, port, there=True):
                     bad.append("a folder atari was made beside the PDF")
                 if len(copies) != 1:
                     bad.append("EPDF's copy: %s" % sorted(os.listdir(ed)))
-                elif not direct_same(src, sizes[0], copies[0], r.work,
-                                     {"none": "none", "mono": "mono", "colour": "colouronly", "both": "colour"}.get(
-                                         GW_EPDF.get("GWPAGES"),
-                                         "colouronly" if machine.split(":")[-1] in ("16", "256") else "mono"),
-                                     GW_EPDF.get("GWPHOTOS", "indexed")):
-                    bad.append("EPDF's copy isn't the direct conversion")
                 else:
+                    call = (noted_calls(work) or [[]])[-1]
+                    pages = {"none": "none", "mono": "mono", "colour": "colouronly", "both": "colour"}.get(
+                        GW_EPDF.get("GWPAGES"), "colouronly" if machine.split(":")[-1] in ("16", "256") else "mono")
+                    want = {"--page-width": sizes[0][0], "--picture-width": sizes[0][1], "--pages": pages,
+                            "--photos": GW_EPDF.get("GWPHOTOS", "indexed")}
+                    got = dict((k, opt(call, k)) for k in want)
+                    if got != want:
+                        bad.append("the converter was given %s, not %s" % (got, want))
+                    # (the screen's pens on every automatic open since 2.60: 16 on Falcon:16, 2 on ST:mono)
+                    pens = opt(call, "--pens-hex")
+                    npens = int(machine.split(":")[-1]) if machine.split(":")[-1].isdigit() else 2
+                    if not pens or len(pens) != 6 * npens:
+                        bad.append("the screen's pens not sent (%s)" % (pens and "%d" % (len(pens) // 6)))
+                    if not replay_same(src, call, copies[0], r.work):
+                        bad.append("EPDF's copy isn't the direct conversion")
+                if not bad:
                     bad += thumbs_ok(copies[0])
             if con.count("EPDF opening") < 2:
                 bad.append("the copy wasn't opened after")
         print("EPDF %s%s: %s  (%s)" % (r.describe(), "" if there else ", no Gateway", "ok" if not bad else "; ".join(bad),
                                        r.shots))
+    finally:
+        r.stop()
+        r.m.stop()
+    return bad
+
+
+def run_multi(work, machine, port, n=4):
+    """four PDFs at once, each converted by the Gateway into its window"""
+    r = speed.Rig(os.path.join(work, "multi-" + machine.replace(":", "_")), machine,
+                  display=os.environ.get("XDISPLAY", ":91"))
+    bad = []
+    try:
+        r.extra += r.m.network(RATE)
+        os.makedirs(os.path.join(r.hd, "EPDF"))
+        os.makedirs(os.path.join(r.hd, "DOCS"))
+        shutil.copy(os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
+        r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
+        names = []
+        for k in range(n):
+            name = "DOC%d.PDF" % (k + 1)
+            make_pdf(os.path.join(r.hd, "DOCS", name), book(2 + k))
+            names.append("C:\\DOCS\\" + name)
+        r.write("EPDF/epdf.inf", "GATEWAY=1\nGATE=127.0.0.1\nGATEPORT=%d\n" % port)
+        r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\n%s\n" % " ".join(names))
+        natfeats.on(r.hd)
+        r.start("C:\\LAUNCH.PRG", ready="EPDF started", boot=600)
+        end = time.time() + 1200
+        while (time.time() < end and r.console().count("EPDF gateway-done") < n
+               and "EPDF open-failed" not in r.console()):
+            time.sleep(2)
+        time.sleep(20)          # (the last copy's open, and the windows behind theirs)
+        r.still()
+        r.shot("after")
+        con = r.console()
+        done = con.count("EPDF gateway-done 0")
+        failed = [l for l in con.splitlines() if l.startswith("EPDF open-failed")]
+        copies = sorted(set(c.lower() for c in re.findall(r"(?im)^EPDF opening (gate\d\.pdf)", con)))
+        ed = os.path.join(r.hd, "EPDF")
+        there = sorted(f.lower() for f in os.listdir(ed) if re.fullmatch(r"(?i)gate[1-8]\.pdf", f))
+        if done != n:
+            bad.append("%d of %d converted" % (done, n))
+        if failed:
+            bad.append("; ".join(failed))
+        if len(copies) != n:
+            bad.append("copies opened: %s" % copies)
+        if there != copies:
+            bad.append("copies on the disk %s, opened %s" % (there, copies))
+        print("EPDF %s, %d PDFs at once: %s  (%s)" % (r.describe(), n, "ok" if not bad else "; ".join(bad), r.shots))
     finally:
         r.stop()
         r.m.stop()
@@ -277,6 +375,10 @@ def main(argv):
     gate, port, log = gateway(work)
     bad = 0
     try:
+        if os.environ.get("GW_MULTI") == "1":
+            for m in argv[1:] or ["ST:mono"]:
+                bad += bool(run_multi(work, m, port))
+            return bad
         for m in argv[1:] or ["ST:mono"]:
             bad += bool(run(work, m, port))
         bad += bool(run(work, (argv[1:] or ["ST:mono"])[0], port, there=False))

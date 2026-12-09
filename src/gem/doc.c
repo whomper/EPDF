@@ -1996,6 +1996,12 @@ int doc_open(const char *path, int cols, int lines_mode, const char *cache)
 	}
 	strncpy(opath, path, sizeof opath - 1);
 	opath[sizeof opath - 1] = '\0';
+	/* its path known from the open's start, not its end: a window behind
+	   opening the Gateway's copy gate2.pdf while the front's next copy
+	   came lost it to gw_forget, which keeps only the copies open in a
+	   window ("cannot open the file" with several files opened at once,
+	   9 Dec 2026; tests/hatari/gateway.py's GW_MULTI) */
+	epdoc_set_path(epdoc_current(), opath);
 	orig[0] = '\0';
 	strncpy(ocache, cache ? cache : "", sizeof ocache - 1);
 	ocache[sizeof ocache - 1] = '\0';
@@ -2020,6 +2026,7 @@ static long open_done(void)
 	rdone = 0;
 	if (!open_ok) {
 		log_event("open-failed", opath, odoc->err);
+		epdoc_set_path(epdoc_current(), "");	/* (none open: a copy of the Gateway's may go) */
 		open_why = odoc->encrypted == 2 ? DOC_WHY_PASSWORD : odoc->encrypted == 3 ? DOC_WHY_CRYPT : 0;
 		pdf_close(odoc);
 		free(odoc);
