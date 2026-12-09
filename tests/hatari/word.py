@@ -10,7 +10,7 @@ optimised PDF and the PDF opens under the Word file's name.
 On this computer: a .docx made by LibreOffice from known words, pdfgate.py
 from gateway/ (its Word files through aera-word: gateway/wordconv.py run
 for each connection on a socket of the rig's own, as systemd runs it on
-the Pi), build/econvert as aerapdf. On the Atari (FAKESTNG): EPDF with
+the Gateway), build/econvert as aerapdf. On the Atari (FAKESTNG): EPDF with
 GATE= and the .docx on its command line, as File > Open hands it on.
 Checked: "word started", "gateway-done 0", the copy opened under
 REPORT.DOCX ("word-opened", the window's name; a shot); and with

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
 """A stand-in for the Gateway's translateclient, for EPDF's own tests of
-aerapdf's --translate (docs/PI-GATEWAY.md, "aerapdf and the translator"):
+aerapdf's --translate (docs/GATEWAY.md, "aerapdf and the translator"):
 
     faketranslate.py --to CODE  < paragraphs  > paragraphs
 

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * Copyright (C) 2026 AERA | Erez Yaary */
 /*
- * pigate.c - a PDF converted by the Pi (docs/PI-GATEWAY.md): sent from
- * disk a piece at a time, the Pi's 102 answers taken as progress, the
+ * pigate.c - a PDF converted by the Gateway (docs/GATEWAY.md): sent from
+ * disk a piece at a time, the Gateway's 102 answers taken as progress, the
  * converted PDF written to disk a piece at a time. conn.c does the
  * waiting (pf_idle's turns, conn_stop, its timeouts); the files are
  * pdf_os_* (read) and cv_* (written), EConvert's and the host's.
@@ -19,7 +19,7 @@
 #include "pgshare.c"	/* (in this object: the programs' layout) */
 
 #define PIECE 8192
-/* the Pi converts for up to 600 s (pdfgate's --time) and says how far it
+/* the Gateway converts for up to 600 s (pdfgate's --time) and says how far it
    is when it moves on: this long with no word from it is too long */
 #define WORK_MS 660000L
 

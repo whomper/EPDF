@@ -5,7 +5,7 @@
  * a Hebrew name comes out in the order it reads on the screen (its letters
  * from the right, numbers and Latin as they read, ".pdf" where it reads), a
  * Latin name as it is, a character the Atari hasn't as '_'; Hebrew typed on
- * the Atari goes to the Pi in UTF-8, cut only at a whole character.
+ * the Atari goes to the Gateway in UTF-8, cut only at a whole character.
  *
  *     build/test_libname
  */

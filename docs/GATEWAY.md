@@ -1,7 +1,7 @@
-# Gateway mode: PDFs converted by the Gateway (pdfgate)
+# Gateway mode: PDFs converted by the AERA Gateway (pdfgate)
 
-EConvert and EPDF can have a PDF converted by the Gateway (AERA-Gateway
-on a Raspberry Pi) instead of by the Atari itself: the PDF goes to pdfgate, AERA-Gateway's `pdf`
+EConvert and EPDF can have a PDF converted by the AERA Gateway
+instead of by the Atari itself: the PDF goes to pdfgate, AERA-Gateway's `pdf`
 service, and the converted PDF comes back. The converted file is the same,
 byte for byte, as EConvert writes on a Falcon with the same settings
 (`CONVERTED-PDF.md`): the Gateway runs `aerapdf`, which is EPDF's own converter
@@ -14,8 +14,8 @@ The Gateway's side lives in AERA-Gateway (`gateway/pdfgate.py`, `pdf/`), its
 copy of the converter taken from this repository by its
 `tools/sync-pdf.sh` at a named commit. The protocol is EPDF's: a change to
 it is made here first, then in pdfgate. Everything the user sees says
-"Gateway" (guideline 7.3, decided 7 Nov); "Raspberry Pi" only for the
-hardware and its install steps.
+"Gateway" (guideline 7.3, decided 7 Nov), and the docs "the AERA Gateway"
+(decided 9 Dec 2026): what it runs on is said only in AERA-Gateway's own pages.
 
 ## The exchange
 
@@ -143,7 +143,7 @@ open. An encrypted PDF without the password, or with a wrong one, exits with cod
 password" on stderr (pdfgate's 401).
 
 **The Library** (LIBRARY.md): a protected master is stored as it is and not indexed (its text can't
-be read without the password, and the Pi never keeps one). Its variant is made only when the Atari
+be read without the password, and the AERA Gateway never keeps one). Its variant is made only when the Atari
 gives the password with its PREPARE (EFTP's review, agreed 2 Dec 2026):
 
 1. `SITE VARIANT password=PIECE` lines, last of the variant's lines: the Base64 split into pieces of
@@ -197,7 +197,7 @@ A stand-in translator in EPDF's tests (`tests/pigate/`) lets aerapdf's side be t
 - With Gateway mode off, nothing of this runs and nothing is sent.
 - The log names the Gateway and the bytes, never a file's name or contents.
 
-## On the Gateway (the Raspberry Pi)
+## On the Gateway
 
 `sudo aera-gateway install pdf --allow ATARI_IP` builds `aerapdf` (with
 `cc` and `make`) and starts pdfgate. One conversion at a time, each with

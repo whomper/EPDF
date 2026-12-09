@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
 """aerapdf's (build/econvert's) --translate, with the stand-in translator
-tests/pigate/faketranslate.py (docs/PI-GATEWAY.md, docs/CONVERTED-PDF.md):
+tests/pigate/faketranslate.py (docs/GATEWAY.md, docs/CONVERTED-PDF.md):
 each page's /Translation beside its /Text, the paragraphs in their places
 and the picture lines where they were; /From and the catalog's /Translate;
 "from en" at the end; a page already in the language /Same and "same";

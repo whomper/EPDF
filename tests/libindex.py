@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
-"""What the Library's Pi side takes from EPDF's sources (docs/LIBRARY.md,
+"""What the Library's Gateway side takes from EPDF's sources (docs/LIBRARY.md,
 decided 1 Dec 2026), on a book made here from scratch:
 
   - a converted copy that keeps its original pages (a master-pages

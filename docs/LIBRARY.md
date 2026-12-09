@@ -1,9 +1,9 @@
 # The Library: the protocol
 
-The Library is the family's Document Repository: documents kept on the Pi,
+The Library is the family's Document Repository: documents kept on the AERA Gateway,
 opened and saved from the Atari through the family's file dialog (decided
 1 Dec 2026). EPDF uses it first. This is its protocol, reviewed by EFTP's
-session (eftpgate's protocol is EFTP's) and built: the Pi side in AERA-Gateway
+session (eftpgate's protocol is EFTP's) and built: the Gateway's side in AERA-Gateway
 1.70 (photos 1.71), the Atari side in EPDF 2.52 (the Library as a place in the
 file dialog). After 2.55 come the Library window (option B: its screens
 decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
@@ -11,18 +11,18 @@ decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
 
 ## What it keeps
 
-- The Library is a folder tree on the Pi: `eftpgate --library ROOT`. Phase 1
-  serves a folder on the Pi. A NAS or USB share needs packages on the Pi
+- The Library is a folder tree on the AERA Gateway: `eftpgate --library ROOT`. Phase 1
+  serves a folder on the AERA Gateway. A NAS or USB share needs packages on the AERA Gateway
   (cifs-utils, nfs-common), and that is a separate decision.
 - Each document is one file in the tree, its **master**: the original PDF.
   The user never sees two files.
-- The Atari is only ever sent an **optimised copy**, a variant. The Pi makes it
+- The Atari is only ever sent an **optimised copy**, a variant. The AERA Gateway makes it
   from the master with aerapdf, for the options the Atari names: EPDF's one
-  optimisation setting, its screen's pens and the column. The Pi keeps each
+  optimisation setting, its screen's pens and the column. The AERA Gateway keeps each
   variant in its cache (`ROOT/.aera/variants/`). A variant is removed when
   its master changes, and an old one is removed when the cache passes its
   size.
-- Search, and every other operation on the Pi, works on the masters.
+- Search, and every other operation on the AERA Gateway, works on the masters.
 - There is one copy of each document, with no version history (decided
   1 Dec 2026). Each document has a **version number** that goes up by one at
   every store, and that number tells a save that the master changed
@@ -30,13 +30,13 @@ decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
 - Each document has an **id** that stays the same through renames and moves.
   The Atari's cache names its copies by id and version.
 - The index is `STATE/library.db`: SQLite with FTS5, both in Python and in
-  Raspberry Pi OS's libsqlite3, so the index adds no package. It holds:
+  the system's libsqlite3, so the index adds no package. It holds:
   - for each document: its id, path, size, time, version, pages and title;
   - each page's text, which aerapdf extracts when the document is stored.
 
-  At login, and then every few minutes, the Pi checks the tree against the
-  index by size and time, so files copied onto the Pi by other means are found.
-- `ROOT/.aera/` is the Pi's own. It is never listed, and the Atari can't
+  At login, and then every few minutes, the AERA Gateway checks the tree against the
+  index by size and time, so files copied onto the AERA Gateway by other means are found.
+- `ROOT/.aera/` is the AERA Gateway's own. It is never listed, and the Atari can't
   write to it except through the commands below.
 
 ## Logging in
@@ -62,7 +62,7 @@ LF is left out of listings and refused with 553. The log names no path or
 document (7.3).
 
 FEAT says what the Library has, as eftpgate's FEAT does, but without MFMT: a
-file's time is the Pi's, set at each store, so the index can tell a change
+file's time is the AERA Gateway's, set at each store, so the index can tell a change
 made by other means.
 
 ## Replies
@@ -151,7 +151,7 @@ variant holds for the rest of the session, as TYPE does.
     200 ready 318 4 2381337
 
 - If the variant is in the cache, the answer is the final line at once.
-- Otherwise the Pi makes it, with a 112 line at most every half second and
+- Otherwise the AERA Gateway makes it, with a 112 line at most every half second and
   at least every 30 seconds. The pages it has made go to the bar, as
   pdfgate's progress does.
 - The final line gives the id, the version and the variant's size.
@@ -164,14 +164,14 @@ variant holds for the rest of the session, as TYPE does.
   them.
 
 The Atari keeps the copy in its cache under the id and version. A Library
-document can only be opened while the Pi answers (decided 1 Dec 2026), so
+document can only be opened while the AERA Gateway answers (decided 1 Dec 2026), so
 the cache holds only the session's copies.
 
 ## Storing
 
 A document enters the Library only by a deliberate store: Save or Save as...
 to the Library in EPDF, or the Library as EConvert's destination (decided
-1 Dec 2026). Opening a file through the Pi never stores it.
+1 Dec 2026). Opening a file through the AERA Gateway never stores it.
 
     SITE BASE 4          (the version this save was based on; 0 for a new document)
     200 base 4
@@ -205,11 +205,11 @@ place).
   empty moves the whole folder there. The Library window may show the trash
   later.
 
-The last word of 226 says what the Pi kept (decided 1 Dec 2026):
+The last word of 226 says what the AERA Gateway kept (decided 1 Dec 2026):
 
 - `master`: an ordinary PDF.
 - `master-pages`: an optimised PDF with each page's original inside
-  (`/AERA /Original`, "Keep the original pages"). The Pi makes its variants
+  (`/AERA /Original`, "Keep the original pages"). The AERA Gateway makes its variants
   from those pages.
 - `optimised`: an optimised PDF with no original. It is its own master, and
   every Atari is sent it as it is. The Atari says so once, in the owner's
@@ -223,7 +223,7 @@ instead.
 ## Editing: SITE EDIT
 
 A Library document whose pages were deleted or that had a PDF inserted is
-never stored from its optimised copy. The Atari sends the edit, and the Pi
+never stored from its optimised copy. The Atari sends the edit, and the AERA Gateway
 applies it to the master (decided 1 Dec 2026).
 
 1. `SITE EDIT BEGIN` gives the TOKEN (`200 TOKEN`). Each inserted local
@@ -248,29 +248,29 @@ applies it to the master (decided 1 Dec 2026).
        M 4-9
        L 77 2-5       pages 2 to 5 of Library document 77 (its master)
 
-3. The Pi checks BASE as STOR does, builds the new master from the listed
+3. The AERA Gateway checks BASE as STOR does, builds the new master from the listed
    pages, and stores it as one store (version + 1, the variants made again).
-   An inserted Library document is named by its id, and the Pi takes its
+   An inserted Library document is named by its id, and the AERA Gateway takes its
    master. Nothing optimised becomes part of a master.
 4. Under a new name (decided 2 Dec 2026, the AERA Orchestrator's review):
    an edited Library document saved where no document is yet is still built
-   on the Pi from masters, never stored from the Atari's variant. The Atari
+   on the AERA Gateway from masters, never stored from the Atari's variant. The Atari
    sends `SITE BASE 0` and `SITE EDIT TOKEN NEWPATH` with a list of `L` lines
-   (the original's id) and `A` lines only; the Pi builds a new document
+   (the original's id) and `A` lines only; the AERA Gateway builds a new document
    (version 1, a new id) and leaves the original unchanged. An `M` line
    there is 501; a name already taken is `450 already there N`.
 
 EPDF's own tools/pdfedit does the build (`pdfedit OUT.pdf IN.pdf PAGES
 [IN.pdf PAGES]...`), through src/pdfcopy.c and src/pdfsave.c as EPDF's Save
 does. AERA-Gateway builds it from pdf/ beside aerapdf, so qpdf, which would
-be a package on the Pi, isn't needed. The Pi turns the list into its
+be a package on the AERA Gateway, isn't needed. The AERA Gateway turns the list into its
 arguments. The sent files are deleted when the edit ends or the session
 closes.
 
 ## Stop
 
 eftpgate reads no command while a PREPARE or an EDIT runs, so the Atari's
-Stop closes the control connection (common's conn_stop). The Pi then stops
+Stop closes the control connection (common's conn_stop). The AERA Gateway then stops
 aerapdf or pdfedit and keeps nothing half made: no partial variant in the
 cache, no new master. The session's edit files are deleted, as for any
 closed session.
@@ -305,13 +305,13 @@ makes the page itself with the same picpdf.c (in epdfedit.ovl), as
 closes (tests/hatari/photo.py; the Library's in libview.py).
 
 Word documents (decided 3 Dec 2026, after EPDF 2.55; not built yet): a `.doc`
-or `.docx` is a document of its own, its variant made on the Pi by LibreOffice
+or `.docx` is a document of its own, its variant made on the AERA Gateway by LibreOffice
 headless (run as a program, nothing linked) into a PDF, then by aerapdf as for
 a PDF; the same step serves pdfgate for EPDF's Open on the Gateway and
 EConvert's Gateway mode. Later the Atari reads a `.docx` itself (EPDF and
-EConvert, no `.doc`). The Pi side is AERA-Gateway's.
+EConvert, no `.doc`). The Gateway's side is AERA-Gateway's.
 
-## What EPDF's sources give the Pi (built by AERA-Gateway from pdf/)
+## What EPDF's sources give the AERA Gateway (built by AERA-Gateway from pdf/)
 
 - `build/pdftext --index FILE.pdf`: the index's text and facts in one run.
   It exits 5 for a PDF that needs a password (nothing on stdout): the index
@@ -395,9 +395,9 @@ EConvert, no `.doc`). The Pi side is AERA-Gateway's.
   Library. EConvert's folder uploads name each file the same way, without
   asking; a name already in the folder gets " 2", " 3".
 - **From a PC or Mac** (decided 2 Dec 2026): the Library's folder is shared
-  on the home network by Samba on the Pi (a new package there; as a guest
+  on the home network by Samba on the AERA Gateway (a new package there; as a guest
   with no password, read and write, the home network only, SMB2 and 3), so files
-  and folders are dropped in with their own names. The Pi notices them
+  and folders are dropped in with their own names. The AERA Gateway notices them
   (inotify, then a scan at its start for anything missed) and adds each to
   the index within a minute: its id, its text and its title; a file still
   being copied is taken only once its size has held still. A file moved or
@@ -405,10 +405,10 @@ EConvert, no `.doc`). The Pi side is AERA-Gateway's.
   that aren't PDFs follow the non-PDF rule above.
   What a Mac or PC leaves behind (names beginning with a dot, Thumbs.db,
   desktop.ini) is neither listed nor indexed. EPDF's dialog shows only the
-  files the index has (an AERA.id): one the Pi lists but hasn't taken in yet,
+  files the index has (an AERA.id): one the AERA Gateway lists but hasn't taken in yet,
   or doesn't take, isn't offered (2.54 offered it, and opening it said "no such
   document"; fixed 3 Dec 2026).
-- **Names the Pi refuses** (STOR, MKD, RNTO): `\ / : * ? " < > |` and
+- **Names the AERA Gateway refuses** (STOR, MKD, RNTO): `\ / : * ? " < > |` and
   control characters, more than 127 characters, and "", "." or "..", each
   with a 553 and its words. The Atari cuts a proposed title at the same set
   and refuses it in the save dialog first.

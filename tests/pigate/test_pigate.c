@@ -2,9 +2,9 @@
  * Copyright (C) 2026 AERA | Erez Yaary */
 /*
  * test_pigate.c - pigate.c against a real pdfgate on this computer (the
- * Pi's own Python and its aerapdf: tests/pigate/run.sh starts one): a PDF
+ * Gateway's own Python and its aerapdf: tests/pigate/run.sh starts one): a PDF
  * sent and its converted PDF written, the progress seen in all three
- * phases, a stop, a refusal's own words, and a Pi that isn't there.
+ * phases, a stop, a refusal's own words, and a Gateway that isn't there.
  *
  *   test_pigate PORT IN.pdf OUT.pdf [STOP-AT-PERCENT of the result received]
  *
@@ -114,7 +114,7 @@ static int progress(void *u, int phase, long done, long total)
 			stepped_back = 1;
 		last_work = done;
 	}
-	/* a stop while the converted PDF comes (the Pi's work is too quick
+	/* a stop while the converted PDF comes (the Gateway's work is too quick
 	   here to be caught) */
 	if (phase == PG_RECV && stop_at >= 0 && total > 0 && done * 100 / total >= stop_at)
 		return 1;
@@ -206,10 +206,10 @@ int main(int argc, char **argv)
 		printf("FAIL no progress sending or receiving\n");
 		fails++;
 	}
-	/* a Pi that isn't there: said so, nothing written */
+	/* a Gateway that isn't there: said so, nothing written */
 	rc = pg_convert("127.0.0.1", 1, &o, argv[2], "/nonexistent/x.pdf", NULL, NULL, err, sizeof err);
 	if (rc != -3 || !strstr(err, "can't reach")) {
-		printf("FAIL no Pi: rc %d err \"%s\"\n", rc, err);
+		printf("FAIL no Gateway: rc %d err \"%s\"\n", rc, err);
 		fails++;
 	}
 	return fails ? 1 : 0;

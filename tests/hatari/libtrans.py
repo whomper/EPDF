@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
-"""A Library document translated on the Pi (decided 7 Dec 2026: with View >
+"""A Library document translated on the Gateway (decided 7 Dec 2026: with View >
 Translate on, the Library makes the copy translated, as Open on the Gateway
 does; AERA-Gateway 1.81's SITE VARIANT translate=CODE), on an emulated
 Atari against gateway/'s eftpgate --library and translategate (its stand-in
-engine, through translateclient as aerapdf's translator on the Pi):
+engine, through translateclient as aerapdf's translator on the Gateway):
 
     libtrans.py WORK [MACHINE...]       (ST:mono by default)
 
@@ -14,7 +14,7 @@ Greek book, opened through File > Open's Library:
   - translated: the variant asked with translate=he, aerapdf run with
     --translate, the copy's pages shown from its /Translation, nothing sent
     by EPDF itself (no "translate-piece");
-  - fallback: translategate not on the Pi's local socket, so the Pi can't
+  - fallback: translategate not on the Gateway's local socket, so the Gateway can't
     make it translated: the book opened all the same, made as it is
     ("library untranslated"), and EPDF translating it itself.
 The network is the family's FAKESTNG (machines.py network())."""
@@ -53,7 +53,7 @@ def services(work, translator):
     procs = []
     tg_port = free_port()
     # (no translator: translategate answers EPDF on its port, but not aerapdf's translateclient on the
-    # Pi's local socket, so the Library can't make the copy translated)
+    # Gateway's local socket, so the Library can't make the copy translated)
     procs.append(subprocess.Popen([sys.executable, os.path.join(TOP, "gateway", "translategate.py"),
                                    "--bind", "127.0.0.1", "--port", str(tg_port), "--engine", "stand-in",
                                    "--state", os.path.join(work, "tgstate"), "--models", work, "-v"] +
@@ -124,14 +124,14 @@ def run(work, machine, case):
         pieces = after.count("EPDF translate-piece")
         if case == "translated":
             tlog = open(os.path.join(sw, "translategate.log"), errors="replace").read()
-            if not re.search(r"translategate: local \S+ 200", tlog):     # (aerapdf's translateclient, on the Pi)
+            if not re.search(r"translategate: local \S+ 200", tlog):     # (aerapdf's translateclient, on the Gateway)
                 bad.append("the Library didn't translate it: %s" % tlog.splitlines()[-2:])
             if "EPDF opened Greek" not in con:
                 bad.append("the copy not opened: %s" % [l for l in con.splitlines() if "library" in l][-3:])
             if "EPDF library untranslated" in con:
                 bad.append("made untranslated: %s" % [l for l in con.splitlines() if "untranslated" in l][:1])
             if pieces:
-                bad.append("EPDF translated it itself (%d pieces) though the Pi did" % pieces)
+                bad.append("EPDF translated it itself (%d pieces) though the Gateway did" % pieces)
 
         else:
             if "EPDF library untranslated" not in con:

@@ -654,8 +654,8 @@ fb-test: binary/fb/EPDF.PRG binary/fb/ECONVERT.PRG binary/LAUNCH.PRG
 .PHONY: fb-test
 # the Library end to end (docs/LIBRARY.md): common's client (tests/repo's
 # repotest) against gateway/'s eftpgate --library, its variants and edits
-# made by these tools as the Pi makes them. For a change to the Library's
-# client or to what the Pi builds from pdf/
+# made by these tools as the Gateway makes them. For a change to the Library's
+# client or to what the Gateway builds from pdf/
 library-test: build/econvert build/pdftext build/pdfedit
 	python3 tests/library.py
 .PHONY: library-test
@@ -1161,7 +1161,7 @@ goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
 libwait-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/libwait.py build/libwait
 .PHONY: libwait-test
-# a Library document translated on the Pi (translate=CODE), and made as it is when it can't be
+# a Library document translated on the Gateway (translate=CODE), and made as it is when it can't be
 libtrans-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert build/pdftext build/pdfedit
 	python3 tests/hatari/libtrans.py build/libtrans
 .PHONY: libtrans-test
@@ -1189,7 +1189,7 @@ files-test: binary/EPDF.PRG binary/LAUNCH.PRG
 
 # the Gateway's exchange (src/pigate.c) against EPDF's stand-in for it
 # (tests/pigate/fakegate.py) and this build's converter: byte for byte the
-# direct one, a stop, a refusal (docs/PI-GATEWAY.md): against pdfgate.py from
+# direct one, a stop, a refusal (docs/GATEWAY.md): against pdfgate.py from
 # the read-only gateway/ copy (tools/sync-gateway.sh), which EPDF tests at every
 # change; PDFGATE=FOLDER another one, PDFGATE=none EPDF's stand-in
 pi-test: build/econvert

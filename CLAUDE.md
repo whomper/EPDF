@@ -774,7 +774,7 @@ at first. This section is kept up to date: the build, the tests, what a release 
   file can read it.", Cancel/Convert) and send it as X-PDF-Password; aerapdf --password-fd (exit 5
   needs one); pdftext --index exits 5 for one (the Library's AERA.locked). Rigs: tests/password.py
   (make test), tests/hatari/password.py.
-  The Library (decided 1 Dec 2026; its screens 2 Dec 2026; docs/LIBRARY.md, docs/PI-GATEWAY.md):
+  The Library (decided 1 Dec 2026; its screens 2 Dec 2026; docs/LIBRARY.md, docs/GATEWAY.md):
   the family's Document Repository on the Pi (eftpgate --library, AERA-Gateway 1.70), over
   common's repo.c and ftp.c. epdflib.ovl (src/gem/libcli.c with repo.c, ftp.c, ctime.c and
   pigate.o's pg_query) loaded into TT RAM where there is some (epovl.c's pf_ovl_alloc, common's

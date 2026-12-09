@@ -60,7 +60,7 @@ static int show_progress(void *u, long done, long total)
 	return 0;
 }
 
-/* --translate CODE --translator PATH (docs/PI-GATEWAY.md, "aerapdf and the
+/* --translate CODE --translator PATH (docs/GATEWAY.md, "aerapdf and the
    translator"): PATH --to CODE with the page's paragraphs on its standard
    input, the translation on its output, "from CODE" or "same CODE" first
    on its error output; its exit status as CVOPT's translate gives it */
@@ -217,7 +217,7 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "--source-path") && i + 1 < argc) {
 			o.source_path = argv[++i];	/* (/Source's /Path, as EConvert writes the original's: the rigs) */
 		} else if (!strcmp(argv[i], "--password-fd") && i + 1 < argc) {
-			/* a protected PDF's password (docs/PI-GATEWAY.md): from
+			/* a protected PDF's password (docs/GATEWAY.md): from
 			   descriptor N to its end, never on the command line */
 			static char pw[385];
 			int fd = atoi(argv[++i]);

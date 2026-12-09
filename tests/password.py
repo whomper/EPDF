@@ -122,7 +122,7 @@ def main():
                 rc, out, err = read(weak, pw, 2)
                 check(rc == 0 and out == plain, "an accented password on %s, the %s: UTF-8 given, Latin-1 tried"
                       % (name, who))
-        # pdftext --index (the Library's index on the Pi): exit 5 for a PDF
+        # pdftext --index (the Library's index on the Gateway): exit 5 for a PDF
         # that needs a password, so it is marked AERA.locked=1
         pdf = os.path.join(w, "e.pdf")
         protect(src, pdf, "userpw", "ownerpw", ["--bits=256"], False)
@@ -130,9 +130,9 @@ def main():
         check(r.returncode == 5 and not r.stdout, "pdftext --index, a protected PDF: exit 5, nothing indexed")
         r = subprocess.run([PT, "--index", src], capture_output=True)
         check(r.returncode == 0 and r.stdout.startswith(b"pages "), "pdftext --index, the book: indexed")
-        # econvert (aerapdf on the Pi) with --password-fd: no password or a
+        # econvert (aerapdf on the Gateway) with --password-fd: no password or a
         # wrong one exit 5 (pdfgate's 401), the right one converts, the copy
-        # with no /Encrypt and the book's text (docs/PI-GATEWAY.md)
+        # with no /Encrypt and the book's text (docs/GATEWAY.md)
         ec = os.path.join(TOP, "build", "econvert")
         if os.path.exists(ec):
             prot = os.path.join(w, "prot.pdf")

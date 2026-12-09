@@ -4,7 +4,7 @@
 """The Library in EPDF on an emulated Atari (decided 1 Dec 2026; the
 screens of 2 Dec 2026; docs/LIBRARY.md), against eftpgate's --library
 itself from gateway/ on this computer, its documents made by this build's
-tools as the Pi makes them (build/econvert as aerapdf, pdftext, pdfedit):
+tools as the Gateway makes them (build/econvert as aerapdf, pdftext, pdfedit):
 
     libview.py WORK [MACHINE...]        (Falcon:16 ST:mono; erz: the reference configuration)
     LV_FONT=FreeMono,14 libview.py WORK erz     (the view in a GDOS font)
@@ -13,24 +13,24 @@ EPDF with GATE= and LIBPORT=, a local book open:
   - the Library's session opened from the start ("library there" before any
     dialog), so the first dialog's drive pop-up has it;
   - Save as... (Shift+^S): the Library from the drive pop-up, the book stored
-    there as it is (the Pi's file the same bytes);
+    there as it is (the Gateway's file the same bytes);
 File > Open (^O) is the family dialog:
   - the drive pop-up gains "Library" once it answers (a shot);
   - the Library chosen: its top folder (a shot); Manuals opened with the keys,
-    its 4 documents (notes.txt, listed by the Pi but not a document, left out);
+    its 4 documents (notes.txt, listed by the Gateway but not a document, left out);
   - "internals" and Return: the search's results (a shot), and Esc twice
     back to the folder;
   - Atari ST Internals opened: made for this Atari and fetched ("library-
     opened"), its window named so (a shot of the window: the Optimised
     badge);
-  - a page deleted (Del) and Save (^S): the page list to the Pi, which
+  - a page deleted (Del) and Save (^S): the page list to the Gateway, which
     builds the new master from the original (5 pages of 6); Save as... under
     another name: its master stored again there (the same bytes); another
-    page deleted and Save as... "Shorter": a new document built on the Pi
+    page deleted and Save as... "Shorter": a new document built on the Gateway
     from the original's master (4 pages, a master, its page 1 the
     original's page 2), the original unchanged;
   - Secret.pdf (protected): the password asked, given: opened;
-  - Zebra.jpg, a photo: made a one-page PDF by the Pi, opened under its name;
+  - Zebra.jpg, a photo: made a one-page PDF by the Gateway, opened under its name;
   - a book with a Hebrew name: right to left in the dialog (a shot), opened;
   - the Gateway restarted under EPDF (its session dropped, as its idle close
     does), then folders with Hebrew names (Reports): listed after the session
@@ -80,7 +80,7 @@ def library(work):
     make_pdf(os.path.join(root, "Welcome.pdf"), book(2))
     make_pdf(os.path.join(root, "Manuals", "Atari ST Internals.pdf"), book(6))
     make_pdf(os.path.join(root, "Manuals", HEB + ".pdf"), book(2))     # (a Hebrew name: the last, after Latin)
-    # listed by the Pi, never in its index (not a document): left out of the dialog (2.54 listed it, and
+    # listed by the Gateway, never in its index (not a document): left out of the dialog (2.54 listed it, and
     # choosing it said "Can't make the document: no such document")
     open(os.path.join(root, "Manuals", "notes.txt"), "w").write("not a document\n")
     # folders with Hebrew names (2.54 drew a folder's UTF-8 bytes as they came: two signs a letter), after
@@ -268,7 +268,7 @@ def run(work, machine):
         time.sleep(8)
         r.still()
         r.shot("6-opened")
-        # an edit: the page in view deleted (Del), then Save (^S): the page list to the Pi, the new master
+        # an edit: the page in view deleted (Del), then Save (^S): the page list to the Gateway, the new master
         # built there from the original (5 pages); "library-stored master"
         r.menu(PAGE_X, DELETE_Y)    # Page > Delete page, page 1 in view
         if not wait(r, "EPDF edit delete", 60):
@@ -306,7 +306,7 @@ def run(work, machine):
                     if not os.path.exists(c) or open(c, "rb").read() != open(m, "rb").read():
                         bad.append("the copy in the top isn't the master: %s" % os.listdir(root))
             time.sleep(3)
-            # edited, then Save as... under a new name (decided 2 Dec 2026): a new document built on the Pi
+            # edited, then Save as... under a new name (decided 2 Dec 2026): a new document built on the Gateway
             # from the original's master (SITE EDIT with "L id" lines), never from this copy; the original
             # unchanged
             n_ed = r.console().count("EPDF edit delete")
@@ -364,7 +364,7 @@ def run(work, machine):
                     bad.append("the protected book didn't open with its password")
             else:
                 bad.append("no password asked for Secret.pdf: %s" % [l for l in r.console().splitlines() if "library" in l][-4:])
-        # Zebra.jpg, a photo: made a PDF by the Pi and opened under its name
+        # Zebra.jpg, a photo: made a PDF by the Gateway and opened under its name
         time.sleep(4)
         n_open = r.console().count("EPDF geom")
         r.key("ctrl+o")
@@ -493,7 +493,7 @@ def run(work, machine):
         if "EPDF library-list failed" in r.console() or "EPDF library again" not in r.console():
             bad.append("the dropped session wasn't opened again quietly: %s" %
                        [l for l in r.console().splitlines() if "library" in l][-4:])
-        # the Pi silent (eftpgate held still: its answers stop, connections still taken), as after a 2.55
+        # the Gateway silent (eftpgate held still: its answers stop, connections still taken), as after a 2.55
         # report's fourth document: ^O's listing waits under the busy bee; Esc stops it at once (2.55
         # had no way out for 60 s, then up to 80 more), quietly (no alert: the dialog opens on a drive)
         time.sleep(4)
@@ -506,12 +506,12 @@ def run(work, machine):
             t_esc = time.time()
             r.key("Escape")
             if not wait(r, "EPDF library-list failed", 20, n_fail + 1):
-                bad.append("Esc didn't stop a listing the Pi didn't answer: %s" %
+                bad.append("Esc didn't stop a listing the Gateway didn't answer: %s" %
                            [l for l in r.console().splitlines() if "library" in l][-3:])
             elif not wait(r, "EPDF geom", 20, n_open + 1):
                 bad.append("the dialog didn't open after the stopped listing (an alert?)")
             else:
-                print("  the silent Pi: Esc stopped the listing in %.1f s" % (time.time() - t_esc))
+                print("  the silent Gateway: Esc stopped the listing in %.1f s" % (time.time() - t_esc))
                 time.sleep(2)
                 r.still()
                 r.shot("12-stopped")

@@ -3,7 +3,7 @@
 # Copyright (C) 2026 AERA | Erez Yaary
 """A PDF 2.0 file (ISO 32000-2, its header "%PDF-2.0") is read (3 Dec 2026:
 the reader took only "%PDF-1.", so such a file was "not a PDF file", here
-and on the Pi, where the Library's aerapdf refused to make its copy). The
+and on the Gateway, where the Library's aerapdf refused to make its copy). The
 page is made here from scratch, with the same page under "%PDF-1.7" beside
 it: both must give the same text, and a file with no header at all must
 still be refused. Needs build/pdftext (make test)."""

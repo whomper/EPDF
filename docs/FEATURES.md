@@ -29,14 +29,14 @@ The README's highlights, each in more detail. How to use them is in the user gui
   Optimise for: Faster display, in its own colours), and each page whole in mono, colour or both.
   EPDF opens such a file at once on any Atari and marks its pages **Optimised**. A JPEG photo becomes
   a PDF of its own, turned upright by its EXIF orientation.
-- **The Gateway** (AERA-Gateway on a Raspberry Pi): with Options > Open on the Gateway, a PDF is
+- **The AERA Gateway:** with Options > Open on the Gateway, a PDF is
   converted there while you read it; File > Save Optimised... keeps the converted copy. View >
   Translate shows the text in another language, through the Gateway's translation service.
-- **The Library** (AERA-Gateway on a Raspberry Pi): one copy of each document, kept on the Pi. It is a
+- **The Library** on the AERA Gateway: one copy of each document, kept on the AERA Gateway. It is a
   place in File > Open... and Save as..., beside the drives, with its folders, a search of titles and
   text, and sorting by name or date. A document is fetched made for the Atari that opens it; Save as...
   stores the original, and an edited one's pages go back as a page list. Long names go in through the
-  Pi's network folder.
+  Gateway's network folder.
 - **Hebrew** and other right-to-left text, find, select and copy to the clipboard.
 - **Password-protected PDFs:** EPDF asks for the password and remembers it until it quits, never
   writing it anywhere; RC4 and AES, up to AES-256. The author's restrictions are kept: Copy and Print

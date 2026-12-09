@@ -49,7 +49,7 @@ sleep 1
 "$w/test_pigate" "$port" "$in" "$w/pi.pdf"
 build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
 	"$in" "$w/direct.pdf" > /dev/null
-cmp "$w/pi.pdf" "$w/direct.pdf" && echo "ok   the Pi's PDF is the direct one, byte for byte"
+cmp "$w/pi.pdf" "$w/direct.pdf" && echo "ok   the Gateway's PDF is the direct one, byte for byte"
 # Faster display: 16 pens, the column 600 (test_pigate.c's PENS); a Gateway
 # that has pens= converts with them, as build/econvert does; one without
 # refuses them and is asked again without (the PDF as before)
@@ -58,7 +58,7 @@ if { [ -z "$PDFGATE" ] || grep -q '"pens"' "$PDFGATE/pdfgate.py"; }; then
 	hex=$(python3 -c 'print("".join("%02x%02x%02x" % (i * 17, 255 if i & 1 else 0, 255 - i * 16) for i in range(16)))')
 	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
 		--pens-hex "$hex" --column 600 --aspect 16 "$in" "$w/pdirect.pdf" > /dev/null
-	grep -q /AERAShown "$w/pdirect.pdf" && cmp "$w/pens.pdf" "$w/pdirect.pdf" && echo "ok   pens=: the Pi's PDF is the direct one with --pens-hex"
+	grep -q /AERAShown "$w/pdirect.pdf" && cmp "$w/pens.pdf" "$w/pdirect.pdf" && echo "ok   pens=: the Gateway's PDF is the direct one with --pens-hex"
 	# a screen of 256 colours (EPDF 2.51): colour pages at 8 bits a pixel in
 	# its pens (test_pigate.c's 3-3-2 pens)
 	PENS=256 PAGES=colour "$w/test_pigate" "$port" "$in" "$w/p256.pdf" > /dev/null
@@ -66,14 +66,14 @@ if { [ -z "$PDFGATE" ] || grep -q '"pens"' "$PDFGATE/pdfgate.py"; }; then
 	build/econvert --fonts "$fonts" --pages colour --pictures screen --page-width 640 --picture-width 640 \
 		--pens-hex "$hex" --column 600 --aspect 16 "$in" "$w/p256direct.pdf" > /dev/null
 	if grep -q '/Colour' "$w/p256direct.pdf" && cmp -s "$w/p256.pdf" "$w/p256direct.pdf"; then
-		echo "ok   256 pens: colour pages, the Pi's PDF is the direct one"
+		echo "ok   256 pens: colour pages, the Gateway's PDF is the direct one"
 	else
 		echo "FAIL 256 pens through the Gateway"; exit 1
 	fi
 else
 	cmp "$w/pens.pdf" "$w/direct.pdf" && echo "ok   pens= refused by this pdfgate: asked again without, the PDF as before"
 fi
-# the original's path (EConvert's Gateway mode): the Pi's PDF as it came,
+# the original's path (EConvert's Gateway mode): the Gateway's PDF as it came,
 # then an update whose catalog's /Source has /Path, read so by EPDF's reader
 # and by qpdf
 SOURCE_PATH='C:\DOCS\MY (1).PDF' "$w/test_pigate" "$port" "$in" "$w/path.pdf"
@@ -97,7 +97,7 @@ if command -v qpdf > /dev/null; then
 	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
 		"$w/os.pdf" "$w/osdirect.pdf" > /dev/null
 	if [ -s "$w/pios.pdf" ] && cmp -s "$w/pios.pdf" "$w/osdirect.pdf"; then
-		echo "ok   object streams: the Pi's PDF is the direct one, byte for byte"
+		echo "ok   object streams: the Gateway's PDF is the direct one, byte for byte"
 	else
 		echo "FAIL object streams through the Gateway"
 	fi
@@ -113,7 +113,7 @@ if [ -n "$PDFGATE" ] && grep -q '"keep"' "$PDFGATE/pdfgate.py"; then
 	build/econvert --fonts "$fonts" --pages mono --pictures screen --page-width 640 --picture-width 640 \
 		--keep-original "$in" "$w/kdirect.pdf" > /dev/null
 	if grep -q '/Original' "$w/kdirect.pdf" && cmp -s "$w/keep.pdf" "$w/kdirect.pdf"; then
-		echo "ok   keep=1: the Pi's PDF is the direct one with --keep-original"
+		echo "ok   keep=1: the Gateway's PDF is the direct one with --keep-original"
 	else
 		echo "FAIL keep=1"
 	fi
@@ -132,7 +132,7 @@ if [ -n "$PDFGATE" ] && grep -q '"truecolour"' "$PDFGATE/pdfgate.py"; then
 	build/econvert --fonts "$fonts" --pages colour --pictures screen --page-width 640 --picture-width 640 \
 		--true-colour "$in" "$w/tcdirect.pdf" > /dev/null
 	if grep -aq '/ColorSpace /DeviceRGB /BitsPerComponent 8' "$w/tcdirect.pdf" && cmp -s "$w/tc.pdf" "$w/tcdirect.pdf"; then
-		echo "ok   truecolour=1: RGB colour pages, the Pi's PDF is the direct one with --true-colour"
+		echo "ok   truecolour=1: RGB colour pages, the Gateway's PDF is the direct one with --true-colour"
 	else
 		echo "FAIL truecolour=1"; exit 1
 	fi
@@ -141,7 +141,7 @@ elif cmp -s "$w/tc.pdf" "$w/col.pdf"; then
 else
 	echo "FAIL truecolour=1 refused: not asked again without"; exit 1
 fi
-# a protected PDF (decided 1 Dec 2026; docs/PI-GATEWAY.md): the password
+# a protected PDF (decided 1 Dec 2026; docs/GATEWAY.md): the password
 # in X-PDF-Password, never the query; none or a wrong one 401 "needs a
 # password"; the user's converts (no /Encrypt), and the log names neither
 if command -v qpdf > /dev/null && { [ -z "$PDFGATE" ] || grep -q "X-PDF-Password" "$PDFGATE/pdfgate.py"; }; then
@@ -164,13 +164,13 @@ if command -v qpdf > /dev/null && { [ -z "$PDFGATE" ] || grep -q "X-PDF-Password
 else
 	echo "SKIPPED: a protected PDF (no qpdf, or a pdfgate before X-PDF-Password)"
 fi
-# a JPEG: the Pi takes PDFs only (pdfgate's 415; EConvert sends a photo as
+# a JPEG: the Gateway takes PDFs only (pdfgate's 415; EConvert sends a photo as
 # the one-page PDF it makes)
 printf '\377\330\377\340\000\020JFIF\000' > "$w/photo.jpg"
 "$w/test_pigate" "$port" "$w/photo.jpg" "$w/photo.pdf" | grep -q 'err "pdfgate: not a PDF"' && \
 	echo "ok   a JPEG refused in pdfgate's words"
-! grep -q "$(basename "$in")" "$w/gate.log" && echo "ok   the Pi's log names no file"
-# translate=CODE (docs/PI-GATEWAY.md): pdfgate.py, translateclient.py and
+! grep -q "$(basename "$in")" "$w/gate.log" && echo "ok   the Gateway's log names no file"
+# translate=CODE (docs/GATEWAY.md): pdfgate.py, translateclient.py and
 # translategate.py's stand-in engine from gateway/, with this build's aerapdf
 if [ -n "$PDFGATE" ] && [ -f "$PDFGATE/translateclient.py" ]; then
 	python3 tests/pigate/translate_gate.py "$PDFGATE" "$in"

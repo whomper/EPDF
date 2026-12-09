@@ -840,7 +840,7 @@ static struct edpaths {
 	long lib_ver;				/* ... and the version opened (a store's base) */
 	long lib_id;				/* ... and its id there (an edit under another name: "L id") */
 	int lib_told;				/* "kept as it is" said once */
-	/* a Library document's pages since it was opened (its edits, sent to the Pi as a page
+	/* a Library document's pages since it was opened (its edits, sent to the Gateway as a page
 	   list: LIBRARY.md's SITE EDIT): each page's origin << 24 | its page there (0-based),
 	   origin 0 the master, 1 to 4 the PDFs inserted (lib_ins); NULL while as opened */
 	long *lib_map, lib_npages, *lib_next, lib_nnext;
@@ -855,7 +855,7 @@ static int ed_changed EPDOC;
 /* ---------------------------------------------------------------- the Library
    (decided 1 Dec 2026; docs/LIBRARY.md): the family dialog's place beside
    the drives where the Gateway's address is set (epdflib.ovl, loaded for
-   the dialog); a document opened from it is made for this Atari by the Pi
+   the dialog); a document opened from it is made for this Atari by the Gateway
    and fetched (lib_open), shown under its Library name; Save as... into it
    stores the document (its original, where an optimised copy has one) */
 #define PW_TYPED 128			/* the most typed (askpass: 127) */
@@ -1032,11 +1032,11 @@ static void lib_save(const char *path)
 
 		if (same && !ed_changed)
 			return;		/* (as the Library has it) */
-		if (same && edp->lib_map) {	/* its edits as a page list: the Pi builds the master (LIBRARY.md) */
+		if (same && edp->lib_map) {	/* its edits as a page list: the Gateway builds the master (LIBRARY.md) */
 			if (lib_send_edit(edp->lib_ver, 0))
 				return;
 		} else if (!same && edp->lib_map && edp->lib_id > 0) {
-			/* edited, under another name: a new document built on the Pi from the original's master
+			/* edited, under another name: a new document built on the Gateway from the original's master
 			   ("L id" lines), never from this copy (decided 2 Dec 2026) */
 			if (lib_send_edit(0, edp->lib_id))
 				return;
@@ -1378,7 +1378,7 @@ static const char *ed_own_path(void)
 
 /* a Library document's page map after this edit (taken when the edit has
    been made: ed_ended); an origin no slot is left for: -1, and Save then
-   can't say it to the Pi */
+   can't say it to the Gateway */
 static void lib_map_next(const char *const *srcs, const PSPAGE *pg, long np)
 {
 	long i, *m;
@@ -3027,7 +3027,7 @@ static void key(short kstate, short k)
 		return;
 	}
 	if (lib_busy() && (scan == 0x01 || scan == 0x61) && !cp.on && !find_dir) {
-		lib_stop();		/* Esc or Undo: the Library's opening or storing given up (the Pi keeps nothing half made) */
+		lib_stop();		/* Esc or Undo: the Library's opening or storing given up (the Gateway keeps nothing half made) */
 		log_event("library-stopped", NULL, NULL);
 		return;
 	}
@@ -3319,7 +3319,7 @@ static int gw_turn;			/* the Gateway's exchange and the reading take turns */
 static int lib_turn;			/* and the Library's */
 static int lib_warming;			/* the Library's session opening from the start */
 static int tr_turn;			/* and the translation */
-static int net_turn;			/* the pictures and a transfer with the Pi take turns */
+static int net_turn;			/* the pictures and a transfer with the Gateway take turns */
 #define NET_SLICE_BUSY 10		/* ms of a transfer's turn while the user works */
 #define NET_PACE 10			/* ms between a transfer's turns (BG_PACE's 50 else) */
 
@@ -3692,7 +3692,7 @@ int main(void)
 			      tr_busy() || ljob_on || prjob_on() || edjob_on() || lib_busy() || lib_warming;
 		/* a document behind with reading left (several documents) */
 		EPDOC_T *behind = winset_count(&wins) > 1 ? epdoc_next_with_work(last_behind, epdoc_current()) : NULL;
-		int net_job = gw_busy() || lib_busy();	/* a transfer with the Pi under way */
+		int net_job = gw_busy() || lib_busy();	/* a transfer with the Gateway under way */
 
 		if (!pending)
 			epovl_idle();	/* (epdfedit.ovl given back once its job is over) */
@@ -3726,7 +3726,7 @@ int main(void)
 			   4 Dec 2026, and the file dialog came before it) */
 			if (lib_warming && t > BG_PACE)
 				t = BG_PACE;
-			/* a transfer to or from the Pi: the next turn soon, not after
+			/* a transfer to or from the Gateway: the next turn soon, not after
 			   the 50 ms pace (a 40 ms slice and a 50 ms rest had the line
 			   still more than half the time: the network driver's buffers
 			   full while EPDF rested, 8 Dec 2026) */

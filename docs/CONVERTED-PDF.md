@@ -59,7 +59,7 @@ A drawing (a chart, a diagram, a map) is one picture. Its labels are in the pict
 
 ### The translation (decided 8 Nov 2026)
 
-When the Atari asked the Gateway for a translation (PI-GATEWAY.md's `translate`), each page keeps its
+When the Atari asked the Gateway for a translation (GATEWAY.md's `translate`), each page keeps its
 `/Text` as it is and carries its translation beside it, so EPDF shows either without converting again:
 
 - the same character set and line rules as `/Text`, in the language of `/To`;
@@ -90,7 +90,7 @@ wide, the height in proportion.
 ### Faster display (EPDF 2.41; decided 17 Nov 2026)
 
 With Faster display (EConvert's Settings, the default; the Gateway when EPDF or EConvert asks it with
-its screen's pens: PI-GATEWAY.md's `pens`), a picture in colour or grey also has a copy for one screen: `/AERAShown` in its dictionary refers
+its screen's pens: GATEWAY.md's `pens`), a picture in colour or grey also has a copy for one screen: `/AERAShown` in its dictionary refers
 to an image XObject the size EPDF's text view shows the picture at on that screen (its width in points up
 to EPDF's text column in a window the size of the desktop, its height by the screen's pixel shape: a
 point a pixel on a square-pixel screen), dithered once in that screen's pens. The copy is

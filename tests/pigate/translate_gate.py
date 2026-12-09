@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
-"""pdfgate's translate=CODE (docs/PI-GATEWAY.md, "translate"), EPDF's
+"""pdfgate's translate=CODE (docs/GATEWAY.md, "translate"), EPDF's
 protocol tested by EPDF (guidelines 1.2): pdfgate.py and translateclient.py
 from the read-only gateway/ copy, translategate.py's stand-in engine on a
 local socket of this test's, and this build's aerapdf (build/econvert).
@@ -145,7 +145,7 @@ def main(argv):
                             os.path.join(gw, "translateclient.py"), src, direct],
                            env=env, capture_output=True, text=True)
         same = r.returncode == 0 and open(direct, "rb").read() == body
-        check("translate=de: the Pi's PDF is econvert --translate's, byte for byte", same,
+        check("translate=de: the Gateway's PDF is econvert --translate's, byte for byte", same,
               "econvert %d %s" % (r.returncode, r.stderr.strip()[-120:]))
 
         st, head, body = post(port, "?translate=en", pdf)

@@ -3,7 +3,7 @@
 # Copyright (C) 2026 AERA | Erez Yaary
 """The Library end to end on the build machine: common's client (src/repo.c,
 through its tests/repo/repotest) against eftpgate's --library itself, from
-gateway/ (AERA-Gateway's), making its variants with EPDF's own tools as the Pi
+gateway/ (AERA-Gateway's), making its variants with EPDF's own tools as the Gateway
 does (build/econvert as aerapdf, build/pdftext, build/pdfedit). Books made
 here (tests/hatari/pdfgen.py), one of them protected (qpdf).
 
@@ -17,7 +17,7 @@ here (tests/hatari/pdfgen.py), one of them protected (qpdf).
   - a new book stored, then stored again on an old version (REPO_CHANGED)
     and under a taken name (REPO_THERE);
   - an edit: a page deleted and a local PDF's pages inserted; the master
-    the Pi builds has the pages in that order;
+    the Gateway builds has the pages in that order;
   - the password and its Base64 nowhere in the connection log;
   - a Greek book made in the variant with translate=he (decided 7 Dec 2026:
     the Library translates as Open on the Gateway does): each page's
@@ -97,7 +97,7 @@ def main():
         subprocess.run(["qpdf", "--encrypt", "--user-password=" + PASSWORD, "--owner-password=o", "--bits=256", "--",
                         os.path.join(w, "plain.pdf"), os.path.join(root, "Manuals", "Secret.pdf")], check=True)
     # a photo (decided 3 Dec 2026: a JPEG opens from the Library; AERA-Gateway 1.71's AERA.kind=picture),
-    # stored on its side with EXIF orientation 6: the Pi's one-page PDF shows it upright
+    # stored on its side with EXIF orientation 6: the Gateway's one-page PDF shows it upright
     sys.path.insert(0, HERE)
     import jpg2pdf
     im = jpg2pdf.upright(240, 160)
@@ -105,7 +105,7 @@ def main():
                                         exif=jpg2pdf.exif_with(6))
     import rtlorder
     rtlorder.make(os.path.join(root, "Greek.pdf"), [(GREEK, [(GREEK, 72)])])
-    # (the Pi takes a file once it has held still 5 s: these were made long ago)
+    # (the Gateway takes a file once it has held still 5 s: these were made long ago)
     for d, _, fs in os.walk(root):
         for n in fs:
             os.utime(os.path.join(d, n), (time.time() - 600, time.time() - 600))
@@ -204,7 +204,7 @@ def main():
         if pages_of(m) == 7:
             check(pdftext(m, 3) == pdftext(ins, 1) and pdftext(m, 5) == pdftext(os.path.join(w, "new.pdf"), 1) or
                   pdftext(m, 3) == pdftext(ins, 1), "the inserted PDF's first page is the master's third")
-        # an edit under a new name (decided 2 Dec 2026): built on the Pi from the original's master ("L id"
+        # an edit under a new name (decided 2 Dec 2026): built on the Gateway from the original's master ("L id"
         # lines), the original unchanged
         lst2 = os.path.join(w, "list2.txt")
         aid = ast[0].split("|")[2] if ast else "0"
@@ -254,7 +254,7 @@ def main():
             check(s2 and not s2[0].startswith("store 1 "), "a PDF stored over the photo: refused (%s)" % s2[:1])
             check(open(os.path.join(root, "Manuals", "Photo.jpg"), "rb").read()[:3] == b"\xff\xd8\xff",
                   "... the photo as it was")
-        # translated on the Pi (translate=CODE): the copy's pages carry /Translation; the plain variant none
+        # translated on the Gateway (translate=CODE): the copy's pages carry /Translation; the plain variant none
         v = "variant pages=mono&pictures=screen&page_width=640&picture_width=640"
         out = run(v + "&translate=he\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek-he.pdf") +
                   v + "\nfetch\t/Greek.pdf\t0\ncopy %s\n" % os.path.join(w, "greek.pdf"))

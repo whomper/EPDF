@@ -227,8 +227,8 @@ it is off. EConvert has the same, in its Options menu, writing `ECONVERT.LOG`.
 
 ## The Gateway
 
-The Gateway (AERA-Gateway, on a Raspberry Pi at home) can convert PDFs for EPDF much faster than
-an Atari can, and for every Atari, an ST included. On the Raspberry Pi, `sudo aera-gateway install
+The AERA Gateway, on your home network, can convert PDFs for EPDF much faster than
+an Atari can, and for every Atari, an ST included. On the AERA Gateway, `sudo aera-gateway install
 pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-Net.
 
 - **Options > Settings...** (^,), **Gateway**: the Gateway's address and port (8380; see
@@ -262,7 +262,7 @@ the GDOS's default printer prints every page.
 ## Translating
 
 EPDF translates the text view through the Gateway's translation service (translategate, on the
-Raspberry Pi with AERA-Gateway: `sudo aera-gateway install translate`).
+AERA Gateway: `sudo aera-gateway install translate`).
 
 - **Options > Settings...** (^,), **General**: **Translate into**, the language, and
   **Languages...**, the Gateway's languages (see [Settings](#settings)).

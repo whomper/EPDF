@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
 """A stand-in for the Gateway's PDF service, for EPDF's own tests: EPDF's
-protocol (docs/PI-GATEWAY.md) answered on this computer with this build's
+protocol (docs/GATEWAY.md) answered on this computer with this build's
 converter, build/econvert. No AERA program but EPDF's own is used (decided
 8 Nov 2026, guidelines 1.2: an app tests itself alone); AERA-Gateway's
 pdfgate is tested in its own repository.
@@ -107,7 +107,7 @@ class Gate(http.server.BaseHTTPRequestHandler):
             return self.refuse(413, "the PDF is too big")
         with tempfile.TemporaryDirectory() as work:
             # the PDF under its own name (the result's AERA entry names it),
-            # the result in a folder of its own (docs/PI-GATEWAY.md's name)
+            # the result in a folder of its own (docs/GATEWAY.md's name)
             os.makedirs(os.path.join(work, "in"))
             os.makedirs(os.path.join(work, "out"))
             src, dst = os.path.join(work, "in", name), os.path.join(work, "out", name)
@@ -122,7 +122,7 @@ class Gate(http.server.BaseHTTPRequestHandler):
             with open(src, "rb") as f:
                 if not f.read(1024).lstrip(b"\x00\t\n\r ").startswith(b"%PDF-"):
                     return self.refuse(415, "not a PDF", size)
-            # a protected PDF's password (docs/PI-GATEWAY.md): X-PDF-Password,
+            # a protected PDF's password (docs/GATEWAY.md): X-PDF-Password,
             # Base64 of its UTF-8, to aerapdf through a pipe, never argv
             pw = bytearray(base64.b64decode(self.headers["X-PDF-Password"])) if "X-PDF-Password" in self.headers \
                 else None

@@ -11,7 +11,7 @@
  *
  *     pdftext --index FILE.pdf
  *
- * the whole document's text for the Library's index on the Pi (docs/
+ * the whole document's text for the Library's index on the Gateway (docs/
  * LIBRARY.md), in one run: a first line "pages N kind K title T" (K master,
  * master-pages or optimised; T the /Info /Title, maybe empty, to the end of
  * the line), then each page's text after a form feed, in UTF-8, pictures

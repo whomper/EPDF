@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 AERA | Erez Yaary
-# Bring gateway/ up to date with the AERA gateways for the Raspberry Pi
+# Bring gateway/ up to date with AERA-Gateway's services
 # (github.com/whomper/AERA-Gateway, branch gateway: its gateway/ folder),
 # pdfgate.py among them, for EPDF's tests (make pi-test, tests/hatari/
 # gateway.py). Change them there, never here (EPDF decides pdfgate's

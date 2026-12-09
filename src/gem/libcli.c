@@ -65,9 +65,9 @@ static char q_file[4][200];
 static int q_nfiles;
 static int q_pw_on;
 static long w_done, w_of;
-static int w_phase;			/* 1 the Pi makes it, 2 it comes, 3 it goes */
+static int w_phase;			/* 1 the Gateway makes it, 2 it comes, 3 it goes */
 
-/* how the Pi makes the documents for this Atari (Settings' Optimisation) */
+/* how the Gateway makes the documents for this Atari (Settings' Optimisation) */
 static int c_pages, c_photos, c_optimise = 1, c_previews, c_keep, c_thumbs;
 static int save_optimised;
 static char save_title[FP_LONG];
@@ -109,7 +109,7 @@ static void measure(void)
 
 /* the options pdfgate's query would carry, each its own line, a long value
    (pens) given again in pieces under 480 characters (LIBRARY.md); the
-   options the Library has; translate while View > Translate is on (the Pi
+   options the Library has; translate while View > Translate is on (the Gateway
    translates each page with the copy, as pdfgate's translate=: AERA-Gateway
    1.81; an older Library refuses it and EPDF translates the copy itself) */
 static char vline[16][500];
@@ -170,7 +170,7 @@ static int variant_lines(char *buf, int n, const char **line, int most)
 				break;
 		if (i == (int)(sizeof ok / sizeof ok[0]))
 			continue;
-		/* a value of more than 470: "pens=PART" lines, joined by the Pi */
+		/* a value of more than 470: "pens=PART" lines, joined by the Gateway */
 		{
 			int nl = (int)(eq - p), at = 0, vl = (int)strlen(eq + 1);
 			do {
@@ -214,7 +214,7 @@ static void ent(const REPO_ENT *e, void *u)
 	DT t;
 	unsigned short date = 0, time = 0;
 	(void)u;
-	if (!e->dir && e->id <= 0)	/* (listed by the Pi but not in its index: a file copied in moments ago, or
+	if (!e->dir && e->id <= 0)	/* (listed by the Gateway but not in its index: a file copied in moments ago, or
 					   one it doesn't take; opening it would only say "no such document") */
 		return;
 	if (e->mtime != CT_NONE) {
@@ -238,7 +238,7 @@ static void hit(const REPO_HIT *h, void *u)
 
 static void work(long done, long of)
 {
-	w_phase = ftp_progress ? 2 : 1;	/* (the bytes while RETR runs, else the Pi's pages) */
+	w_phase = ftp_progress ? 2 : 1;	/* (the bytes while RETR runs, else the Gateway's pages) */
 	w_done = done;
 	w_of = of;
 }
@@ -272,7 +272,7 @@ static void lib_path(const char *in, char *out, int n, int atari_last)
 /* the session's opening waits at most this for each of the Gateway's
    replies (its TCP connect: net_tos's 20 s); a reply that never came held
    the Library away for a minute (4 Dec 2026). The session's own commands
-   keep ftp_timeout's 60 s: a page made on the Pi takes its time */
+   keep ftp_timeout's 60 s: a page made on the Gateway takes its time */
 #define LIB_REPLY_S 10
 
 static int connect(char *vb, int nvb, const char **lines)
@@ -339,7 +339,7 @@ static void job(void)
 			w_phase = 1;
 			q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
 			if (q_rc == 0 && v_tr[0] && !q_pw_on && !conn_stop && ftp_alive(rp->f)) {
-				/* not made translated (the Pi's translator away, the pair not installed):
+				/* not made translated (the Gateway's translator away, the pair not installed):
 				   made as it is, EPDF translating it itself; the next fetch asks again */
 				log_event("library", "untranslated", rp->err);
 				tr_skip = 1;
@@ -431,7 +431,7 @@ static int begin(int what)
 }
 
 /* a request run to its end, the dialog waiting under the busy bee; Esc or
-   Undo stops it (common's busy.c, the guidelines' 7.1): a Pi that stopped
+   Undo stops it (common's busy.c, the guidelines' 7.1): a Gateway that stopped
    answering held the dialog for 60 s, then up to 80 more for the session
    opened again, with no way out but a reset (4 Dec 2026) */
 static int run(int what)

@@ -2,7 +2,7 @@
  * Copyright (C) 2026 AERA | Erez Yaary */
 /*
  * pgshare.c - the Gateway's progress by time (src/pgshare.c) on made-up
- * exchanges: an Atari sending at a few KB a second, a Pi converting in
+ * exchanges: an Atari sending at a few KB a second, a Gateway converting in
  * seconds. Read every 100 ms, the share must never go back, never jump by
  * more than 10 points at once, and follow the time: within 15 points of
  * the time's own share once a twentieth of it has gone, 30 for a first
@@ -22,13 +22,13 @@ typedef struct {
 	long size, out;		/* bytes */
 	long send_bps, recv_bps;
 	long queue_ms, work_ms;	/* waiting its turn, converting */
-	int says;		/* the Pi's 102s while it converts (every 0.5 s) */
+	int says;		/* the Gateway's 102s while it converts (every 0.5 s) */
 } CASE;
 
 static int fails;
 
 /* the exchange in steps of 100 ms, as the program's turns read the bar:
-   pigate's calls when a piece has gone or come or the Pi has spoken,
+   pigate's calls when a piece has gone or come or the Gateway has spoken,
    pgs_now between them */
 static void run(const CASE *c, int second)
 {
@@ -60,7 +60,7 @@ static void run(const CASE *c, int second)
 			long w = e < work_from ? 0 : (e - work_from) * 1000 / c->work_ms;
 
 			ph = PG_WORK;
-			/* the Pi's 102s: every 5 s while it waits its turn, every 0.5 s while it works */
+			/* the Gateway's 102s: every 5 s while it waits its turn, every 0.5 s while it works */
 			if (c->says && (e < work_from ? (e - send_end) / 5000 > said / 5000 && (said = e - send_end, 1) :
 					 (e - work_from) / 500 > said / 500 && (said = e - work_from, 1)) && e - send_end >= 500)
 				sh = pgs_share(&s, PG_WORK, w, 1000, now);
@@ -118,9 +118,9 @@ static void run(const CASE *c, int second)
 int main(void)
 {
 	static const CASE cases[] = {
-		{ "a 300 KB PDF, 4 KB/s, Pi 3 s", 300000, 80000, 4000, 6000, 0, 3000, 1 },
-		{ "a 1.2 MB PDF, 20 KB/s, Pi 8 s", 1200000, 400000, 20000, 25000, 0, 8000, 1 },
-		{ "a 60 KB PDF, the Pi says nothing", 60000, 30000, 5000, 5000, 0, 400, 0 },
+		{ "a 300 KB PDF, 4 KB/s, Gateway 3 s", 300000, 80000, 4000, 6000, 0, 3000, 1 },
+		{ "a 1.2 MB PDF, 20 KB/s, Gateway 8 s", 1200000, 400000, 20000, 25000, 0, 8000, 1 },
+		{ "a 60 KB PDF, the Gateway says nothing", 60000, 30000, 5000, 5000, 0, 400, 0 },
 		{ "a 500 KB PDF, 10 s in the queue", 500000, 150000, 8000, 8000, 10000, 4000, 1 },
 		{ "a 200 KB PDF, the result as big", 200000, 200000, 6000, 6000, 0, 2000, 1 },
 	};

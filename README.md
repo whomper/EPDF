@@ -2,48 +2,58 @@
 
 <img src="docs/icon16.png" width="96" align="right" alt="EPDF icon: a red book with PDF on its cover">
 
-A PDF viewer for the Atari ST, STE, TT, Falcon and FireBee, written in C for GEM: the text of a
-document on every machine, and its pages as they were made on the TT and the Falcon. EConvert, which
-comes with it, prepares PDFs so that EPDF opens them fast.
-
-<img src="docs/screenshot.png" width="640" alt="EPDF's window on a Falcon: a book's first page as reflowed text">
-
-<img src="docs/econvert.png" width="532" alt="EConvert's window converting two PDFs">
+Read today's PDFs on your Atari: manuals, books, magazines and scans, on anything from a 1 MB ST to a
+Falcon, a TT, a CT60/CT63, a V4SA or a FireBee, in a GEM window that feels at home. With an AERA
+Gateway, EPDF also opens Word files, translates pages into your language and keeps all your documents
+in one place.
 
 **Highlights**
 
-- **Every page's text on any Atari, down to a 1 MB ST**, wrapped to the window, pictures in place;
-  several documents at once, password-protected ones too.
-- **Fast on the stock machines, and Atari through and through:** iconify, drag and drop, AV, help.
-- **The pages as printed on a TT or Falcon**, in 16 or 256 colours, a 200 % zoom and a page strip.
-- **JPEG 2000 and JBIG2 scans**, such as archive.org's books.
-- **Printing and page editing:** print through NVDI or another GDOS; insert a PDF, delete pages, save.
-- **The Library** on a Raspberry Pi: your PDFs in one place, opened and saved from the file dialog.
-- **EConvert:** PDFs, whole folders or a JPEG photo made into PDFs ready for the Atari.
-- **The Gateway** on a Raspberry Pi: a PDF converted while you read it, or translated.
-- **Hebrew** and other right-to-left text; find, select and copy.
-- **The FireBee** in a package of its own.
+- **Any PDF on any Atari, even a 1 MB ST:** the text flows to fit your window, with the pictures in
+  place and the 400-page book still scrolling as you read.
+- **The pages exactly as printed on a Falcon, TT, CT60/CT63, V4SA or FireBee:** fonts, drawings and
+  photos in 16, 256 or true colour, a 200 % zoom you drag with the mouse, and a strip of page
+  previews down the side.
+- **archive.org's scanned books:** their JPEG 2000 and JBIG2 pictures decoded on the Atari itself,
+  with JPEG photos made on the Falcon's DSP.
+- **Optimised PDFs, open at once:** a PDF prepared once, by EConvert or the AERA Gateway, for your
+  screen: its text already flowed, its pictures and whole pages in your screen's colours. It opens
+  at once on any Atari, marked with a green **Optimised** badge, and stays a PDF every other
+  computer reads.
+- **Word documents too:** File > Open takes a `.doc` or `.docx`, which the AERA Gateway makes into a
+  PDF.
+- **A page in your language:** View > Translate shows a Greek, German or French page in English or
+  Hebrew, as you scroll.
+- **Your Library on the AERA Gateway:** every document kept once, opened and saved from the file
+  dialog, and found by any word on any page.
+- **EConvert, the converter:** takes PDFs, whole folders or a JPEG photo and writes Optimised PDFs,
+  on your Atari or through the AERA Gateway, with a bar for each file and the batch, and Stop.
+- **The everyday tools:** print through NVDI, insert and delete pages, open password-protected
+  PDFs, search, copy, Hebrew, and several documents at once.
 
-What each does, in more detail: [docs/FEATURES.md](docs/FEATURES.md).
+<img src="docs/screenshot.png" width="640" alt="EPDF's window on a Falcon: a book's first page as reflowed text">
 
 ## Getting started
 
 Take the latest release from the [Releases page](https://github.com/whomper/EPDF/releases):
-`epdf-x.y.zip` for an ST, STE, TT or Falcon, `epdf-x.y-firebee.zip` for a FireBee. Copy `EPDF.PRG`
-and its `.OVL` files into a folder of their own, such as `C:\EPDF\`, and the guide (`EPDF.HYP`,
-`EPDF.REF`) into `C:\GUIDES\`. Each file, the icons and EConvert: [docs/INSTALL.md](docs/INSTALL.md).
+`epdf-x.y.zip` for an ST, STE, TT, Falcon, CT60/CT63 or V4SA, `epdf-x.y-firebee.zip` for a FireBee.
+Copy `EPDF.PRG` and its `.OVL` files into a folder of their own, such as `C:\EPDF\`, and the guide
+(`EPDF.HYP`, `EPDF.REF`) into `C:\GUIDES\`. For Word files, translation and the Library, set your
+AERA Gateway's address in **Options > Settings...**. Each file, the icons and EConvert:
+[docs/INSTALL.md](docs/INSTALL.md). What each feature does: [docs/FEATURES.md](docs/FEATURES.md).
 
-**Needs:** any ST, STE, TT, Falcon or FireBee with 1 MB or more; TOS 1.04 or newer, EmuTOS, MagiC or
-MiNT, with or without NVDI; a screen 640 pixels wide or more. The pages as printed and EConvert need a
-TT or Falcon.
+**Needs:** any ST, STE, TT or Falcon with 1 MB or more, a CT60/CT63, a V4SA or a FireBee; TOS 1.04 or
+newer, EmuTOS, MagiC or MiNT, with or without NVDI; a screen 640 pixels wide or more. The pages as
+printed and EConvert on the Atari itself need a TT, Falcon, CT60/CT63, V4SA or FireBee; Word files,
+translation and the Library need an AERA Gateway.
 
-## How it reaches the servers
+## How it reaches the Gateway
 
 EPDF and EConvert work on files. Only the Gateway's work uses the network: through STinG, MiNTnet
-or MagiC-Net, a PDF goes to AERA-Gateway on a Raspberry Pi at home and the converted PDF comes back;
-View > Translate uses its translation service the same way. Its address is set in **Options >
-Settings...**, nothing is sent while both are off, and it is plain HTTP on the home network
-([docs/PI-GATEWAY.md](docs/PI-GATEWAY.md)).
+or MagiC-Net, a PDF or Word file goes to the AERA Gateway on your home network and the Optimised PDF
+comes back; View > Translate and the Library reach it the same way. Its address is set in **Options >
+Settings...**; nothing is sent while it is off, and it is plain HTTP and FTP on the home network
+([docs/GATEWAY.md](docs/GATEWAY.md)).
 
 ## Building
 
@@ -64,9 +74,8 @@ AERA-Atari, never changed here). The whole tree: [docs/BUILDING.md](docs/BUILDIN
 
 ## Tests
 
-`make test` runs the host unit tests and checks the Atari programs; the Hatari rigs in
-`tests/hatari/` start the family's machines and test EPDF on them (`make gui-test`,
-`make speed-test`, `make files-test` and others): [docs/BUILDING.md](docs/BUILDING.md#tests).
+`make test` runs the host unit tests and checks the Atari programs; the Hatari and ARAnyM rigs start
+the family's machines and test EPDF on them: [docs/BUILDING.md](docs/BUILDING.md#tests).
 
 ## Licence
 
@@ -88,4 +97,4 @@ It includes, under their own licences (compatible with the GPL), as `NOTICES.TXT
 
 ---
 
-Part of **AERA** for Atari: [ECal](https://github.com/whomper/ECal) · [EContact](https://github.com/whomper/EContact) · [EMail](https://github.com/whomper/EMail) · [EFTP](https://github.com/whomper/EFTP) · [EHypView](https://github.com/whomper/EHypView) · [ClaudeST](https://github.com/whomper/ClaudeST) · [EWeb](https://github.com/whomper/EWeb) · [EUpdate](https://github.com/whomper/EUpdate) · [EPDF](https://github.com/whomper/EPDF) · 8-bit: [EDOS](https://github.com/whomper/EDOS) · [EFTP_XL](https://github.com/whomper/EFTP_XL) · Pi: [AERA-Gateway](https://github.com/whomper/AERA-Gateway)
+Part of **AERA** for Atari: [ECal](https://github.com/whomper/ECal) · [EContact](https://github.com/whomper/EContact) · [EMail](https://github.com/whomper/EMail) · [EFTP](https://github.com/whomper/EFTP) · [EHypView](https://github.com/whomper/EHypView) · [ClaudeST](https://github.com/whomper/ClaudeST) · [EWeb](https://github.com/whomper/EWeb) · [EUpdate](https://github.com/whomper/EUpdate) · [EPDF](https://github.com/whomper/EPDF) · [EBackup](https://github.com/whomper/EBackup) · [EPlay](https://github.com/whomper/EPlay) · [EVideo](https://github.com/whomper/EVideo) · 8-bit: [EDOS](https://github.com/whomper/EDOS) · [EFTP_XL](https://github.com/whomper/EFTP_XL) · Gateway: [AERA-Gateway](https://github.com/whomper/AERA-Gateway)
