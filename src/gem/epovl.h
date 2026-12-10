@@ -12,6 +12,11 @@
  *                 (prjob.c, common's print.c)
  *   epdflib.ovl   the Library (libcli.c, common's repo.c and ftp.c; decided
  *                 1 Dec 2026), into TT RAM where the machine has it
+ *   epdfpic.ovl   the JPX and JBIG2 decoders (jpx.c, jbig2.c, mq.c, jb2t0.S:
+ *                 40 KB a 1 MB ST had resident for pictures few PDFs carry;
+ *                 10 Dec 2026), loaded quietly on the picture stack the
+ *                 first time such a picture comes and given back when none
+ *                 is being decoded
  *
  * Each overlay's text starts with its head (ovhead.c): a magic, EP_OVL_ABI
  * and the addresses of its entry points, in the order of the lists below.
@@ -34,10 +39,13 @@
 #include "libcli.h"
 #include "libview.h"
 #include "conv/picpdf.h"
+#include "jpx.h"
+#include "jbig2.h"
 
 #define EPOVL_NET_MAGIC 0x45504E31UL	/* "EPN1" */
 #define EPOVL_EDIT_MAGIC 0x45504531UL	/* "EPE1" */
 #define EPOVL_LIB_MAGIC 0x45504C31UL	/* "EPL1" */
+#define EPOVL_PIC_MAGIC 0x45505031UL	/* "EPP1" */
 
 /* X(name, the type it returns, its parameters) */
 #define EPOVL_NET_LIST(X) \
@@ -119,6 +127,15 @@
 	X(libview_stored, void, (int)) \
 	X(libview_turn, int, (void))
 
+#define EPOVL_PIC_LIST(X) \
+	X(jb2_close, void, (JB2 *)) \
+	X(jb2_error, int, (const JB2 *)) \
+	X(jb2_open, JB2 *, (const uint8_t *, long, const uint8_t *, long, int (*)(void), int *)) \
+	X(jb2_row, int, (JB2 *, uint8_t *)) \
+	X(jb2_size, void, (const JB2 *, int *, int *)) \
+	X(jpx_decode, int, (const uint8_t *, long, int, JPX_ROW, void *, int (*)(void), int *, int *, int *)) \
+	X(jpx_info, int, (const uint8_t *, long, int, int *, int *, int *, int *))
+
 #define EPOVL_MEMBER(name, ret, args) ret (*name) args;
 typedef struct {
 	unsigned long magic, abi;
@@ -133,7 +150,16 @@ typedef struct {
 	EPOVL_LIB_LIST(EPOVL_MEMBER)
 } EPOVL_LIB;
 
-enum { EPOVL_NET_ID, EPOVL_EDIT_ID, EPOVL_LIB_ID, EPOVL_N };
+typedef struct {
+	unsigned long magic, abi;
+	EPOVL_PIC_LIST(EPOVL_MEMBER)
+	/* the decoders' progress hooks, set by pdfimg.c in EPDF.PRG (epovl.c's)
+	   and copied into the overlay's before each call */
+	void (**jpx_progress)(long, long);
+	void (**jb2_progress)(long, long);
+} EPOVL_PIC;
+
+enum { EPOVL_NET_ID, EPOVL_EDIT_ID, EPOVL_LIB_ID, EPOVL_PIC_ID, EPOVL_N };
 
 /* (epovl.c) where the overlays are: the program's folder */
 void epovl_at(const char *dir);

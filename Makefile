@@ -191,17 +191,17 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	@# (no memory access at An+An*k: GCC 13 made one for a 68030 in EWeb's
 	@# QuickJS, a bus error; common's basereg.py, the family's check, 6 Dec 2026)
 	@set -- ; for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf \
-	  build/m68000/epdflib.elf build/m68000/launch.elf build/m68000/apterm.elf; do [ -f $$f ] && set -- "$$@" $$f:68000; done; \
+	  build/m68000/epdflib.elf build/m68000/epdfpic.elf build/m68000/launch.elf build/m68000/apterm.elf; do [ -f $$f ] && set -- "$$@" $$f:68000; done; \
 	for f in build/m68030/econvert.elf build/m68030/convtest.elf build/m68030ovl/render.elf; do \
 	  [ -f $$f ] && set -- "$$@" $$f:68030; done; \
 	for f in build/cf/m68000/epdf.elf build/cfnet/m68000/epdfnet.elf build/cfedit/m68000/epdfedit.elf \
-	  build/cflib/m68000/epdflib.elf build/cfec/m68030/econvert.elf build/cfovl/m68030ovl/render.elf; do \
+	  build/cflib/m68000/epdflib.elf build/cfpic/m68000/epdfpic.elf build/cfec/m68030/econvert.elf build/cfovl/m68030ovl/render.elf; do \
 	  [ -f $$f ] && set -- "$$@" $$f:cfv4e; done; \
 	[ $$# = 0 ] || python3 common/tools/basereg.py "$$@"
 	@# (EPDF.PRG and its overlays run on a 68000: no 68020 instruction in them,
 	@# as libgcc's division had, its bsr.l, and its 64-bit product __muldi3,
 	@# its muls.l; src/gem/epovl.h)
-	@for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf build/m68000/epdflib.elf; do [ -f $$f ] || continue; \
+	@for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf build/m68000/epdflib.elf build/m68000/epdfpic.elf; do [ -f $$f ] || continue; \
 	  python3 common/tools/oddaccess.py $$f || exit 1; tools/nofpu.sh $$f || exit 1; \
 	  n=$$(m68k-linux-gnu-objdump -d $$f | awk -F'\t' '{ print $$3 }' | \
 	       grep -cE '^(bsrl|bral|b[a-z][a-z]l|extbl|mul[su]l|div[su]l|rtd|chk2|cas|bf[a-z]+)\b' || true); \
@@ -614,7 +614,7 @@ binary/MEAS30F.PRG: build/m68030/measure.elf | binary
 	PRGFLAGS=7 python3 common/tools/elf2tos.py $< $@
 binary/FTTEST30F.PRG: build/m68030/fttest.elf | binary
 	PRGFLAGS=7 python3 common/tools/elf2tos.py $< $@
-atari: binary/EPDF.PRG binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/LAUNCH.PRG binary/ECONVERT.PRG binary/render.ovl binary/fb/EPDF.PRG binary/fb/ECONVERT.PRG binary/fb/render.ovl binary/fb/epdfnet.ovl binary/fb/epdfedit.ovl binary/fb/epdflib.ovl
+atari: binary/EPDF.PRG binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/epdfpic.ovl binary/LAUNCH.PRG binary/ECONVERT.PRG binary/render.ovl binary/fb/EPDF.PRG binary/fb/ECONVERT.PRG binary/fb/render.ovl binary/fb/epdfnet.ovl binary/fb/epdfedit.ovl binary/fb/epdflib.ovl binary/fb/epdfpic.ovl
 measure-atari: binary/MEASURE.PRG binary/MEAS30.PRG binary/MEAS30F.PRG
 fttest: binary/FTTEST.PRG binary/FTTEST30.PRG
 
@@ -863,8 +863,8 @@ build/m68000/coro.o: src/gem/coro.S | build/m68000
 build/m68000/crash_s.o: common/atari/crash.S | build/m68000
 	$(XCC) $(XCPU) -c -o $@ $<
 binary/EPDF.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
-EPDF_OBJS = $(filter-out $(EP_NET_OBJ) $(EP_EDIT_OBJ) $(EP_LIB_OBJ),$(call JB2ASM,$(GEM_OBJ)) build/m68000/inflate_fast.o $(addprefix build/m68000/,$(patsubst %.c,%.o,$(RT_C))) $(addprefix build/m68000/,$(patsubst %.c,%.o,$(PDF_SRC) src/pdfio_tos.c $(COMMON_SRC))) $(addprefix build/m68000/,$(patsubst %.c,%.o,$(BSSL_SRC)))) \
-            build/m68000/gen/epnet_imports.o build/m68000/gen/epedit_imports.o build/m68000/gen/eplib_imports.o
+EPDF_OBJS = $(filter-out $(EP_NET_OBJ) $(EP_EDIT_OBJ) $(EP_LIB_OBJ) $(EP_PIC_OBJ),$(call JB2ASM,$(GEM_OBJ)) build/m68000/inflate_fast.o $(addprefix build/m68000/,$(patsubst %.c,%.o,$(RT_C))) $(addprefix build/m68000/,$(patsubst %.c,%.o,$(PDF_SRC) src/pdfio_tos.c $(COMMON_SRC))) $(addprefix build/m68000/,$(patsubst %.c,%.o,$(BSSL_SRC)))) \
+            build/m68000/gen/epnet_imports.o build/m68000/gen/epedit_imports.o build/m68000/gen/eplib_imports.o build/m68000/gen/eppic_imports.o
 
 # ---------------------------------------------------------------- the cold code's overlays
 # (decided 1 Dec 2026; src/gem/epovl.h): epdfnet.ovl (the Gateway, translation,
@@ -885,15 +885,18 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 # too, as in epdfnet.ovl: the variant is the Gateway's options
 EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o \
              common/ui/busy.o src/gem/libview.o common/ui/listview.o)
+# epdfpic.ovl (10 Dec 2026): the JPX and JBIG2 decoders, 40 KB a 1 MB ST had resident for pictures few PDFs
+# carry; pdfimg.c calls them through epovl.c, which loads it quietly on the picture stack
+EP_PIC_OBJ = $(addprefix build/m68000/,src/jpx.o src/jbig2.o src/jb2t0.o src/mq.o)
 EP_OVL_ABI := $(shell cat VERSION $(sort $(HDRS)) | cksum | cut -d' ' -f1)UL
 EP_OVL_CPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68000/src/gem/epovl.o: XFLAGS += -DEP_OVL_ABI=$(EP_OVL_ABI)
 # (its EP_OVL_ABI is VERSION's too: made again with the overlays' heads when
 # VERSION changes, or EPDF.PRG refuses its own overlays as "other")
 build/m68000/src/gem/epovl.o: VERSION
-build/m68000/ovhead_net.o build/m68000/ovhead_edit.o build/m68000/ovhead_lib.o: src/gem/ovhead.c $(HDRS) VERSION | build/m68000
-	$(XCC) $(XFLAGS) -DDLG_CLICK -Isrc/gem -Isrc/rovl -Isrc/view -Icommon/ui -DEP_OVL_ABI=$(EP_OVL_ABI) -DOVHEAD_$(if $(findstring _net,$@),NET,$(if $(findstring _lib,$@),LIB,EDIT)) -c -o $@ $<
-build/m68000/ovhead_net.o build/m68000/ovhead_edit.o build/m68000/ovhead_lib.o build/m68000/epdfnet.elf build/m68000/epdfedit.elf build/m68000/epdflib.elf $(EP_NET_OBJ) $(EP_EDIT_OBJ) $(EP_LIB_OBJ): XCPU = $(EP_OVL_CPU)
+build/m68000/ovhead_net.o build/m68000/ovhead_edit.o build/m68000/ovhead_lib.o build/m68000/ovhead_pic.o: src/gem/ovhead.c $(HDRS) VERSION | build/m68000
+	$(XCC) $(XFLAGS) -DDLG_CLICK -Isrc/gem -Isrc/rovl -Isrc/view -Icommon/ui -DEP_OVL_ABI=$(EP_OVL_ABI) -DOVHEAD_$(if $(findstring _net,$@),NET,$(if $(findstring _lib,$@),LIB,$(if $(findstring _pic,$@),PIC,EDIT))) -c -o $@ $<
+build/m68000/ovhead_net.o build/m68000/ovhead_edit.o build/m68000/ovhead_lib.o build/m68000/ovhead_pic.o build/m68000/epdfnet.elf build/m68000/epdfedit.elf build/m68000/epdflib.elf build/m68000/epdfpic.elf $(EP_NET_OBJ) $(EP_EDIT_OBJ) $(EP_LIB_OBJ) $(EP_PIC_OBJ): XCPU = $(EP_OVL_CPU)
 $(EP_LIB_OBJ): XFLAGS += -DDLG_CLICK -Isrc/gem -Isrc/rovl -Isrc/view -Icommon/ui
 # (no -lgcc: the 68000 multilib's division calls with a 68020's bsr.l; EPDF.PRG's own,
 # common's tos.c, are imports like the rest)
@@ -905,6 +908,14 @@ build/m68000/epdfedit.elf: build/m68000/ovhead_edit.o $(EP_EDIT_OBJ) common/tlso
 	$(EP_OVL_LINK) -Wl,-Map,$@.map -o $@ $(filter %.o,$^)
 build/m68000/epdflib.elf: build/m68000/ovhead_lib.o $(EP_LIB_OBJ) common/tlsovl/ovl.ld
 	$(EP_OVL_LINK) -Wl,-Map,$@.map -o $@ $(filter %.o,$^)
+build/m68000/epdfpic.elf: build/m68000/ovhead_pic.o $(EP_PIC_OBJ) common/tlsovl/ovl.ld
+	$(EP_OVL_LINK) -Wl,-Map,$@.map -o $@ $(filter %.o,$^)
+build/cfpic/m68000/epdfpic.elf: build/m68000/epdfpic.elf common/tools/mkfirebee.py
+	python3 common/tools/mkfirebee.py --elf $< --outdir build/cfpic/ --prgflags 0 build/cfpic/epdfpic.prg
+binary/epdfpic.ovl binary/fb/epdfpic.ovl build/gen/eppic_imports.c &: build/m68000/epdfpic.elf build/cfpic/m68000/epdfpic.elf common/tools/mkovl.py common/tools/elf2tos.py | binary
+	@mkdir -p build/gen binary/fb
+	python3 common/tools/mkovl.py --tag EPPI --list eppic_imports --program EPDF.PRG build/m68000/epdfpic.elf binary/epdfpic.ovl \
+	  build/cfpic/m68000/epdfpic.elf binary/fb/epdfpic.ovl build/gen/eppic_imports.c
 build/cflib/m68000/epdflib.elf: build/m68000/epdflib.elf common/tools/mkfirebee.py
 	python3 common/tools/mkfirebee.py --elf $< --outdir build/cflib/ --prgflags 0 build/cflib/epdflib.prg
 binary/epdflib.ovl binary/fb/epdflib.ovl build/gen/eplib_imports.c &: build/m68000/epdflib.elf build/cflib/m68000/epdflib.elf common/tools/mkovl.py common/tools/elf2tos.py | binary
@@ -1122,7 +1133,7 @@ binary/EPDF.HYP: docs/GUIDE.md tools/mkhelp.py VERSION docs/front.json docs/help
 # what a user needs, by name: the program, its guide, the licences and the icons.
 # Every file a release carries, and every folder in its zip, is named in
 # lowercase (guidelines 6.6: on MiNT's ext2 EPDF.INF and epdf.inf are two files)
-DIST  := binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/EPDF.HYP binary/EPDF.REF NOTICES.TXT
+DIST  := binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/epdfpic.ovl binary/EPDF.HYP binary/EPDF.REF NOTICES.TXT
 ICONS := icons/EPDF.RSC icons/EPDFNV.RSC icons/EPDF.ICN icons/EPDFMK.ICN icons/EPDFDOC.RSC icons/EPDFDNV.RSC \
          icons/ECONVERT.RSC icons/ECONVNV.RSC icons/ECONVERT.ICN icons/ECONVMK.ICN
 lc = $(shell echo '$(notdir $(1))' | tr A-Z a-z)
@@ -1133,9 +1144,9 @@ EC_FONTS   := $(wildcard third_party/liberation/fonts/*.ttf) third_party/liberat
 # the FireBee's package (epdf-x.y-firebee.zip): the same files and folders,
 # its programs and render.ovl the ColdFire's (binary/fb/). A release is the
 # two zips only (decided 22 Nov 2026)
-FB_OF = $(if $(filter binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/ECONVERT.PRG,$(1)),binary/fb/$(notdir $(1)),$(1))
-dist: binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/ECONVERT.PRG binary/fb/EPDF.PRG binary/fb/render.ovl \
-      binary/fb/epdfnet.ovl binary/fb/epdfedit.ovl binary/fb/epdflib.ovl binary/fb/ECONVERT.PRG help
+FB_OF = $(if $(filter binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/epdfpic.ovl binary/ECONVERT.PRG,$(1)),binary/fb/$(notdir $(1)),$(1))
+dist: binary/EPDF.PRG binary/render.ovl binary/epdfnet.ovl binary/epdfedit.ovl binary/epdflib.ovl binary/epdfpic.ovl binary/ECONVERT.PRG binary/fb/EPDF.PRG binary/fb/render.ovl \
+      binary/fb/epdfnet.ovl binary/fb/epdfedit.ovl binary/fb/epdflib.ovl binary/fb/epdfpic.ovl binary/fb/ECONVERT.PRG help
 	rm -rf dist
 	mkdir -p dist/zip/icons dist/zip/econvert/fonts dist/fbzip/icons dist/fbzip/econvert/fonts
 	$(foreach f,$(DIST),cp $(f) dist/zip/$(call lc,$(f)) && cp $(call FB_OF,$(f)) dist/fbzip/$(call lc,$(f)) &&) true
