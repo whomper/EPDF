@@ -1,0 +1,792 @@
+From 06f43c82dfbdafcdbc3f8522bef0bdfdfae77fe0 Mon Sep 17 00:00:00 2001
+From: AERA | Erez Yaary <yaary@me.com>
+Date: Thu, 10 Dec 2026 09:26:43 +0000
+Subject: [PATCH] ui/listview.c: a pane's list in columns, from EPDF's Library
+ window
+
+A list under a row of column titles, a cell high, with a cursor, the
+selected row inverted and a pane bar of its own (panebar.c). Shaped from
+EFTP's file pane, so EFTP can move onto it; EPDF's Library window is the
+first user (EPDF 40228b6b3, tests/hatari/libwin.py on Falcon:16 and
+ST:mono).
+
+- Draws only through gemui.h (fill, frame, hline, text_at, clip_on and
+  clip_off) and panebar; no app headers.
+- Keeps no rows: the app's cell() gives each cell's words and LV_DIM,
+  LV_BOLD or LV_SPAN (a line under the row above, across the columns).
+- Each list's state is its LISTVIEW, the caller's. The one file-scope
+  pointer is the list being scrolled, set only for lv_click's pb_click
+  call, because pb_click's callbacks take no pointer.
+- Columns: fixed widths, one taking the rest, and min_w to leave a column
+  out of a narrow pane.
+- lv_click gives LV_SORT (with its column), LV_SELECT, LV_OPEN (a
+  double), LV_MENU (the right button, the cursor first) or LV_MOVED (the
+  bar). lv_key handles Up, Down, Shift for a page, Home and Return.
+- lv_rows(n, keep): a new list, or rows fetched on.
+
+tests/listview: 37 host checks with ASan and UBSan, covering the layout,
+clipped draws, clicks, the bar, keys, lv_rows and two lists at once.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SZeNoDLt48EM4msuao4J1n
+---
+ common/tests/listview/Makefile        |  16 +
+ common/tests/listview/stub/tos.h      |   3 +
+ common/tests/listview/stub/ui.h       |   8 +
+ common/tests/listview/test_listview.c | 182 ++++++++++++
+ common/ui/listview.c                  | 411 ++++++++++++++++++++++++++
+ common/ui/listview.h                  |  87 ++++++
+ 6 files changed, 707 insertions(+)
+ create mode 100644 common/tests/listview/Makefile
+ create mode 100644 common/tests/listview/stub/tos.h
+ create mode 100644 common/tests/listview/stub/ui.h
+ create mode 100644 common/tests/listview/test_listview.c
+ create mode 100644 common/ui/listview.c
+ create mode 100644 common/ui/listview.h
+
+diff --git a/common/tests/listview/Makefile b/common/tests/listview/Makefile
+new file mode 100644
+index 0000000..2ad037c
+--- /dev/null
++++ b/common/tests/listview/Makefile
+@@ -0,0 +1,16 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2026 AERA | Erez Yaary
++# a pane's list in columns (ui/listview.c) on the build machine, against
++# stand-ins for gemui.h's drawing and panebar's bar, with
++# AddressSanitizer: make test
++CFLAGS := -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all \
++          -Istub -I../../ui -I../../atari
++build/test_listview: test_listview.c ../../ui/listview.c ../../ui/listview.h | build
++	cc $(CFLAGS) -o $@ test_listview.c ../../ui/listview.c
++build:
++	mkdir -p $@
++test: build/test_listview
++	./build/test_listview
++clean:
++	rm -rf build
++.PHONY: test clean
+diff --git a/common/tests/listview/stub/tos.h b/common/tests/listview/stub/tos.h
+new file mode 100644
+index 0000000..1cdbdcb
+--- /dev/null
++++ b/common/tests/listview/stub/tos.h
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/* (listview.c makes no TOS call: gem.h's include, for the host test) */
+diff --git a/common/tests/listview/stub/ui.h b/common/tests/listview/stub/ui.h
+new file mode 100644
+index 0000000..67a97de
+--- /dev/null
++++ b/common/tests/listview/stub/ui.h
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/* what an app's ui.h gives common's gemui.h, for the host test */
++typedef struct { short x, y, w, h; } GRECT;
++#define TX_BOLD 1
++#define TX_INVERSE 2
++#define TX_LTR 4
++#define TX_DIM 8
+diff --git a/common/tests/listview/test_listview.c b/common/tests/listview/test_listview.c
+new file mode 100644
+index 0000000..d3b6978
+--- /dev/null
++++ b/common/tests/listview/test_listview.c
+@@ -0,0 +1,182 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * A pane's list in columns (ui/listview.c) on the build machine: the
++ * columns' layout (a column left out under its min_w, the rest column),
++ * the rows shown, a click on the head (LV_SORT and its column), on a row
++ * (LV_SELECT, LV_OPEN for a double, LV_MENU for the right button), on
++ * the bar (pb_click, the rows scrolled), the keys, lv_rows keeping or
++ * resetting, two lists at once (no state outside a LISTVIEW), and a
++ * draw asking only the rows in the clip for their cells.
++ *   make test
++ */
++#include <stdio.h>
++#include <string.h>
++#include "gem.h"
++#include "gemui.h"
++#include "panebar.h"
++#include "listview.h"
++
++static int failed, checks;
++
++static void check(int ok, const char *what)
++{
++	checks++;
++	if (!ok) {
++		failed++;
++		printf("FAIL %s\n", what);
++	}
++}
++
++/* ---------------- stand-ins ---------------- */
++
++short vdi_h, cw = 8, ch = 16, scr_w = 640, scr_h = 400, desk_x, desk_y, desk_w, desk_h, planes = 1;
++static int n_text, n_fill, clipped;
++static char last_text[200];
++
++void fill(GRECT *r, short color) { (void)r; (void)color; n_fill++; }
++void frame(GRECT *r, short color) { (void)r; (void)color; }
++void hline(short x1, short x2, short y) { (void)x1; (void)x2; (void)y; }
++void text_at(short x, short y, const char *s, long n, short cols, short flags)
++{
++	(void)x; (void)y; (void)cols; (void)flags;
++	n_text++;
++	snprintf(last_text, sizeof last_text, "%.*s", (int)n, s);
++}
++void clip_on(GRECT *r) { (void)r; clipped = 1; }
++void clip_off(void) { clipped = 0; }
++
++short pb_width(void) { return 16; }
++void pb_draw(const PANEBAR *b, const GRECT *clip) { (void)b; (void)clip; }
++GRECT pb_moved(const PANEBAR *b, long old_top) { (void)old_top; return b->r; }
++/* a press on the bar: the scripted scroll (three rows down, then a goto) */
++static long pb_script_n = 3, pb_script_goto = -1;
++void pb_click(PANEBAR *b, short x, short y, int (*scroll)(long n), int (*goto_top)(long t))
++{
++	(void)b; (void)x; (void)y;
++	scroll(pb_script_n);
++	if (pb_script_goto >= 0)
++		goto_top(pb_script_goto);
++}
++
++/* ---------------- the app's side ---------------- */
++
++static long asked_lo = -1, asked_hi = -1;
++static int redraws;
++
++static void cell(void *u, long row, int k, char *out, int n, short *flags)
++{
++	(void)u;
++	if (asked_lo < 0 || row < asked_lo)
++		asked_lo = row;
++	if (row > asked_hi)
++		asked_hi = row;
++	snprintf(out, n, "r%ld c%d", row, k);
++	*flags = row == 5 && k == 0 ? LV_SPAN : 0;
++}
++
++static void redraw(void *u, const GRECT *r)
++{
++	(void)r;
++	redraws++;
++	lv_draw((LISTVIEW *)u, r);
++}
++
++static const LVCOL cols[] = {
++	{ "Name", 0, 0, 0 },
++	{ "Pages", 5, 1, 0 },
++	{ "Size", 7, 1, 0 },
++	{ "Added", 6, 0, 40 },	/* left out below 40 cells */
++};
++
++int main(void)
++{
++	LISTVIEW a, b;
++	GRECT r = { 100, 50, 416, 200 }, nar = { 0, 0, 216, 200 };
++	int col = -1, k;
++
++	lv_init(&a, cols, 4, cell, redraw, &a);
++	lv_init(&b, cols, 4, cell, redraw, &b);
++	check(a.cur == -1 && a.sort == -1, "a new list: no cursor, no sort");
++
++	/* the layout: (416 - 16) / 8 - 1 = 49 cells; the rest column takes what the others leave */
++	lv_layout(&a, &r);
++	check(a.head_h == 18, "the head a cell and 2 high");
++	check(a.wd[1] == 5 && a.wd[2] == 7 && a.wd[3] == 6, "the fixed columns' widths");
++	check(a.wd[0] == 49 - (6 + 8 + 7) - 1, "Name takes the rest");
++	check(a.at[0] == 8 && a.at[1] == 8 + (a.wd[0] + 1) * 8, "the columns' starts");
++	check(a.bar.r.x == 100 + 416 - 16 && a.bar.r.y == 50 + 18 && a.bar.r.h == 200 - 18, "the bar at the right, under the head");
++	check(lv_shown(&a) == (200 - 18) / 16, "the rows shown");
++	lv_layout(&b, &nar);
++	check(b.wd[3] == -1 && b.at[3] == -1, "a narrow list leaves Added out");
++
++	/* rows, and a draw asks only the rows in the clip */
++	lv_rows(&a, 100, 0);
++	check(a.n == 100 && a.top == 0 && a.cur == 0, "a new list: top and cursor at 0");
++	asked_lo = asked_hi = -1;
++	{
++		GRECT c = { 100, 50 + 18 + 2 * 16, 400, 16 };
++
++		lv_draw(&a, &c);
++	}
++	check(asked_lo == 2 && asked_hi == 2, "a clip one row high asks that row alone");
++	asked_lo = asked_hi = -1;
++	lv_draw(&a, &r);
++	check(asked_lo == 0 && asked_hi == (200 - 18 + 15) / 16 - 1, "a whole draw asks the rows shown, the last part-shown one too");
++
++	/* clicks: the head, a row, a double, the right button, nothing */
++	check(lv_click(&a, 100 + a.at[1] + 4, 50 + 4, 1, 0, &col) == LV_SORT && col == 1, "the head's Pages: LV_SORT, column 1");
++	check(lv_click(&a, 100 + 20, 50 + 4, 1, 0, &col) == LV_SORT && col == 0, "the head's Name: column 0");
++	check(lv_click(&a, 100 + 20, 50 + 4, 1, 1, &col) == LV_NONE, "the right button on the head: nothing");
++	check(lv_click(&a, 100 + 20, 50 + 18 + 3 * 16 + 4, 1, 0, &col) == LV_SELECT && a.cur == 3, "a row: LV_SELECT, the cursor there");
++	check(lv_click(&a, 100 + 20, 50 + 18 + 3 * 16 + 4, 2, 0, &col) == LV_OPEN, "a double: LV_OPEN");
++	check(lv_click(&a, 100 + 20, 50 + 18 + 4 * 16 + 4, 1, 1, &col) == LV_MENU && a.cur == 4, "the right button: LV_MENU, the cursor first");
++	check(lv_row_at(&a, 100 + 20, 50 + 18 + 4 * 16 + 4) == 4, "lv_row_at");
++	check(lv_row_at(&a, 100 + 20, 50 + 4) == -1, "lv_row_at on the head: none");
++
++	/* the bar: pb_click's scroll moves top; its callbacks reach the list pressed */
++	redraws = 0;
++	check(lv_click(&a, a.bar.r.x + 4, a.bar.r.y + 40, 1, 0, &col) == LV_MOVED && a.top == 3, "the bar: three rows down");
++	check(redraws > 0, "the rows scrolled drawn again");
++	pb_script_n = 0;
++	pb_script_goto = 1000;
++	lv_click(&a, a.bar.r.x + 4, a.bar.r.y + 40, 1, 0, &col);
++	check(a.top == 100 - lv_shown(&a), "a goto past the end: the last screenful");
++	pb_script_goto = -1;
++	check(lv_click(&a, a.bar.r.x + 4, a.bar.r.y + 40, 1, 1, &col) == LV_NONE, "the right button on the bar: nothing");
++
++	/* keys */
++	lv_set_cursor(&a, 10);
++	check(a.cur == 10 && a.top <= 10 && 10 < a.top + lv_shown(&a), "lv_set_cursor makes the row seen");
++	check(lv_key(&a, 0, 0x5000) == LV_SELECT && a.cur == 11, "Down");
++	check(lv_key(&a, 0, 0x4800) == LV_SELECT && a.cur == 10, "Up");
++	lv_key(&a, 1, 0x5000);
++	check(a.cur == 10 + lv_shown(&a), "Shift+Down: a page");
++	check(lv_key(&a, 0, 0x1c0d) == LV_OPEN, "Return: LV_OPEN");
++	check(lv_key(&a, 0, 0x1e61) == LV_NONE, "a letter isn't taken");
++	lv_key(&a, 0, 0x4700);
++	check(a.cur == 0 && a.top == 0, "Home");
++	for (k = 0; k < 300; k++)
++		lv_key(&a, 0, 0x5000);
++	check(a.cur == 99, "Down stops at the last row");
++
++	/* rows fetched on keep the cursor and top; a new list resets them */
++	lv_rows(&a, 150, 1);
++	check(a.cur == 99 && a.n == 150, "rows fetched on: the cursor kept");
++	lv_rows(&a, 3, 0);
++	check(a.cur == 0 && a.top == 0 && a.n == 3, "a new list of 3");
++	lv_rows(&a, 0, 0);
++	check(a.n == 0 && lv_click(&a, 100 + 20, 50 + 18 + 4, 1, 0, &col) == LV_NONE, "an empty list: a click is nothing");
++
++	/* two lists: b untouched by everything above */
++	check(b.n == 0 && b.top == 0 && b.cur == -1, "the second list kept its own state");
++	lv_rows(&b, 20, 0);
++	check(b.n == 20 && a.n == 0, "each list its own rows");
++	check(!clipped, "the clip given back after each draw");
++	(void)n_text;
++	(void)n_fill;
++	(void)last_text;
++
++	printf("%d checks, %d failed\n", checks, failed);
++	return failed != 0;
++}
+diff --git a/common/ui/listview.c b/common/ui/listview.c
+new file mode 100644
+index 0000000..4998cce
+--- /dev/null
++++ b/common/ui/listview.c
+@@ -0,0 +1,411 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * listview.c - a pane's list in columns (listview.h). Shaped from EFTP's
++ * file pane for the family's common/ui; it draws through gemui.h only.
++ */
++#include <string.h>
++#include "gem.h"
++#include "gemui.h"
++#include "panebar.h"
++#include "listview.h"
++
++#ifndef KEY_SCAN
++#define KEY_SCAN(k) (((k) >> 8) & 0xff)
++#endif
++
++#define K_UP     0x48
++#define K_DOWN   0x50
++#define K_HOME   0x47
++#define K_RETURN 0x1c
++#define K_ENTER  0x72
++#define K_PGUP   0x49
++#define K_PGDN   0x51
++
++void lv_init(LISTVIEW *lv, const LVCOL *col, int ncol, void (*cell)(void *, long, int, char *, int, short *),
++	     void (*redraw)(void *, const GRECT *), void *u)
++{
++	memset(lv, 0, sizeof *lv);
++	lv->col = col;
++	lv->ncol = ncol > 8 ? 8 : ncol;
++	lv->cell = cell;
++	lv->redraw = redraw;
++	lv->u = u;
++	lv->cur = -1;
++	lv->sort = -1;
++}
++
++/* the rows' area: under the head, left of the bar */
++static void body(const LISTVIEW *lv, GRECT *b)
++{
++	b->x = lv->r.x;
++	b->y = lv->r.y + lv->head_h;
++	b->w = lv->r.w - pb_width();
++	b->h = lv->r.h - lv->head_h;
++	if (b->w < 0)
++		b->w = 0;
++	if (b->h < 0)
++		b->h = 0;
++}
++
++long lv_shown(const LISTVIEW *lv)
++{
++	long s = (lv->r.h - lv->head_h) / ch;
++
++	return s < 1 ? 1 : s;
++}
++
++void lv_layout(LISTVIEW *lv, const GRECT *r)
++{
++	short cols, used = 0, rest = -1, k;
++
++	lv->r = *r;
++	lv->head_h = ch + 2;
++	cols = (short)((r->w - pb_width()) / cw) - 1;	/* a cell's margin at the left */
++	for (k = 0; k < lv->ncol; k++) {
++		const LVCOL *c = &lv->col[k];
++
++		if (c->min_w && cols < c->min_w) {
++			lv->wd[k] = -1;
++			continue;
++		}
++		if (!c->w) {
++			rest = k;
++			lv->wd[k] = 0;
++			continue;
++		}
++		lv->wd[k] = c->w;
++		used += c->w + 1;
++	}
++	if (rest >= 0) {
++		lv->wd[rest] = cols - used - 1;
++		if (lv->wd[rest] < 4)
++			lv->wd[rest] = 4;
++	}
++	{
++		short x = cw;
++
++		for (k = 0; k < lv->ncol; k++) {
++			lv->at[k] = lv->wd[k] < 0 ? -1 : x;
++			if (lv->wd[k] >= 0)
++				x += (lv->wd[k] + 1) * cw;
++		}
++	}
++	lv->bar.r.x = r->x + r->w - pb_width();
++	lv->bar.r.y = r->y + lv->head_h;
++	lv->bar.r.w = pb_width();
++	lv->bar.r.h = r->h - lv->head_h;
++	lv->bar.across = 0;
++	lv->bar.total = lv->n;
++	lv->bar.shown = lv_shown(lv);
++	if (lv->top > lv->n - lv->bar.shown)
++		lv->top = lv->n - lv->bar.shown;
++	if (lv->top < 0)
++		lv->top = 0;
++	lv->bar.top = lv->top;
++}
++
++static int isect(GRECT *a, const GRECT *b)
++{
++	short x2 = a->x + a->w, y2 = a->y + a->h;
++
++	if (a->x < b->x)
++		a->x = b->x;
++	if (a->y < b->y)
++		a->y = b->y;
++	if (x2 > b->x + b->w)
++		x2 = b->x + b->w;
++	if (y2 > b->y + b->h)
++		y2 = b->y + b->h;
++	a->w = x2 - a->x;
++	a->h = y2 - a->y;
++	return a->w > 0 && a->h > 0;
++}
++
++static void draw_row(LISTVIEW *lv, long i, short y)
++{
++	GRECT r;
++	int k, lit = i == lv->cur;
++	char t[160];
++	short fl;
++
++	r.x = lv->r.x;
++	r.y = y;
++	r.w = lv->r.w - pb_width();
++	r.h = ch;
++	if (lit)
++		fill(&r, 1);
++	for (k = 0; k < lv->ncol; k++) {
++		short f = 0, n, x, w;
++
++		if (lv->wd[k] < 0)
++			continue;
++		t[0] = 0;
++		lv->cell(lv->u, i, k, t, sizeof t, &f);
++		fl = (lit ? TX_INVERSE : 0) | ((f & LV_DIM) && !lit ? TX_DIM : 0) | ((f & LV_BOLD) ? TX_BOLD : 0);
++		n = (short)strlen(t);
++		if (k == 0 && (f & LV_SPAN)) {
++			/* a line under the row above, across the columns */
++			w = (short)((r.w - 3 * cw) / cw);
++			text_at(r.x + 3 * cw, y, t, n, w, fl);
++			break;
++		}
++		x = r.x + lv->at[k];
++		w = lv->wd[k];
++		if (lv->col[k].right && n < w)
++			x += (w - n) * cw;
++		text_at(x, y, t, n, w, fl);
++	}
++	if (!lit && i == lv->cur && lv->focus)
++		frame(&r, 1);
++}
++
++void lv_draw(LISTVIEW *lv, const GRECT *clip)
++{
++	GRECT a = lv->r, b;
++	long i, end;
++	short k;
++
++	if (!isect(&a, clip))
++		return;
++	clip_on(&a);
++	fill(&a, 0);
++	/* the heads, the sorted one bold with its direction */
++	if (a.y < lv->r.y + lv->head_h) {
++		for (k = 0; k < lv->ncol; k++) {
++			char lab[24];
++			short n, x;
++
++			if (lv->wd[k] < 0)
++				continue;
++			n = (short)strlen(lv->col[k].title);
++			if (n > 20)
++				n = 20;
++			memcpy(lab, lv->col[k].title, n);
++			if (k == lv->sort) {
++				lab[n++] = ' ';
++				lab[n++] = lv->rev ? 0x02 : 0x01;
++			}
++			x = lv->r.x + lv->at[k];
++			if (lv->col[k].right && n < lv->wd[k])
++				x += (lv->wd[k] - n) * cw;
++			text_at(x, lv->r.y, lab, n, lv->wd[k] + 2, k == lv->sort ? TX_BOLD : 0);
++		}
++		hline(lv->r.x, lv->r.x + lv->r.w - 1, lv->r.y + lv->head_h - 2);
++	}
++	body(lv, &b);
++	if (isect(&b, &a)) {
++		i = lv->top + (b.y - (lv->r.y + lv->head_h)) / ch;
++		end = lv->top + (b.y + b.h - 1 - (lv->r.y + lv->head_h)) / ch + 1;
++		for (; i < lv->n && i < end; i++)
++			draw_row(lv, i, lv->r.y + lv->head_h + (short)(i - lv->top) * ch);
++	}
++	clip_off();
++	lv->bar.total = lv->n;
++	lv->bar.shown = lv_shown(lv);
++	lv->bar.top = lv->top;
++	pb_draw(&lv->bar, clip);
++}
++
++static void redraw_rows(LISTVIEW *lv, long from, long count)
++{
++	GRECT r;
++	long s = lv_shown(lv);
++
++	if (from < lv->top) {
++		count -= lv->top - from;
++		from = lv->top;
++	}
++	if (from + count > lv->top + s)
++		count = lv->top + s - from;
++	if (count <= 0)
++		return;
++	r.x = lv->r.x;
++	r.y = lv->r.y + lv->head_h + (short)(from - lv->top) * ch;
++	r.w = lv->r.w - pb_width();
++	r.h = (short)count * ch;
++	lv->redraw(lv->u, &r);
++}
++
++static void redraw_all(LISTVIEW *lv)
++{
++	lv->redraw(lv->u, &lv->r);
++}
++
++void lv_rows(LISTVIEW *lv, long n, int keep)
++{
++	long old = lv->n;
++
++	lv->n = n < 0 ? 0 : n;
++	if (!keep) {
++		lv->top = 0;
++		lv->cur = lv->n ? 0 : -1;
++		redraw_all(lv);
++		return;
++	}
++	if (lv->cur >= lv->n)
++		lv->cur = lv->n - 1;
++	if (lv->top > lv->n - lv_shown(lv))
++		lv->top = lv->n - lv_shown(lv);
++	if (lv->top < 0)
++		lv->top = 0;
++	/* rows fetched on: only the new ones and the bar */
++	if (lv->n > old) {
++		GRECT bar = lv->bar.r;
++
++		redraw_rows(lv, old, lv->n - old);
++		lv->bar.total = lv->n;
++		lv->redraw(lv->u, &bar);
++	} else
++		redraw_all(lv);
++}
++
++void lv_row_changed(LISTVIEW *lv, long row)
++{
++	redraw_rows(lv, row, 1);
++}
++
++static void scrolled(LISTVIEW *lv, long old_top)
++{
++	GRECT b, m;
++
++	if (lv->top == old_top)
++		return;
++	body(lv, &b);
++	lv->redraw(lv->u, &b);
++	lv->bar.total = lv->n;
++	lv->bar.shown = lv_shown(lv);
++	m = pb_moved(&lv->bar, old_top);
++	lv->bar.top = lv->top;
++	lv->redraw(lv->u, &m);
++}
++
++void lv_set_cursor(LISTVIEW *lv, long row)
++{
++	long old = lv->cur, top = lv->top, s = lv_shown(lv);
++
++	if (row >= lv->n)
++		row = lv->n - 1;
++	if (row < 0)
++		row = lv->n ? 0 : -1;
++	if (row == old)
++		return;
++	lv->cur = row;
++	if (row >= 0 && row < lv->top)
++		lv->top = row;
++	else if (row >= lv->top + s)
++		lv->top = row - s + 1;
++	if (lv->top != top) {
++		lv->bar.top = top;
++		scrolled(lv, top);
++		return;
++	}
++	if (old >= 0)
++		redraw_rows(lv, old, 1);
++	if (row >= 0)
++		redraw_rows(lv, row, 1);
++}
++
++long lv_row_at(const LISTVIEW *lv, short x, short y)
++{
++	GRECT b;
++	long i;
++
++	body(lv, &b);
++	if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h)
++		return -1;
++	i = lv->top + (y - b.y) / ch;
++	return i < lv->n ? i : -1;
++}
++
++/* pb_click's callbacks take no pointer: the list being scrolled, set
++   only for the length of lv_click's pb_click call (each list's state is
++   its LISTVIEW, the caller's) */
++static LISTVIEW *pressed;
++
++static int pb_scroll(long n)
++{
++	LISTVIEW *lv = pressed;
++	long old = lv->top, t = lv->top + n, most = lv->n - lv_shown(lv);
++
++	if (most < 0)
++		most = 0;
++	if (t > most)
++		t = most;
++	if (t < 0)
++		t = 0;
++	lv->top = t;
++	lv->bar.top = old;
++	scrolled(lv, old);
++	return t != old && t != 0 && t != most;
++}
++
++static int pb_goto(long t)
++{
++	return pb_scroll(t - pressed->top);
++}
++
++int lv_click(LISTVIEW *lv, short x, short y, int clicks, int right, int *col)
++{
++	long row;
++	int k;
++
++	if (x >= lv->bar.r.x && x < lv->bar.r.x + lv->bar.r.w && y >= lv->bar.r.y && y < lv->bar.r.y + lv->bar.r.h) {
++		if (right)
++			return LV_NONE;
++		pressed = lv;
++		lv->bar.total = lv->n;
++		lv->bar.shown = lv_shown(lv);
++		lv->bar.top = lv->top;
++		pb_click(&lv->bar, x, y, pb_scroll, pb_goto);
++		pressed = NULL;
++		lv->bar.top = lv->top;
++		return LV_MOVED;
++	}
++	if (y >= lv->r.y && y < lv->r.y + lv->head_h) {
++		if (right)
++			return LV_NONE;
++		for (k = lv->ncol - 1; k >= 0; k--)
++			if (lv->wd[k] >= 0 && x >= lv->r.x + lv->at[k] - cw / 2) {
++				if (col)
++					*col = k;
++				return LV_SORT;
++			}
++		return LV_NONE;
++	}
++	row = lv_row_at(lv, x, y);
++	if (row < 0)
++		return LV_NONE;
++	lv_set_cursor(lv, row);
++	if (right)
++		return LV_MENU;
++	return clicks >= 2 ? LV_OPEN : LV_SELECT;
++}
++
++int lv_key(LISTVIEW *lv, short kstate, short key)
++{
++	int sc = KEY_SCAN(key), shift = (kstate & 3) != 0;
++	long s = lv_shown(lv);
++
++	switch (sc) {
++	case K_UP:
++		lv_set_cursor(lv, shift ? lv->cur - s : lv->cur - 1);
++		return LV_SELECT;
++	case K_DOWN:
++		lv_set_cursor(lv, shift ? lv->cur + s : lv->cur + 1);
++		return LV_SELECT;
++	case K_PGUP:
++		lv_set_cursor(lv, lv->cur - s);
++		return LV_SELECT;
++	case K_PGDN:
++		lv_set_cursor(lv, lv->cur + s);
++		return LV_SELECT;
++	case K_HOME:
++		lv_set_cursor(lv, shift ? lv->n - 1 : 0);
++		return LV_SELECT;
++	case K_RETURN:
++	case K_ENTER:
++		return lv->cur >= 0 ? LV_OPEN : LV_NONE;
++	}
++	return LV_NONE;
++}
+diff --git a/common/ui/listview.h b/common/ui/listview.h
+new file mode 100644
+index 0000000..5124985
+--- /dev/null
++++ b/common/ui/listview.h
+@@ -0,0 +1,87 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later
++ * Copyright (C) 2026 AERA | Erez Yaary */
++/*
++ * listview.h - a pane's list in columns: a row of column titles, the
++ * rows under it a cell high, a cursor and the selected row inverted, a
++ * pane bar of its own at the right (panebar.c). Shaped from EFTP's file
++ * pane (ui/files.c) for the family's common/ui; EPDF's Library window
++ * first. It draws only through the app's gemui.h (fill, frame, hline,
++ * text_at) and keeps no rows itself: the app gives each cell's words
++ * when a row is drawn, so a list of 214 documents fetched 50 at a time
++ * costs nothing more here.
++ *
++ * A row may be a line under another (a find's "p 3: ..."): its cell 0
++ * spans the row, indented, and the cursor passes over it.
++ *
++ * Coordinates are the screen's. The app holds wind_update and has the
++ * mouse off around lv_draw, as for any redraw, and gives the redraw
++ * through its window's rectangle list (lv->redraw).
++ */
++#ifndef AERA_LISTVIEW_H
++#define AERA_LISTVIEW_H
++
++#include "gemui.h"
++#include "panebar.h"
++
++typedef struct {
++	const char *title;	/* its head */
++	short w;		/* cells wide; 0: the rest of the row (one such column) */
++	short right;		/* 1: the words set to the column's right edge */
++	short min_w;		/* the list's width in cells below which it is left out (0: never) */
++} LVCOL;
++
++/* a cell's flags, from the app's cell() */
++#define LV_DIM   1		/* in the dim pen (TX_DIM) */
++#define LV_SPAN  2		/* (cell 0) a line under the row above: across every column, indented */
++#define LV_BOLD  4
++
++typedef struct LISTVIEW {
++	GRECT r;		/* the pane, its bar included (lv_layout) */
++	const LVCOL *col;
++	int ncol;
++	long n;			/* the rows there are */
++	long top;		/* the first shown */
++	long cur;		/* the cursor's (the selected) row, -1 none */
++	int sort, rev;		/* the column sorted by (-1 none) and reversed */
++	short focus;		/* 1: the cursor framed (the pane has the keys) */
++	PANEBAR bar;
++	/* the words of a row's column k (at most n - 1), its LV_* flags */
++	void (*cell)(void *u, long row, int k, char *out, int n, short *flags);
++	/* the list's rectangle r drawn again (the window's rectangle list) */
++	void (*redraw)(void *u, const GRECT *r);
++	void *u;
++	/* (lv_layout's) */
++	short at[8], wd[8];	/* each column's start (pixels from r.x) and width in cells, -1 left out */
++	short head_h;
++} LISTVIEW;
++
++/* what a click or a key did, for the app */
++enum { LV_NONE, LV_MOVED, LV_SELECT, LV_OPEN, LV_SORT, LV_MENU };
++
++void lv_init(LISTVIEW *lv, const LVCOL *col, int ncol, void (*cell)(void *, long, int, char *, int, short *),
++	     void (*redraw)(void *, const GRECT *), void *u);
++/* the pane's rectangle (the window moved or was sized) */
++void lv_layout(LISTVIEW *lv, const GRECT *r);
++/* the rows the pane shows at once */
++long lv_shown(const LISTVIEW *lv);
++/* draw within clip */
++void lv_draw(LISTVIEW *lv, const GRECT *clip);
++/* the number of rows changed (a new list: top 0, cursor 0 when keep is 0;
++   rows fetched on: the cursor and top kept); drawn again */
++void lv_rows(LISTVIEW *lv, long n, int keep);
++/* a row's cells changed: that row drawn again */
++void lv_row_changed(LISTVIEW *lv, long row);
++/* the cursor to row (made seen), drawn again where it moved */
++void lv_set_cursor(LISTVIEW *lv, long row);
++/* a press at x, y (button still down for the bar); clicks 2 a double;
++   right 1 the right button (the cursor to that row first). LV_*;
++   *col the head's column for LV_SORT */
++int lv_click(LISTVIEW *lv, short x, short y, int clicks, int right, int *col);
++/* a key (KEY_SCAN in the high byte, as evnt_multi's): cursor up and
++   down, Shift for a page, Home, Shift+Home, Return (LV_OPEN). LV_NONE
++   for a key it doesn't take */
++int lv_key(LISTVIEW *lv, short kstate, short key);
++/* the row at a point, -1 none */
++long lv_row_at(const LISTVIEW *lv, short x, short y);
++
++#endif
+-- 
+2.43.0
+
