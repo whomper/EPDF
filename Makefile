@@ -162,6 +162,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	python3 tests/cidgid.py
 	python3 tests/pdfedit.py
 	python3 tests/jpg2pdf.py
+	python3 tests/annots.py
 	python3 tests/keeporig.py
 	python3 tests/libindex.py
 	python3 tests/password.py
