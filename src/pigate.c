@@ -385,11 +385,11 @@ static int convert(const char *host, unsigned short port, const PGOPT *o, const 
 		if (got)
 			say(err, errlen, line);
 		else
-			snprintf(err, errlen, "the Pi answered %d", status);
+			snprintf(err, errlen, "the Gateway answered %d", status);
 		goto done;
 	}
 	if (length <= 0) {
-		say(err, errlen, "the Pi sent nothing");
+		say(err, errlen, "the Gateway sent nothing");
 		goto done;
 	}
 	if (conn_phase)
@@ -442,7 +442,7 @@ lost:
 	else if (c && c->err[0])
 		say(err, errlen, c->err);
 	else if (!err[0])
-		say(err, errlen, "the connection to the Pi was lost");
+		say(err, errlen, "the connection to the Gateway was lost");
 done:
 	if (conn_phase)
 		conn_phase(GATE_DONE, 0);

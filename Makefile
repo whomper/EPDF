@@ -356,7 +356,7 @@ EC_PB_PAD ?= 100
 # and after its dialog.o and settings.o (AERA-Atari 2fa3aa7, 18 Nov 2026:
 # Settings in turns), against 2.38
 build/m68030/ecdlpad.o: FT_PAD = -DFT_PAD_NAME=ec_dl_pad -DFT_PAD_TEXT=$(EC_DL_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_DL_PAD ?= 226
+EC_DL_PAD ?= 202
 build/m68030/ecstpad.o: FT_PAD = -DFT_PAD_NAME=ec_st_pad -DFT_PAD_TEXT=$(EC_ST_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_ST_PAD ?= 154
 # and after its text.o (AERA-Atari f553f93, 19 Nov 2026: no Line-A on a
@@ -376,7 +376,7 @@ EC_CV_PAD_BSS ?= 0
 build/m68030/ececpad.o: FT_PAD = -DFT_PAD_NAME=ec_ec_pad -DFT_PAD_TEXT=$(EC_EC_PAD) -DFT_PAD_RO=$(EC_EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_EC_PAD_DATA) -DFT_PAD_BSS=$(EC_EC_PAD_BSS)
 build/m68030/eclcpad.o: FT_PAD = -DFT_PAD_NAME=ec_lc_pad -DFT_PAD_TEXT=$(EC_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_LC_PAD_BSS)
 EC_EC_PAD ?= 184
-EC_EC_PAD_RO ?= 160
+EC_EC_PAD_RO ?= 146
 EC_EC_PAD_DATA ?= 248
 EC_EC_PAD_BSS ?= 184
 EC_LC_PAD ?= 112
@@ -407,9 +407,9 @@ RV_GIF_PAD_STR ?= 250
 build/m68030/cspad.o: FT_PAD = -DFT_PAD_NAME=cs_cv_pad -DFT_PAD_TEXT=$(CS_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 CS_PAD ?= 178
 build/m68030/ecpad.o: FT_PAD = -DFT_PAD_NAME=ec_cv_pad -DFT_PAD_TEXT=$(EC_PAD) -DFT_PAD_RO=$(EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_PAD_BSS)
-EC_PAD ?= 4
+EC_PAD ?= 220
 EC_PAD_RO ?= 130
-EC_PAD_BSS ?= 174
+EC_PAD_BSS ?= 166
 # CONVTEST.PRG's own, after common's nf.o: its converter code where 2.30 had it
 build/m68030/ctpad.o: FT_PAD = -DFT_PAD_NAME=ct_cv_pad -DFT_PAD_TEXT=$(CT_PAD) -DFT_PAD_RO=$(CT_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 CT_PAD ?= 106
@@ -762,7 +762,7 @@ build/m68030/ctlcpad.o: FT_PAD = -DFT_PAD_NAME=ct_lc_pad -DFT_PAD_TEXT=$(CT_LC_P
 EC_DIR_PAD ?= 46
 EC_DIR_PAD_RO ?= 184
 EC_DIR_PAD_BSS ?= 246
-EC_GD_PAD ?= 130
+EC_GD_PAD ?= 122
 EC_PP_PAD ?= 0
 EC_PD_PAD ?= 50
 CT_PP_PAD ?= 0
@@ -943,7 +943,7 @@ EPDF_HOT = build/m68000/inflate_fast.o $(addprefix build/m68000/,$(HOT_OBJS))
 # after the change inside dialog.o (6 KB) and settings.o (3 KB)
 build/m68000/eppad_a.o: FT_PAD = -DFT_PAD_NAME=ep_pad_a -DFT_PAD_TEXT=$(EP_PAD_A) -DFT_PAD_RO=$(EP_PAD_A_RO) -DFT_PAD_STR=$(EP_PAD_A_STR) -DFT_PAD_DATA=$(EP_PAD_A_DATA)
 build/m68000/eppad_b.o: FT_PAD = -DFT_PAD_NAME=ep_pad_b -DFT_PAD_TEXT=$(EP_PAD_B) -DFT_PAD_RO=$(EP_PAD_B_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_B_BSS)
-build/m68000/eppad_c.o: FT_PAD = -DFT_PAD_NAME=ep_pad_c -DFT_PAD_TEXT=$(EP_PAD_C) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
+build/m68000/eppad_c.o: FT_PAD = -DFT_PAD_NAME=ep_pad_c -DFT_PAD_TEXT=$(EP_PAD_C) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_C_BSS)
 build/m68000/eppad_d.o: FT_PAD = -DFT_PAD_NAME=ep_pad_d -DFT_PAD_TEXT=$(EP_PAD_D) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_e.o: FT_PAD = -DFT_PAD_NAME=ep_pad_e -DFT_PAD_TEXT=$(EP_PAD_E) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EP_PAD_E_DATA)
 build/m68000/eppad_f.o: FT_PAD = -DFT_PAD_NAME=ep_pad_f -DFT_PAD_TEXT=$(EP_PAD_F) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
@@ -995,9 +995,9 @@ build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X
 EP_PAD_A ?= 108
 EP_PAD_A_RO ?= 210
 EP_PAD_A_STR ?= 38
-EP_PAD_A_DATA ?= 136
+EP_PAD_A_DATA ?= 132
 EP_PAD_B ?= 76
-EP_PAD_C ?= 82
+EP_PAD_C ?= 68
 EP_PAD_D ?= 136
 EP_PAD_E ?= 108
 EP_PAD_E_DATA ?= 232
@@ -1007,21 +1007,21 @@ EP_PAD_H ?= 116
 EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
 EP_PAD_I_RO ?= 248
-EP_PAD_J ?= 60
+EP_PAD_J ?= 248
 EP_PAD_K ?= 40
 EP_PAD_L ?= 112
 EP_PAD_L_DATA ?= 146
 EP_PAD_M ?= 2
 EP_PAD_N ?= 0
 EP_PAD_O ?= 130
-EP_PAD_P ?= 72
+EP_PAD_P ?= 54
 EP_PAD_Q ?= 234
 EP_PAD_R ?= 114
 EP_PAD_R_RO ?= 184
 EP_PAD_S ?= 52
 EP_PAD_S_RO ?= 254
 EP_PAD_T ?= 8
-EP_PAD_V ?= 114
+EP_PAD_V ?= 92
 EP_PAD_W ?= 24
 EP_PAD_W_RO ?= 116
 EP_PAD_W_DATA ?= 0
@@ -1037,6 +1037,7 @@ EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
 EP_PAD_B_BSS ?= 244
 EP_PAD_J_BSS ?= 64
+EP_PAD_C_BSS ?= 248
 EP_PAD_M_BSS ?= 166
 EP_PAD_M_RO ?= 244
 build/m68000/eppad_a.o build/m68000/eppad_b.o build/m68000/eppad_c.o build/m68000/eppad_d.o \
@@ -1047,7 +1048,7 @@ build/m68000/eppad_p.o build/m68000/eppad_q.o build/m68000/eppad_r.o build/m6800
 build/m68000/eppad_t.o build/m68000/eppad_v.o build/m68000/eppad_w.o build/m68000/eppad_x.o build/m68000/eppad_y.o build/m68000/eppad_z.o build/m68000/eppad_u.o build/m68000/eppad_av.o build/m68000/eppad_ab.o build/m68000/eppad_rd.o build/m68000/eppad_ut.o build/m68000/eppad_gd.o build/m68000/eppad_eo.o build/m68000/eppad_pd.o: src/conv/ftpad.S Makefile | build/m68000
 	@mkdir -p $(dir $@)
 	$(XCC) -m68000 $(FT_PAD) -c -o $@ $<
-EP_KEEP = -Wl,-u,ep_pad_a -Wl,-u,ep_pad_a_data -Wl,-u,ep_pad_a_ro -Wl,-u,ep_pad_a_str -Wl,-u,ep_pad_b -Wl,-u,ep_pad_c -Wl,-u,ep_pad_d -Wl,-u,ep_pad_e -Wl,-u,ep_pad_f -Wl,-u,ep_pad_g -Wl,-u,ep_pad_h -Wl,-u,ep_pad_h_ro -Wl,-u,ep_pad_i -Wl,-u,ep_pad_i_ro -Wl,-u,ep_pad_j -Wl,-u,ep_pad_k -Wl,-u,ep_pad_l -Wl,-u,ep_pad_l_data -Wl,-u,ep_pad_m -Wl,-u,ep_pad_n -Wl,-u,ep_pad_o -Wl,-u,ep_pad_p -Wl,-u,ep_pad_q -Wl,-u,ep_pad_r -Wl,-u,ep_pad_s -Wl,-u,ep_pad_s_ro -Wl,-u,ep_pad_t -Wl,-u,ep_pad_v -Wl,-u,ep_pad_w -Wl,-u,ep_pad_w_ro -Wl,-u,ep_pad_w_data -Wl,-u,ep_pad_e_data -Wl,-u,ep_pad_x -Wl,-u,ep_pad_x_ro -Wl,-u,ep_pad_r_ro -Wl,-u,ep_pad_y -Wl,-u,ep_pad_y_ro -Wl,-u,ep_pad_m_bss -Wl,-u,ep_pad_m_ro -Wl,-u,ep_pad_x_bss -Wl,-u,ep_pad_b_ro -Wl,-u,ep_pad_z -Wl,-u,ep_pad_z_ro -Wl,-u,ep_pad_u -Wl,-u,ep_pad_u_ro -Wl,-u,ep_pad_u_data -Wl,-u,ep_pad_b_bss -Wl,-u,ep_pad_j_bss -Wl,-u,ep_pad_av -Wl,-u,ep_pad_ab -Wl,-u,ep_pad_rd_bss -Wl,-u,ep_pad_rd -Wl,-u,ep_pad_ut -Wl,-u,ep_pad_gd -Wl,-u,ep_pad_eo -Wl,-u,ep_pad_pd
+EP_KEEP = -Wl,-u,ep_pad_a -Wl,-u,ep_pad_a_data -Wl,-u,ep_pad_a_ro -Wl,-u,ep_pad_a_str -Wl,-u,ep_pad_b -Wl,-u,ep_pad_c -Wl,-u,ep_pad_d -Wl,-u,ep_pad_e -Wl,-u,ep_pad_f -Wl,-u,ep_pad_g -Wl,-u,ep_pad_h -Wl,-u,ep_pad_h_ro -Wl,-u,ep_pad_i -Wl,-u,ep_pad_i_ro -Wl,-u,ep_pad_j -Wl,-u,ep_pad_k -Wl,-u,ep_pad_l -Wl,-u,ep_pad_l_data -Wl,-u,ep_pad_m -Wl,-u,ep_pad_n -Wl,-u,ep_pad_o -Wl,-u,ep_pad_p -Wl,-u,ep_pad_q -Wl,-u,ep_pad_r -Wl,-u,ep_pad_s -Wl,-u,ep_pad_s_ro -Wl,-u,ep_pad_t -Wl,-u,ep_pad_v -Wl,-u,ep_pad_w -Wl,-u,ep_pad_w_ro -Wl,-u,ep_pad_w_data -Wl,-u,ep_pad_e_data -Wl,-u,ep_pad_x -Wl,-u,ep_pad_x_ro -Wl,-u,ep_pad_r_ro -Wl,-u,ep_pad_y -Wl,-u,ep_pad_y_ro -Wl,-u,ep_pad_m_bss -Wl,-u,ep_pad_m_ro -Wl,-u,ep_pad_x_bss -Wl,-u,ep_pad_b_ro -Wl,-u,ep_pad_z -Wl,-u,ep_pad_z_ro -Wl,-u,ep_pad_u -Wl,-u,ep_pad_u_ro -Wl,-u,ep_pad_u_data -Wl,-u,ep_pad_b_bss -Wl,-u,ep_pad_j_bss -Wl,-u,ep_pad_av -Wl,-u,ep_pad_ab -Wl,-u,ep_pad_rd_bss -Wl,-u,ep_pad_rd -Wl,-u,ep_pad_ut -Wl,-u,ep_pad_gd -Wl,-u,ep_pad_eo -Wl,-u,ep_pad_pd -Wl,-u,ep_pad_c_bss
 # what came after 2.42 (printing: 2.43) linked last, so nothing that was
 # there moves off its cache places (text, its tables, its variables)
 EPDF_LAST = \

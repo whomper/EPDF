@@ -985,6 +985,16 @@ at first. This section is kept up to date: the build, the tests, what a release 
   from doc_open's start, "" again if it fails). gateway.py's GW_MULTI=1 (four PDFs at once; 2.60 fails
   it), and its EPDF case replays the converter with the options the Gateway gave it (a wrapper notes
   them) and checks the sizes and the screen's pens EPDF sent (2.60's rig compared without the pens).
+  Then (10 Dec 2026, for the next release): common 9b0765b45 (88125033's dlg_modal through fast_draw,
+  18fc36f5's conn_rest and conn_flowing, busy_idle without the 5 ms wait while data comes, 915b6cd7's
+  run.py --expect, crc32 by hand, inflate_gzip's room at once, net_sendbuf_got) and gateway/ at
+  AERA-Gateway 1.88 (pdfgate's TCP_NODELAY; pi-test, library-test, gateway.py and GW_MULTI pass);
+  pigate.c's errors say "the Gateway" ("the Gateway answered N", "... sent nothing", "the connection
+  to the Gateway was lost"), and the headers' comments. Pads against a clean v2.60 build (byte for byte
+  the release; the reused worktree's stale EConvert and render.ovl misled a first fit): EP_PAD_J, _V,
+  _C, _P, _A_DATA and a new EP_PAD_C_BSS after conn.o; EC_DL_PAD, EC_GD_PAD, EC_PAD, EC_EC_PAD_RO,
+  EC_PAD_BSS. EPDF.PRG's text off only inside conn.o, dialog.o, doc.o and net_tos.o; render.ovl and
+  CONVTEST at v2.60's places.
   The Library window, option B (decided 3 Dec 2026, every recommendation of its screens; built after
   2.55): a Library menu of its own between Page and Window, as the family puts Window last of its own titles
   (decided 3 Dec 2026) (Open the Library, Store document...

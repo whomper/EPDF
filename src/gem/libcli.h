@@ -39,7 +39,7 @@ int lib_open(const char *path, const char *password);
 int lib_store(const char *local, const char *path, long base);
 /* an edit of the Library document at path, opened at version base: the
    page list (LIBRARY.md: "M 1-2", "A1 1-3") and the inserted PDFs (4 at
-   most), the Pi building the new master. 1 begun */
+   most), the Gateway building the new master. 1 begun */
 int lib_edit(const char *path, long base, const char *const *files, int nfiles, const char *list);
 /* the Library document from stored again at to (another name: its master
    as it is), base as lib_store's */
@@ -54,9 +54,9 @@ int lib_warm(void);		/* the session opening from the start: 1 while it opens */
    how far */
 const char *lib_words(char *w, int n, long *done, long *total);
 /* how it ended (REPO_*), the copy's file, the Library's id and version,
-   what was kept ("master" ...), the Pi's or the line's words */
+   what was kept ("master" ...), the Gateway's or the line's words */
 int lib_result(char *local, int nlocal, long *id, long *ver, char *kept, int nkept, char *why, int nwhy);
-/* Esc: the job stopped (the Pi keeps nothing half made) */
+/* Esc: the job stopped (the Gateway keeps nothing half made) */
 void lib_stop(void);
 /* the Library's own name of a dialog path's last part, without ".pdf",
    in the Atari's set: the window's title */
