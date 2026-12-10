@@ -405,8 +405,8 @@ PREPARE`.
 
 The copy made for this Atari keeps the protection (decided 3 Dec 2026):
 aerapdf writes the variant encrypted, AES-256 (revision 6), under the
-password it was opened with (`--password-fd`, and `--keep-password`, new:
-EPDF's side, in aerapdf). It is cached as any variant, under its id,
+password it was opened with (`--password-fd` and `--keep-password`, in
+aerapdf since EPDF's main of 10 Dec 2026; GATEWAY.md). It is cached as any variant, under its id,
 version and variant, and RETR sends it as it is; EPDF opens it with the
 password it asked for. Until the AERA Gateway runs an aerapdf with
 `--keep-password`, 1.70's way stands: the copy is unprotected, made for one

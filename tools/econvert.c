@@ -160,8 +160,31 @@ done:
 	return rc;
 }
 
+static void wipe(char *p, long n)
+{
+	volatile char *v = p;
+
+	while (n-- > 0)
+		*v++ = 0;
+}
+
+/* the protected copy's random bytes (its file key, salts and IVs) */
+static int urandom(unsigned char *b, int n)
+{
+	int fd = open("/dev/urandom", O_RDONLY);
+	long got = 0, k;
+
+	if (fd < 0)
+		return -1;
+	while (got < n && (k = read(fd, b + got, (size_t)(n - got))) > 0)
+		got += k;
+	close(fd);
+	return got == n ? 0 : -1;
+}
+
 int main(int argc, char **argv)
 {
+	int keep_pw = 0;
 	const char *fonts = "/usr/share/fonts/truetype/liberation", *in = NULL, *out = NULL, *img = NULL;
 	long page = 0;
 	int width = 640, i;
@@ -250,13 +273,15 @@ int main(int argc, char **argv)
 			close(fd);
 			pw[got] = 0;
 			pdf_password(pw);
-			{
-				volatile char *v = pw;	/* (the reader keeps its own; this one wiped) */
-				long k;
-
-				for (k = 0; k < (long)sizeof pw; k++)
-					v[k] = 0;
-			}
+			if (!keep_pw)
+				wipe(pw, (long)sizeof pw);	/* (the reader keeps its own; this one wiped) */
+			else
+				o.keep_password = pw;	/* (wiped after the conversion) */
+		} else if (!strcmp(argv[i], "--keep-password")) {
+			/* the Library's protected copy (LIBRARY.md): written under the
+			   password it was opened with; before --password-fd */
+			keep_pw = 1;
+			o.random = urandom;
 		} else if (!strcmp(argv[i], "--keep-original")) {
 			o.keep_original = 1;	/* each page's original kept, /AERA /Original */
 		} else if (!strcmp(argv[i], "--thumbs")) {
@@ -396,8 +421,14 @@ int main(int argc, char **argv)
 			fprintf(stderr, "econvert: --translate needs a language (en, he, ...) and --translator\n");
 			return 2;
 		}
+		if (keep_pw && !o.keep_password) {
+			fprintf(stderr, "econvert: --keep-password needs --password-fd\n");
+			return 2;
+		}
 		if (cv_convert(in, out, &o, &st, err, sizeof err)) {
 			pdf_password(NULL);
+			if (o.keep_password)
+				wipe((char *)o.keep_password, (long)strlen(o.keep_password));
 			fprintf(stderr, "econvert: %s\n", err);
 			if (strstr(err, "needs a password"))
 				return 5;	/* (pdfgate's 401: the Atari asks again) */
@@ -405,6 +436,8 @@ int main(int argc, char **argv)
 			return st.tr_fail >= 2 && st.tr_fail <= 4 ? st.tr_fail : 1;
 		}
 		pdf_password(NULL);	/* (the reader's copy wiped) */
+		if (o.keep_password)
+			wipe((char *)o.keep_password, (long)strlen(o.keep_password));
 		if (o.translate_to) {
 			if (st.tr_same)
 				fprintf(stderr, "same %s\n", o.translate_to);

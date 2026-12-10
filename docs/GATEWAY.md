@@ -142,6 +142,14 @@ the user's and then the owner's) and wipes its copy; the reader's own copy is wi
 open. An encrypted PDF without the password, or with a wrong one, exits with code 5 and "needs a
 password" on stderr (pdfgate's 401).
 
+`--keep-password` (before `--password-fd`, which it needs: alone it exits with code 2) writes the copy
+encrypted under that same password: AES-256, revision 6 (PDF 1.7's extension level 3 and PDF 2.0),
+a random file key, every stream and string sealed, metadata too. The author's restrictions are
+carried when the original was opened with its user's password (EPDF keeps Copy and Print greyed in
+the copy as in the original); opened with its owner's, the copy has none (`/P -4`). Each copy has its own key
+and `/ID`. EPDF, qpdf and poppler open it with the password and refuse it without
+(`tests/keeppw.py`, in `make test`).
+
 **The Library** (LIBRARY.md): a protected master is stored as it is and not indexed (its text can't
 be read without the password, and the AERA Gateway never keeps one). Its variant is made only when the Atari
 gives the password with its PREPARE (EFTP's review, agreed 2 Dec 2026):
