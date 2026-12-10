@@ -8,6 +8,8 @@ tools as the Gateway makes them (build/econvert as aerapdf, pdftext, pdfedit):
 
     libview.py WORK [MACHINE...]        (Falcon:16 ST:mono; erz: the reference configuration)
     LV_FONT=FreeMono,14 libview.py WORK erz     (the view in a GDOS font)
+    LV_TRACE=ikbd_acia libview.py WORK ST:mono   (Hatari's --trace: a key or a button lost under the
+                                                serial stream, common's serial_bridge.py)
 
 EPDF with GATE= and LIBPORT=, a local book open:
   - the Library's session opened from the start ("library there" before any
@@ -173,7 +175,7 @@ def run(work, machine):
     r = speed.Rig(w, machine, display=os.environ.get("XDISPLAY", ":97"))
     bad = []
     try:
-        r.extra += r.m.network()
+        r.extra += r.m.network() + (["--trace", os.environ["LV_TRACE"]] if os.environ.get("LV_TRACE") else [])
         os.makedirs(os.path.join(r.hd, "EPDF"))
         shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         if os.environ.get("EPDF_PRG"):     # (another build's: its overlays from beside it, a release's)
