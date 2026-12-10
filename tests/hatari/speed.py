@@ -8,7 +8,8 @@ common/tests/speed/speed.py:
 
 The hub's switches, from the environment: AERA_WITH_NVDI=1 (NVDI),
 EPDF_PROF_PRG (another profiled build), EPDF_FONT ("name,size" into
-EPDF.INF), XDISPLAY (the display). A run with EPDF_FONT compares the
+EPDF.INF), EPDF_DOC (a corpus case's name: the rows on it, docs/CORPUS.md),
+XDISPLAY (the display). A run with EPDF_FONT compares the
 menu bar with the one a system-font run left in the same WORK
 (WORK/menubar-MACHINE.png): run that one first.
 
@@ -37,6 +38,21 @@ import natfeats  # noqa: E402 (NATFEATS=1 in the programs' INFs)
 _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "common", "tests", "speed", "speed.py"))
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
+
+
+# EPDF_DOC=NAME: the rows on a corpus case (tools/corpus.json, build/pdfs;
+# the family's 1.7, docs/CORPUS.md) in place of the 30-page book: the pairs
+# name it in their report
+DOC = os.environ.get("EPDF_DOC")
+
+
+def corpus_pdf(name):
+    p = os.path.join(TOP, "build", "pdfs", name + ".pdf")
+    if not os.path.exists(p):
+        subprocess.run([sys.executable, os.path.join(TOP, "tools", "fetch-corpus.py")], check=True)
+    if not os.path.exists(p):
+        sys.exit("speed: no corpus case %s (tools/corpus.json)" % name)
+    return p
 
 
 def mouse(r, x, y, what):
@@ -132,7 +148,10 @@ def run(work, machine):
         if inf:
             r.write("EPDF/EPDF.INF", inf)
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
-        make_pdf(os.path.join(r.hd, "BOOK.PDF"), book(30))
+        if DOC:
+            shutil.copy(corpus_pdf(DOC), os.path.join(r.hd, "BOOK.PDF"))
+        else:
+            make_pdf(os.path.join(r.hd, "BOOK.PDF"), book(30))
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\BOOK.PDF\n")
         natfeats.on(r.hd)
         r.start("C:\\LAUNCH.PRG")
@@ -211,6 +230,8 @@ def run(work, machine):
         menus = [menu_act(r, "View > The page's lines", speed.WINDOW, 184, 28),
                  menu_act(r, "About box", r.about, 36, 28)]
         r.act("About box closed", speed.WINDOW, lambda: r.key("Escape"))
+        if DOC:
+            print("the document: the corpus's %s" % DOC)
         bad = r.report()
         for w in waits:
             print("  FAILED: %s" % w)

@@ -74,8 +74,8 @@ AERA-Atari, never changed here). The whole tree: [docs/BUILDING.md](docs/BUILDIN
 
 ## Tests
 
-`make test` runs the host unit tests and checks the Atari programs; the Hatari and ARAnyM rigs start
-the family's machines and test EPDF on them: [docs/BUILDING.md](docs/BUILDING.md#tests).
+EPDF is tested on a real Falcon and in daily use there, and on the family's emulated machines; `make test`
+runs the unit tests, the rest is in [docs/BUILDING.md](docs/BUILDING.md#tests).
 
 ## Licence
 

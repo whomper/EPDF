@@ -40,6 +40,10 @@ common/     the shared AERA library (from AERA-Atari; never changed here)
 
 ## Tests
 
+EPDF is tested on a real Falcon (TOS 4.04, NVDI, an accelerated 68030) before and after each release,
+and is in daily use there. The emulated machines below add the rest: the ST, the TT and the FireBee are
+tested in emulation. The rigs run on a corpus of real-world PDFs, listed in [CORPUS.md](CORPUS.md).
+
 `make test` runs the host unit tests (the text layout, the page store, the document view, the
 settings file, the CCITT decoder) and checks the Atari programs: no FPU instruction in a 68030
 build, no word or long at an odd stack offset in the 68000 one.

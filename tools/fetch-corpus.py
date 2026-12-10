@@ -160,6 +160,13 @@ def main():
                     ok = True
                 except ImportError:
                     print("  reportlab is missing: left out")
+            elif e["gen"] == "orbit":
+                try:
+                    import gen_orbit
+                    gen_orbit.generate(dest, os.path.join(OUT, "photos"))
+                    ok = True
+                except ImportError:
+                    print("  reportlab or PIL is missing: left out")
             elif e["gen"] == "charts":
                 try:
                     gen_charts(dest)
