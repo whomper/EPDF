@@ -369,7 +369,14 @@ typedef struct {
 	   (PIMG_T, its size as shown, "t" in its line: EConvert, a photo's
 	   page; decided 29 Nov 2026). EPDF's text view shows it as before */
 	int turns;
+	/* set by the caller: the text a highlight annotation covers comes
+	   between PT_MARK_ON, three hex digits of its colour (4:4:4, "FF0"
+	   yellow) and PT_MARK_OFF, within a line (the text view's highlights,
+	   decided 5 Dec 2026; src/view/marks.c takes them out) */
+	int marks;
 } PTEXT;
+#define PT_MARK_ON '\x01'
+#define PT_MARK_OFF '\x02'
 void ptext_init(PTEXT *t);
 void ptext_free(PTEXT *t);
 /* run page n's content and set its text in reading order */

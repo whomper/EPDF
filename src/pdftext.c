@@ -1429,6 +1429,13 @@ typedef struct {
 	POBJ *lost_res[4];
 	char lost_name[4][24];
 	int glyphwise;			/* the page set a glyph at a time with its spaces as characters (emit_line) */
+	/* PTEXT.marks: the page's highlights (read_marks), boxes x0 y0 x1 y1 in
+	   the chunks' space, their colours 4:4:4; the mark open in the line
+	   being written (its colour + 1, 0 none) */
+	fx *hl;
+	unsigned short *hlc;
+	int nhl;
+	int mark_on;
 	/* show_simple's advances: a code's advance in text space for the font
 	   and the state they were made for, each made the first time the code
 	   is shown (13 Nov 2026, the speed phase) */
@@ -3332,6 +3339,212 @@ static int rtl_side(const char *s, int len)
 	return 1;
 }
 
+/*
+ * The text view's highlights (decided 5 Dec 2026; their look 6 Dec 2026):
+ * with PTEXT.marks set, the characters a highlight annotation covers come
+ * between MARK_ON and three hex digits of its colour (4:4:4) and MARK_OFF.
+ * A character is under a highlight when its middle is in one of its boxes:
+ * its place along its piece in proportion to its characters (the pieces
+ * keep no glyph's own place), a third of the font's size above the line.
+ */
+#define HL_MAX 64
+
+static int mark_at(IX *x, fx px, fx py)
+{
+	const fx *b = x->hl;
+	int i;
+
+	for (i = 0; i < x->nhl; i++, b += 4)
+		if (px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3])
+			return x->hlc[i] + 1;
+	return 0;
+}
+
+static void mark_set(IX *x, SBUF *o, int m)
+{
+	static const char hex[] = "0123456789ABCDEF";
+
+	if (m == x->mark_on)
+		return;
+	if (x->mark_on) {
+		/* (the spaces it ended with go after it: a space keeps the mark
+		   it follows, so a highlight's edge is a word's) */
+		long k = (long)o->len;
+
+		while (k > 0 && o->s[k - 1] == ' ')
+			k--;
+		sb_addc(o, PT_MARK_OFF);
+		if (k < (long)o->len - 1) {
+			memmove(o->s + k + 1, o->s + k, (size_t)(o->len - 1 - k));
+			o->s[k] = PT_MARK_OFF;
+		}
+	}
+	if (m) {
+		sb_addc(o, PT_MARK_ON);
+		sb_addc(o, hex[((m - 1) >> 8) & 15]);
+		sb_addc(o, hex[((m - 1) >> 4) & 15]);
+		sb_addc(o, hex[(m - 1) & 15]);
+	}
+	x->mark_on = m;
+}
+
+/* a third of the font's size above the line, across the piece's
+   advance (a page turned a quarter runs up or down) */
+static void mark_up(const CH *c, fx *ux, fx *uy)
+{
+	fx u = fxabs(c->fs) / 3;
+
+	*ux = *uy = 0;
+	if (c->y < -(4000L << 16))	/* (upright text laid flat: its up isn't known) */
+		return;
+	if (fxabs(c->dx) >= fxabs(c->dy))
+		*uy = c->dx >= 0 ? u : -u;
+	else
+		*ux = c->dy >= 0 ? -u : u;
+}
+
+/* the mark of a whole piece (a right-to-left one): at its middle */
+static int piece_mark(IX *x, const CH *c)
+{
+	fx ux, uy;
+
+	if (!x->nhl)
+		return 0;
+	mark_up(c, &ux, &uy);
+	return mark_at(x, c->x + c->dx / 2 + ux, c->y + c->dy / 2 + uy);
+}
+
+/* a left-to-right piece, a character at a time where the page has highlights */
+static void put_piece(IX *x, SBUF *o, const CH *c)
+{
+	const char *s = x->txt.s + c->off;
+	int n = c->len, i, k = 0, cps = 0;
+	fx ux, uy;
+
+	if (!x->nhl) {
+		sb_add(o, s, n);
+		return;
+	}
+	mark_up(c, &ux, &uy);
+	for (i = 0; i < n; i++)
+		if (((unsigned char)s[i] & 0xC0) != 0x80)
+			cps++;
+	for (i = 0; i < n; k++) {
+		int l = 1;
+		fx px = c->x + (fx)(((int64_t)c->dx * (2 * k + 1)) / (2 * cps)) + ux;
+		fx py = c->y + (fx)(((int64_t)c->dy * (2 * k + 1)) / (2 * cps)) + uy;
+
+		while (i + l < n && ((unsigned char)s[i + l] & 0xC0) == 0x80)
+			l++;
+		if (s[i] != ' ')	/* (a space keeps the mark before it) */
+			mark_set(x, o, mark_at(x, px, py));
+		sb_add(o, s + i, l);
+		i += l;
+	}
+}
+
+/* the page's highlights (not hidden), their /QuadPoints (else /Rect)
+   through the page's turn as the chunks are, and their /C */
+static void read_marks(IX *x, POBJ *pg)
+{
+	PDOC *d = x->d;
+	POBJ *ar = pd_get(d, pg, "Annots");
+	const fx *m = x->gs.ctm;
+	long i;
+
+	if (!ar || ar->t != PO_ARR || !ar->a)
+		return;
+	for (i = 0; i < ar->a && i < 500; i++) {
+		POBJ *an = pdf_res(d, pa_at(ar, i)), *q, *c;
+		const char *sub;
+		unsigned rgb = 0xFF0;		/* (yellow where it names none) */
+		int step = 8;
+		long k;
+
+		if (!an || an->t != PO_DICT)
+			continue;
+		sub = pd_name(d, an, "Subtype");
+		if (!sub || strcmp(sub, "Highlight") || (pd_int(d, an, "F", 0) & (2 | 32)))
+			continue;
+		q = pd_get(d, an, "QuadPoints");
+		if (!q || q->t != PO_ARR || q->a < 8) {
+			q = pd_get(d, an, "Rect");
+			step = 4;
+			if (!q || q->t != PO_ARR || q->a < 4)
+				continue;
+		}
+		c = pd_get(d, an, "C");
+		if (c && c->t == PO_ARR && (c->a == 1 || c->a == 3 || c->a == 4)) {
+			fx v[4];
+			int j;
+
+			for (j = 0; j < c->a; j++) {
+				v[j] = num_of(pdf_res(d, pa_at(c, j)));
+				if (v[j] < 0)
+					v[j] = 0;
+				if (v[j] > FX_ONE)
+					v[j] = FX_ONE;
+			}
+			if (c->a == 1)
+				v[1] = v[2] = v[0];
+			else if (c->a == 4)
+				for (j = 0; j < 3; j++)
+					v[j] = fxmul(FX_ONE - v[j], FX_ONE - v[3]);
+			rgb = 0;
+			for (j = 0; j < 3; j++)
+				rgb = rgb << 4 | (unsigned)((v[j] * 15 + FX_ONE / 2) >> 16);
+		}
+		if (!x->hl) {
+			x->hl = pdf_malloc(d, 3 * HL_MAX * 4 * (long)sizeof(fx));
+			x->hlc = pdf_malloc(d, 3 * HL_MAX * (long)sizeof(short));
+			if (!x->hl || !x->hlc)
+				return;
+		}
+		for (k = 0; k + step <= q->a && x->nhl < HL_MAX; k += step) {
+			fx p[8], *b = x->hl + 4 * x->nhl;
+			int j;
+
+			for (j = 0; j < step; j++)
+				p[j] = num_of(pdf_res(d, pa_at(q, k + j)));
+			if (step == 4) {	/* the rect's corners, as quads */
+				p[4] = p[0]; p[5] = p[3];
+				p[6] = p[2]; p[7] = p[1];
+			}
+			for (j = 0; j < 4; j++) {
+				fx px = fxmul(p[2 * j], m[0]) + fxmul(p[2 * j + 1], m[2]) + m[4];
+				fx py = fxmul(p[2 * j], m[1]) + fxmul(p[2 * j + 1], m[3]) + m[5];
+
+				if (!j || px < b[0]) b[0] = px;
+				if (!j || py < b[1]) b[1] = py;
+				if (!j || px > b[2]) b[2] = px;
+				if (!j || py > b[3]) b[3] = py;
+			}
+			x->hlc[x->nhl++] = (unsigned short)rgb;
+		}
+	}
+}
+
+/* the highlights as upright text is laid flat below (along its run, the
+   page's x as y far below the page): one for text running up, one for
+   text running down, their sample at the baseline */
+static void marks_flat(IX *x)
+{
+	int n = x->nhl, i;
+
+	for (i = 0; i < n; i++) {
+		fx *b = x->hl + 4 * i, *u = x->hl + 4 * (x->nhl), *w = u + 4;
+
+		u[0] = b[1];
+		u[2] = b[3];
+		w[0] = -b[3];
+		w[2] = -b[1];
+		u[1] = w[1] = -b[2] - (8000L << 16);
+		u[3] = w[3] = -b[0] - (8000L << 16);
+		x->hlc[x->nhl++] = x->hlc[i];
+		x->hlc[x->nhl++] = x->hlc[i];
+	}
+}
+
 /* a right-to-left piece in logical order: its characters last to first,
    but a run of digits or Latin letters (with the . , : / - @ _ + %
    between them) kept as it reads, and a bracket turned (27 Nov 2026:
@@ -3395,7 +3608,7 @@ static __attribute__((noinline, noclone)) void ltr_pieces(IX *x, CH *c, long a, 
 			if (gap > fxmul(fs, gapmin) && o->len && o->s[o->len - 1] != ' ' && !c[i].sp)
 				sb_addc(o, ' ');
 		}
-		sb_add(o, x->txt.s + c[i].off, c[i].len);
+		put_piece(x, o, &c[i]);
 	}
 }
 
@@ -3489,6 +3702,7 @@ static void emit_line(IX *x, CH *c, long a, long b, PTEXT *t)
 					if (o->len > from && o->s[o->len - 1] != ' ' && !c[i].sp &&
 					    gap_is_space(c, i, i + 1, gapmin))
 						sb_addc(o, ' ');
+					mark_set(x, o, piece_mark(x, &c[i]));
 					rtl_piece(o, x->txt.s + c[i].off, c[i].len);
 					i--;
 					continue;
@@ -3514,6 +3728,7 @@ static void emit_line(IX *x, CH *c, long a, long b, PTEXT *t)
 					o->len -= k - from;
 				}
 			}
+			mark_set(x, o, 0);
 			return;
 		}
 	}
@@ -3553,10 +3768,12 @@ static void emit_line(IX *x, CH *c, long a, long b, PTEXT *t)
 						sb_addc(o, ' ');
 				}
 				first = 0;
+				mark_set(x, o, piece_mark(x, &c[k]));
 				rtl_piece(o, x->txt.s + c[k].off, c[k].len);
 			}
 		}
 	}
+	mark_set(x, o, 0);
 }
 
 /* the line just written (it ends at text[len]) ends in a number after a
@@ -3976,7 +4193,7 @@ static void assemble(IX *x, PTEXT *t)
 	   of its own after the page's text, one for each place it stands */
 	{
 		fx vx = 0, vfs = 0;
-		int up = 0;
+		int up = 0, flat = 0;
 
 		for (i = 0; i < x->nch; i++) {
 			CH *c = &x->ch[i];
@@ -3990,6 +4207,10 @@ static void assemble(IX *x, PTEXT *t)
 			   as they were) */
 			if (fxabs(c->dy) > 8 * fxabs(c->dx) || (blank && vfs && !c->dy && fxabs(c->x - vx) < vfs)) {
 				fx along;
+
+				if (x->nhl && !flat)
+					marks_flat(x);
+				flat = 1;
 
 				if (c->dy)
 					up = c->dy > 0;
@@ -4241,6 +4462,8 @@ int pdf_page_text(PDOC *d, long n, PTEXT *t)
 	if (rot == 90) { x.gs.ctm[0] = 0; x.gs.ctm[1] = -FX_ONE; x.gs.ctm[2] = FX_ONE; x.gs.ctm[3] = 0; }
 	else if (rot == 180) { x.gs.ctm[0] = -FX_ONE; x.gs.ctm[3] = -FX_ONE; }
 	else if (rot == 270) { x.gs.ctm[0] = 0; x.gs.ctm[1] = FX_ONE; x.gs.ctm[2] = -FX_ONE; x.gs.ctm[3] = 0; }
+	if (t->marks)
+		read_marks(&x, pg);	/* (through the page's turn alone, as the chunks start) */
 	x.gs.th = FX_ONE;
 	x.gs.fs = 0;
 	memcpy(x.tm, IDENT, sizeof x.tm);
@@ -4286,6 +4509,10 @@ int pdf_page_text(PDOC *d, long n, PTEXT *t)
 	fprintf(stderr, "page %ld: chunks %ld (%ld KB), ops %ld KB, sb %ld KB, txt %ld KB, mem %ld KB\n", n, x.nch,
 		x.capch * (long)sizeof(CH) / 1024, x.opcap * (long)sizeof(OP) / 1024, x.sbcap / 1024, (long)x.txt.cap / 1024, d->st.mem / 1024);
 #endif
+	if (x.hl)
+		pdf_free(d, x.hl, HL_MAX * 4 * (long)sizeof(fx));
+	if (x.hlc)
+		pdf_free(d, x.hlc, HL_MAX * (long)sizeof(short));
 	pdf_free(d, x.ch, x.capch * (long)sizeof(CH));
 	pdf_free(d, x.sb, x.sbcap);
 	pdf_free(d, x.ops, x.opcap * (long)sizeof(OP));
