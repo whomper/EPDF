@@ -3419,7 +3419,7 @@ static void put_piece(IX *x, SBUF *o, const CH *c)
 {
 	const char *s = x->txt.s + c->off;
 	int n = c->len, i, k = 0, cps = 0;
-	fx ux, uy;
+	fx ux, uy, sx, sy;
 
 	if (!x->nhl) {
 		sb_add(o, s, n);
@@ -3429,10 +3429,13 @@ static void put_piece(IX *x, SBUF *o, const CH *c)
 	for (i = 0; i < n; i++)
 		if (((unsigned char)s[i] & 0xC0) != 0x80)
 			cps++;
+	sx = cps ? c->dx / cps : 0;	/* a character's step along the piece */
+	sy = cps ? c->dy / cps : 0;
 	for (i = 0; i < n; k++) {
 		int l = 1;
-		fx px = c->x + (fx)(((int64_t)c->dx * (2 * k + 1)) / (2 * cps)) + ux;
-		fx py = c->y + (fx)(((int64_t)c->dy * (2 * k + 1)) / (2 * cps)) + uy;
+		/* (no 64-bit product: libgcc's for a 68000 holds a 68020's muls.l) */
+		fx px = c->x + sx * k + sx / 2 + ux;
+		fx py = c->y + sy * k + sy / 2 + uy;
 
 		while (i + l < n && ((unsigned char)s[i + l] & 0xC0) == 0x80)
 			l++;

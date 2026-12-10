@@ -84,6 +84,9 @@ build/glyphjob: tools/glyphjob.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSS
 build/imgdump: tools/imgdump.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC) $(HDRS) | build
 	$(CC) $(HCFLAGS) -o $@ tools/imgdump.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) $(BSSL_SRC)
 
+build/test_marks: tests/test_marks.c src/view/marks.c src/view/marks.h common/src/charset.c | build
+	$(CC) $(HCFLAGS) -Isrc/view -fsanitize=address,undefined -o $@ tests/test_marks.c src/view/marks.c common/src/charset.c
+
 build/test_trpara: tests/test_trpara.c src/view/trpara.c src/view/trpara.h common/src/charset.c | build
 	$(CC) $(HCFLAGS) -Isrc/view -fsanitize=address,undefined -o $@ tests/test_trpara.c src/view/trpara.c common/src/charset.c
 
@@ -143,12 +146,13 @@ fuzz: build/fuzz_jpx build/fuzz_jbig2
 build/jb2dec: tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c src/jbig2.h src/mq.h src/ccitt.h | build
 	$(CC) $(HCFLAGS) -fsanitize=address,undefined -o $@ tools/jb2dec.c src/jbig2.c src/mq.c src/ccitt.c
 
-test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/test_libname build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/jb2dec build/jpxdec build/imgshow
+test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/test_libname build/test_xe build/test_ccitt build/test_textview build/test_inf build/test_tstore build/test_docview build/test_search build/pdftext build/econvert build/test_pens build/test_trpara build/test_marks build/jb2dec build/jpxdec build/imgshow
 	build/test_xe
 	build/test_pgshare
 	build/test_libname
 	build/test_pens
 	build/test_trpara
+	build/test_marks
 	python3 tests/convtext.py
 	python3 tests/translate.py
 	python3 tests/ccitt.py
@@ -193,9 +197,10 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	  build/cflib/m68000/epdflib.elf build/cfec/m68030/econvert.elf build/cfovl/m68030ovl/render.elf; do \
 	  [ -f $$f ] && set -- "$$@" $$f:cfv4e; done; \
 	[ $$# = 0 ] || python3 common/tools/basereg.py "$$@"
-	@# (EPDF.PRG's overlays run on a 68000: no 68020 instruction in them, as
-	@# libgcc's division had, its bsr.l; src/gem/epovl.h)
-	@for f in build/m68000/epdfnet.elf build/m68000/epdfedit.elf; do [ -f $$f ] || continue; \
+	@# (EPDF.PRG and its overlays run on a 68000: no 68020 instruction in them,
+	@# as libgcc's division had, its bsr.l, and its 64-bit product __muldi3,
+	@# its muls.l; src/gem/epovl.h)
+	@for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf build/m68000/epdflib.elf; do [ -f $$f ] || continue; \
 	  python3 common/tools/oddaccess.py $$f || exit 1; tools/nofpu.sh $$f || exit 1; \
 	  n=$$(m68k-linux-gnu-objdump -d $$f | awk -F'\t' '{ print $$3 }' | \
 	       grep -cE '^(bsrl|bral|b[a-z][a-z]l|extbl|mul[su]l|div[su]l|rtd|chk2|cas|bf[a-z]+)\b' || true); \
@@ -797,7 +802,7 @@ build/m68000/version.c: FORCE | build/m68000
 FORCE:
 .PHONY: FORCE
 GEM_SRC = src/gem/epdf.c src/gem/doc.c src/gem/rdraw.c common/src/ovl.c src/gem/textwin.c src/gem/badge.c src/gem/find.c src/gem/font.c src/gem/pics.c src/gem/gemui.c src/gem/menu.c src/gem/about.c \
-          src/view/textview.c src/view/docview.c src/view/tstore.c src/view/inf.c src/view/search.c common/ui/bgwork.c common/ui/twin.c \
+          src/view/textview.c src/view/docview.c src/view/tstore.c src/view/inf.c src/view/search.c src/view/marks.c common/ui/bgwork.c common/ui/twin.c \
           src/pdfimg.c src/ccitt.c src/jbig2.c src/mq.c src/jpx.c src/rscale.c $(PIC_SRC) \
           common/atari/gem.c common/atari/crash.c common/ui/mbar.c common/ui/aboutbox.c common/ui/aboutline.c \
           common/ui/alert.c common/ui/dialog.c common/ui/field.c common/ui/av.c common/ui/text.c common/ui/textcells.c common/ui/clip.c common/ui/iconify.c common/ui/help.c common/ui/dd.c common/ui/popup.c common/ui/fontsel.c common/ui/click.c common/ui/progbar.c common/ui/enlarge.c \
@@ -1160,6 +1165,10 @@ track-test: binary/EPDF.PRG binary/LAUNCH.PRG
 goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/gotopage.py build/goto
 .PHONY: goto-test
+# a page's highlights in the text view: the pen behind the words (Falcon:16), the line under them (ST:mono)
+highlights-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/highlights.py build/highlights
+.PHONY: highlights-test
 # the Library's session against a Gateway that never answers: given up and tried again under File > Open
 libwait-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/libwait.py build/libwait
