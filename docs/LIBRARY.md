@@ -549,8 +549,8 @@ words in an alert, as the other failures.
   with a 553 and its words. The Atari cuts a proposed title at the same set
   and refuses it in the save dialog first.
 - **The Library window as built** (option B, its screens decided 3 Dec 2026;
-  src/gem/libview.c in `epdflib.ovl`, its list on src/gem/listview.c, made to
-  move to common's ui/). The Library menu sits between Page and Window and is
+  src/gem/libview.c in `epdflib.ovl`, its list on common/ui/listview.c (made in src/gem first, to
+  move; in common's ui/ since 10 Dec 2026). The Library menu sits between Page and Window and is
   greyed without GATE=: Open the Library, Store document... ^T, Find in the
   Library. The window is outside the documents' set (^W and ^U treat it as
   one more window; ^U closes it and leaves EPDF running). Folders at the left

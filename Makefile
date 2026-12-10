@@ -813,7 +813,7 @@ GEM_SRC = src/gem/epdf.c src/gem/doc.c src/gem/rdraw.c common/src/ovl.c src/gem/
           src/gem/trview.c src/view/trpara.c common/src/translate.c common/ui/langs.c common/ui/panebar.c common/ui/settings.c common/ui/dlgbuild.c \
           common/ui/scrpens.c common/ui/tcpix.c src/gem/prjob.c common/ui/print.c common/ui/filepick.c common/atari/dirread.c common/src/dirlist.c common/ui/fsel.c \
           src/gem/edjob.c src/pdfcopy.c src/pdfsave.c src/gem/epovl.c src/gem/epdoc.c common/ui/winset.c common/ui/askpass.c common/ui/eye.c \
-          src/gem/libcli.c src/libname.c common/src/repo.c common/src/ftp.c common/src/ctime.c src/gem/libview.c src/gem/listview.c
+          src/gem/libcli.c src/libname.c common/src/repo.c common/src/ftp.c common/src/ctime.c src/gem/libview.c common/ui/listview.c
 GEM_OBJ = $(patsubst %.c,build/m68000/%.o,$(GEM_SRC)) build/m68000/version.o build/m68000/sting_s.o
 build/m68000/sting_s.o: common/atari/sting.S | build/m68000
 	$(XCC) -m68000 -c -o $@ $<
@@ -884,7 +884,7 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 # into TT RAM where there is some (epovl.c's pf_ovl_alloc). pigate.o's option builder (pg_query) is in it
 # too, as in epdfnet.ovl: the variant is the Gateway's options
 EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o \
-             common/ui/busy.o src/gem/libview.o src/gem/listview.o)
+             common/ui/busy.o src/gem/libview.o common/ui/listview.o)
 EP_OVL_ABI := $(shell cat VERSION $(sort $(HDRS)) | cksum | cut -d' ' -f1)UL
 EP_OVL_CPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68000/src/gem/epovl.o: XFLAGS += -DEP_OVL_ABI=$(EP_OVL_ABI)

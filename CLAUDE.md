@@ -1024,7 +1024,7 @@ at first. This section is kept up to date: the build, the tests, what a release 
   EPDF's own; the list as common/ui/listview.c (EFTP's file pane the model), the folder column EPDF's
   own on panebar, the find field on field.c with the filter a bgwork job.
   Built on main (10 Dec 2026; docs/LIBRARY.md "The Library window as built"): src/gem/libview.c in
-  epdflib.ovl, its list src/gem/listview.c (for common/ui: its state the caller's LISTVIEW, the
+  epdflib.ovl, its list common/ui/listview.c (moved there from src/gem: its state the caller's LISTVIEW, the
   hub's 10 Dec answer), the requests on libcli.c's job stack as Q_WIN (lib_w_begin/slice/end), the
   window outside winset (lib_front; ^U closes it, ^W includes it); the Library menu between Page
   and Window moved Window to x 360 and Options to 436 on ST high (the rigs' clicks with it). A press
