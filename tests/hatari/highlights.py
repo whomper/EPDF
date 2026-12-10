@@ -10,10 +10,12 @@ A page of three lines, a cyan highlight on "Beta Gamma" in the first and
 a yellow one (no /C) over the whole second; the third is plain. On a colour
 screen the shot's text area holds a light pen that is neither white nor
 black (the words on it); on ST high none (a line under the marked words:
-the shot shows it).
+the shot shows it). Each machine twice: the page, and its optimised copy
+(build/econvert's, its /AERA /Marks).
 """
 import os
 import shutil
+import subprocess
 import sys
 import time
 
@@ -54,14 +56,25 @@ def wait(r, what, count=1, most=60):
     return r.console().count(what) >= count
 
 
-def run(work, machine):
-    r = speed.Rig(os.path.join(work, machine.replace(":", "_")), machine, display=os.environ.get("XDISPLAY", ":94"))
+def run(work, machine, copy):
+    r = speed.Rig(os.path.join(work, machine.replace(":", "_") + ("_copy" if copy else "")), machine,
+                  display=os.environ.get("XDISPLAY", ":94"))
     bad = []
     try:
         os.makedirs(os.path.join(r.hd, "EPDF"))
         shutil.copy(os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         page(os.path.join(r.hd, "MARKS.PDF"))
+        if copy:
+            # (its optimised copy, made by build/econvert: /AERA /Marks)
+            os.rename(os.path.join(r.hd, "MARKS.PDF"), os.path.join(r.hd, "SRC.PDF"))
+            p = subprocess.run([os.path.join(TOP, "build", "econvert"), "--fonts",
+                                os.path.join(TOP, "third_party", "liberation", "fonts"),
+                                os.path.join(r.hd, "SRC.PDF"), os.path.join(r.hd, "MARKS.PDF")],
+                               capture_output=True, text=True)
+            os.remove(os.path.join(r.hd, "SRC.PDF"))
+            if p.returncode:
+                bad.append("econvert: %s" % p.stderr[-200:])
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\MARKS.PDF\n")
         natfeats.on(r.hd)
         r.start("C:\\LAUNCH.PRG", ready="EPDF started")
@@ -93,7 +106,8 @@ def main(argv):
     work = os.path.abspath(argv[0])
     bad = []
     for m in argv[1:] or ["Falcon:16", "ST:mono"]:
-        bad += ["%s: %s" % (m, b) for b in run(work, m)]
+        for copy in (False, True):
+            bad += ["%s%s: %s" % (m, " copy" if copy else "", b) for b in run(work, m, copy)]
     for b in bad:
         print("FAIL", b)
     return 1 if bad else 0

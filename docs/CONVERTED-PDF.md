@@ -38,6 +38,7 @@ Each page dictionary has an entry `/AERA`, a dictionary:
 | `/Double` | where the converting machine had the memory: `/Mono` at twice its width, shown when the page is clicked in View > Pages |
 | `/Translation` | in a translated file (the catalog's `/AERA /Translate`): a stream (FlateDecode), the page's text translated into `/To` (below) |
 | `/Unicode` | only where the Atari's character set lost letters of the page's text (Greek, for one): a stream (FlateDecode), the page's text in UTF-8 as the extractor read it, which EPDF sends for translation in place of `/Text`'s `?` |
+| `/Marks` | where the page has highlights (annotations of the subtype `/Highlight` that aren't hidden): an array of integers, three for each highlighted run of `/Text` in order: its first byte's offset in `/Text`, its length in bytes, and its colour as 4:4:4 RGB (`0xFF0` yellow; yellow where the highlight names none). EPDF's text view marks those words. The page's other marks (notes, underlines, shapes) are drawn into `/Mono`, `/Colour` and `/Double` as the page shows them |
 | `/From` | in a translated file: the language the page's text was in, a name as `/To`'s; `/Same` when it was in `/To` already (then the page has no `/Translation`, and `/Text` is shown) |
 | `/Original` | when the batch kept them (below): the original page as a form XObject |
 | `/Source` | in a file EPDF saved from pages of other converted files (below): the page's own original, the catalog's `/Source`'s keys and `/Page`, its page number there (from 1) |
@@ -177,6 +178,6 @@ pages has no catalog `/AERA`.
 ## Versions
 
 Version 1 is this document; `/Original`, `/AERARotate` and a page's own `/Source` were added to it on 29 Nov
-2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), every page's `/Colour` for a known screen and the true-colour `/Colour` on 8 Dec 2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026
+2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), every page's `/Colour` for a known screen and the true-colour `/Colour` on 8 Dec 2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026, `/Marks` on 10 Dec 2026
 (a reader that doesn't know them shows `/Text`, as before). A later version adds keys. A reader of version 1 ignores keys it doesn't know,
 and a file whose `/Version` it doesn't know is read as a standard PDF.

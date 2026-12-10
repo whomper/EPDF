@@ -277,6 +277,9 @@ int pdf_prepared_page(PDOC *d, long n, SBUF *text, PPREP *pp);
 int pdf_prepared_translation(PDOC *d, const PPREP *pp, SBUF *text);
 /* the page's /Unicode into text: 0, or -1 */
 int pdf_prepared_unicode(PDOC *d, const PPREP *pp, SBUF *text);
+/* page n's highlights (/AERA /Marks: offset and length in /Text, 4:4:4
+   colour, three numbers a run): at most max runs into v, their count */
+int pdf_prepared_marks(PDOC *d, long n, long *v, int max);
 
 
 /* ------------------------------------------------------------------ text */

@@ -39,6 +39,8 @@ static PDOC *doc EPDOC;
    document's heap, a pointer in the block (epdoc.h) */
 static DMARK *mks EPDOC;
 static long mks_n EPDOC, mks_cap EPDOC;
+static long *rmk EPDOC;			/* a converted page's /Marks as read (the reader's), malloc'd */
+static int rmk_n EPDOC;
 #define PAGE_MARKS 64			/* a page's runs at most (pdftext.c's HL_MAX boxes) */
 static void marks_put(long n, const MKSPAN *sp, int k);
 static int docs_open;			/* documents open in all the windows (render.ovl kept while any is) */
@@ -827,6 +829,9 @@ static void reader(void)
 			/* a converted PDF: the page's text as the store keeps it */
 			if (pdf_prepared_page(doc, rpage, &rt->text, &rprep) != 0)
 				rt->failed = 1;
+			rmk_n = 0;
+			if (!rt->failed && (rmk || (rmk = malloc(3 * PAGE_MARKS * sizeof *rmk)) != NULL))
+				rmk_n = pdf_prepared_marks(doc, rpage, rmk, PAGE_MARKS);
 			else if (rprep.trans >= 0 && tr_from_file()) {
 				/* (read only with Translate on: Off reads nothing new) */
 				rtrans.len = 0;
@@ -1955,6 +1960,9 @@ void doc_close(void)
 	free(mks);
 	mks = NULL;
 	mks_n = mks_cap = 0;
+	free(rmk);
+	rmk = NULL;
+	rmk_n = 0;
 	pdf_close(doc);
 	free(doc);
 	doc = NULL;
@@ -2156,6 +2164,22 @@ long doc_slice(unsigned long ms)
 		else
 			len = 0;
 		pages_note(n, &rprep);
+		{
+			MKSPAN sp[PAGE_MARKS];
+			int k, j = 0;
+
+			for (k = 0; k < rmk_n && a; k++)
+				if (rmk[3 * k] + rmk[3 * k + 1] <= len) {
+					sp[j].off = rmk[3 * k];
+					sp[j].len = rmk[3 * k + 1];
+					sp[j++].rgb = (unsigned short)rmk[3 * k + 2];
+				}
+			if (j)
+				marks_put(n, sp, j);
+			else if (mks_n)
+				marks_put(n, NULL, 0);	/* (none now) */
+			rmk_n = 0;
+		}
 		if (a && ruse.len > 0)
 			usrc_note(n, ruse.s, ruse.len, a, len);
 		else if (n == u_page)
@@ -2174,8 +2198,10 @@ long doc_slice(unsigned long ms)
 
 			a = rt->text.s && rt->text.len > 0 ?
 				mk_to_atari(rt->text.s, rt->text.len, &len, sp, PAGE_MARKS, &k) : NULL;
-			if (k || mks_n)
+			if (k)
 				marks_put(n, sp, k);
+			else if (mks_n)
+				marks_put(n, NULL, 0);	/* (none now) */
 			if (a && mk_any(rt->text.s, rt->text.len))
 				rt->text.len = mk_strip(rt->text.s, rt->text.len);
 		}

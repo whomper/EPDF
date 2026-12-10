@@ -913,6 +913,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   the words (the nearest light pen), on ST high a line under them (a dot pattern made the words hard
   to read). The converter's half is on the highlights branch (6b70b98d6, tests/annots.py), kept off
   2.58 so the feature ships whole with the text view's marking and the Library window.
+  On main since 10 Dec 2026: the converter's half (678808e5e); the extractor's marks (PTEXT.marks:
+  PT_MARK_ON + 3 hex digits, PT_MARK_OFF; spaces at a run's edges outside it; upright text laid flat
+  gets its boxes laid flat, marks_flat; tests/marks.py); src/view/marks.c (a run at a time through
+  cs_to_atari, offsets in the stored text; build/test_marks); doc.c's table (doc_page_marks, a
+  pointer in the block; none while a translation shows) and textwin.c's mark_cells (pens 2-15 light
+  enough for black letters, else a line under; Hebrew a cell at a time); a converted page's
+  /AERA /Marks (offset, length, colour in /Text; conv.c moves the runs with the lines it copies,
+  pdf_prepared_marks reads them; econvert --store shows them with PDFTEXT_MARKS). A 64-bit product
+  in EPDF.PRG is libgcc's __muldi3 with a 68020's muls.l (ST:mono's illegal instruction): make test
+  now checks EPDF.PRG and epdflib.ovl for 68020 instructions. Rig tests/hatari/highlights.py
+  (`make highlights-test`: Falcon:16 and ST:mono, the page and its copy). aerapdf needs
+  src/view/marks.c in its build.
   2.58 (decided 6 Dec 2026: what main held, released through the gate): the Hebrew glyph-wise fix
   above; the file dialog's list in the chosen font (common's filepick_cell, 994c78db: font.c gives
   the view font's cell while the dialog is up, gemui.c's text_at through text_cells_n for a GDOS

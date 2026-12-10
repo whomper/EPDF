@@ -12,7 +12,11 @@ from scratch, read by build/pdftext with PDFTEXT_MARKS=1 ([[RGB:...]]):
   a highlight with /Rect and no /QuadPoints, /C a grey: marked "888";
   no highlights: the text as before, byte for byte without PDFTEXT_MARKS.
 
-Needs build/pdftext (make test)."""
+The optimised copy keeps them: build/econvert converts the page (plain, and
+with a picture's line before the words, which the converter rewrites), its
+/AERA /Marks read back as EPDF's store has them where the original's are.
+
+Needs build/pdftext and build/econvert (make test)."""
 import os
 import subprocess
 import sys
@@ -21,6 +25,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 PT = os.path.join(TOP, "build", "pdftext")
+EC = os.path.join(TOP, "build", "econvert")
+FONTS = os.path.join(TOP, "third_party", "liberation", "fonts")
 
 # Helvetica's widths (1000 units) for the letters used
 HW = {" ": 278, "A": 667, "B": 667, "G": 778, "D": 722, "l": 222, "p": 556, "h": 556, "a": 556,
@@ -50,19 +56,25 @@ def stream(body):
     return b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream"
 
 
-def page_pdf(path, annots, rotate=0, extra=b""):
+def page_pdf(path, annots, rotate=0, extra=b"", picture=False):
     line = "Alpha Beta Gamma Delta"
-    content = (b"BT /F1 20 Tf 72 700 Td (%s) Tj ET\n" % line.encode() +
+    pic = b"q 200 0 0 50 72 730 cm /Im1 Do Q\n" if picture else b""
+    content = (pic + b"BT /F1 20 Tf 72 700 Td (%s) Tj ET\n" % line.encode() +
                b"BT /F1 20 Tf 72 600 Td (Second line) Tj ET\n" + extra)
     objs = {
         1: b"<< /Type /Catalog /Pages 2 0 R >>",
         2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Rotate %d"
-           b" /Resources << /Font << /F1 5 0 R >> >> /Annots [%s] >>"
-           % (rotate, b" ".join(b"%d 0 R" % (10 + i) for i in range(len(annots)))),
+           b" /Resources << /Font << /F1 5 0 R >>%s >> /Annots [%s] >>"
+           % (rotate, b" /XObject << /Im1 60 0 R >>" if picture else b"",
+              b" ".join(b"%d 0 R" % (10 + i) for i in range(len(annots)))),
         4: stream(content),
         5: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     }
+    if picture:     # (a grey ramp 64 x 16: its line before the words; object 60, the copy's 6 or so)
+        objs[60] = (b"<< /Type /XObject /Subtype /Image /Width 64 /Height 16 /ColorSpace /DeviceGray"
+                   b" /BitsPerComponent 8 /Length 1024 >>\nstream\n" +
+                   bytes((x * 4) & 255 for y in range(16) for x in range(64)) + b"\nendstream")
     for i, a in enumerate(annots):
         objs[10 + i] = a
     open(path, "wb").write(pdf(objs))
@@ -70,6 +82,12 @@ def page_pdf(path, annots, rotate=0, extra=b""):
 
 def quad(x0, y0, x1, y1):
     return b"[%.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f]" % (x0, y1, x1, y1, x0, y0, x1, y0)
+
+
+def store(path):
+    env = dict(os.environ, PDFTEXT_MARKS="1")
+    r = subprocess.run([EC, "--store", path, "1"], capture_output=True, env=env)
+    return r.stdout.decode("latin-1")
 
 
 def read(path, marks=True):
@@ -120,6 +138,24 @@ def main():
         page_pdf(g, [b"<< /Type /Annot /Subtype /Highlight /Rect [60 594 300 622] /C [0.53] >>"])
         t = read(g)
         check("a /Rect, a grey /C: the second line", "[[888:Second line]]" in t, t)
+
+        # the optimised copy keeps them (/AERA /Marks), its text read back
+        # as EPDF's store has it, with a picture's line before the words
+        # (rewritten by the converter: the runs moved with the text)
+        for name, pic in (("plain", False), ("picture", True)):
+            src = os.path.join(tmp, "c%s.pdf" % name)
+            copy = os.path.join(tmp, "c%s-copy.pdf" % name)
+            page_pdf(src, [hl], picture=pic)
+            r = subprocess.run([EC, "--fonts", FONTS, src, copy], capture_output=True, text=True)
+            if r.returncode or not os.path.exists(copy):
+                check("the copy made (%s)" % name, False, r.stderr[-300:])
+                continue
+            a = store(src)
+            b = store(copy)
+            check("the copy's marks where the page's are (%s)" % name,
+                  "[[0FF:Beta Gamma]]" in b and a.replace("\x7f", "").split("Alpha")[1:] ==
+                  b.replace("\x7f", "").split("Alpha")[1:], (a, b))
+            check("the copy's /Marks in its page (%s)" % name, b"/Marks [" in open(copy, "rb").read(), "")
 
         n = os.path.join(tmp, "none.pdf")
         page_pdf(n, [])

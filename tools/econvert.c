@@ -26,6 +26,7 @@
 #include "pic.h"
 #include "cvjpeg.h"
 #include "charset.h"
+#include "marks.h"
 
 static int ppm(const RCANVAS *c, const char *path)
 {
@@ -171,6 +172,11 @@ int main(int argc, char **argv)
 	/* (before the options: past them "--store" was taken for IN.pdf and the
 	   page number refused, so the store's text came out empty, 29 Nov 2026) */
 	if (argc == 4 && !strcmp(argv[1], "--store")) {
+		/* (with PDFTEXT_MARKS set its highlights shown, "[[RGB:" before a
+		   run and "]]" after it, as tools/pdftext shows the reader's) */
+		int marks = getenv("PDFTEXT_MARKS") != NULL, nk = 0, k;
+		MKSPAN sp[64];
+		long v[3 * 64];
 		/* a page's text as EPDF's store keeps it: a converted file's as it
 		   is, another's read and made so (the tests: the two the same) */
 		PDOC d;
@@ -184,19 +190,35 @@ int main(int argc, char **argv)
 		ptext_init(&t);
 		t.soft = 1;
 		t.pics = 1;
+		t.marks = marks;
 		if (d.prepared) {
 			if (pdf_prepared_page(&d, n, &t.text, &pp))
 				return 1;
-			fwrite(t.text.s, 1, (size_t)t.text.len, stdout);
+			a = t.text.s;
+			len = t.text.len;
+			nk = marks ? pdf_prepared_marks(&d, n, v, 64) : 0;
+			for (k = 0; k < nk; k++) {
+				sp[k].off = v[3 * k];
+				sp[k].len = v[3 * k + 1];
+				sp[k].rgb = (unsigned short)v[3 * k + 2];
+			}
 		} else {
 			pdf_page_text(&d, n, &t);
 			for (i = 0; i < t.text.len; i++)
 				if (t.text.s[i] == '\v')
 					t.text.s[i] = '\r';
 			if (t.text.len)
-				a = cs_to_atari(t.text.s, t.text.len, CS_UTF8, &len);
-			if (a)
-				fwrite(a, 1, (size_t)len, stdout);
+				a = mk_to_atari(t.text.s, t.text.len, &len, sp, 64, &nk);
+		}
+		for (i = 0, k = 0; a && i <= len; i++) {
+			if (k < nk && sp[k].off + sp[k].len == i) {
+				fputs("]]", stdout);
+				k++;
+			}
+			if (k < nk && sp[k].off == i)
+				printf("[[%03X:", sp[k].rgb);
+			if (i < len)
+				putchar(a[i]);
 		}
 		return 0;
 	}

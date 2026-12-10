@@ -28,6 +28,7 @@
 #include "charset.h"
 #include "pdf.h"
 #include "trpara.h"
+#include "marks.h"
 #include "pic.h"
 
 #define PAGE_W 640			/* the whole page's pictures' width when the caller gives none */
@@ -1201,6 +1202,19 @@ static long thumb_write(PW *w, const unsigned char *dp, int pw, int ph)
 	return obj;
 }
 
+#define CV_MARKS 64			/* a page's highlighted runs kept (pdftext.c's HL_MAX boxes) */
+
+/* the ends of the marks in at's [i, e) (a line copied as it is to txt
+   from to) moved with it */
+static void marks_moved(const long *a, long *t, int n, long i, long e, long to)
+{
+	int k;
+
+	for (k = 0; k < n; k++)
+		if (a[k] >= i && a[k] < e)
+			t[k] = a[k] - i + to;
+}
+
 static int convert_page(CV *c, long n)
 {
 	PW *w = &c->w;
@@ -1214,6 +1228,10 @@ static int convert_page(CV *c, long n)
 	PTEXT t;
 	char *at = NULL;
 	long alen = 0, i;
+	/* its highlights (marks.h): each run's ends in at, then in txt */
+	MKSPAN mk[CV_MARKS];
+	long mk_a[2 * CV_MARKS], mk_t[2 * CV_MARKS];
+	int nmk = 0;
 	SBUF txt, cont, xo;
 	XPIC xp[80];
 	int nxp = 0;
@@ -1247,6 +1265,7 @@ static int convert_page(CV *c, long n)
 	t.soft = 1;
 	t.pics = 1;
 	t.turns = 1;
+	t.marks = 1;
 	t.cut = cut;
 	t.cut_obj = cut_obj;
 	t.ncut = nd;
@@ -1255,8 +1274,16 @@ static int convert_page(CV *c, long n)
 	for (i = 0; i < t.text.len; i++)
 		if (t.text.s[i] == '\v')
 			t.text.s[i] = '\r';	/* the soft break as EPDF's store keeps it */
-	if (t.text.s && t.text.len > 0)
-		at = cs_to_atari(t.text.s, t.text.len, CS_UTF8, &alen);
+	if (t.text.s && t.text.len > 0) {
+		at = mk_to_atari(t.text.s, t.text.len, &alen, mk, CV_MARKS, &nmk);
+		if (nmk)
+			t.text.len = mk_strip(t.text.s, t.text.len);	/* (/Unicode, the translation) */
+		for (k = 0; k < nmk; k++) {
+			mk_a[2 * k] = mk[k].off;
+			mk_a[2 * k + 1] = mk[k].off + mk[k].len;
+			mk_t[2 * k] = mk_t[2 * k + 1] = -1;
+		}
+	}
 	sb_init(&txt);
 	sb_init(&cont);
 	sb_init(&xo);
@@ -1369,8 +1396,11 @@ static int convert_page(CV *c, long n)
 				sb_printf(&xo, " /I%ld %ld 0 R", obj, obj);
 			} else
 				skip = 1;	/* (a picture that couldn't be made: its line left out) */
-		} else
+		} else {
+			if (nmk)
+				marks_moved(mk_a, mk_t, 2 * nmk, i, e + 1, (long)txt.len);
 			sb_add(&txt, at + i, e - i);
+		}
 		if (e < alen) {
 			if (!skip)
 				sb_addc(&txt, at[e]);
@@ -1387,6 +1417,9 @@ static int convert_page(CV *c, long n)
 		}
 	}
 	free(at);
+	for (k = 0; k < nmk; k++)
+		if (mk_a[2 * k + 1] >= alen)	/* (a run to the text's end) */
+			mk_t[2 * k + 1] = (long)txt.len;
 	textobj = w_new(w);
 	cv_phase = "write";
 	w_stream(w, textobj, "", (const unsigned char *)(txt.s ? txt.s : ""), txt.len);
@@ -1700,6 +1733,19 @@ whole_done:
 		w_printf(w, " /Double %ld 0 R", dbl);
 	if (uobj >= 0)
 		w_printf(w, " /Unicode %ld 0 R", uobj);
+	if (nmk) {
+		int any = 0;
+
+		/* its highlights: offset and length in /Text, and the colour */
+		for (k = 0; k < nmk; k++)
+			if (mk_t[2 * k] >= 0 && mk_t[2 * k + 1] > mk_t[2 * k]) {
+				w_printf(w, any ? " %ld %ld %u" : " /Marks [%ld %ld %u", mk_t[2 * k],
+					 mk_t[2 * k + 1] - mk_t[2 * k], (unsigned)mk[k].rgb);
+				any = 1;
+			}
+		if (any)
+			w_printf(w, "]");
+	}
 	if (trobj >= 0)
 		w_printf(w, " /Translation %ld 0 R", trobj);
 	if (c->orig_obj > 0)

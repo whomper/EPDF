@@ -106,6 +106,11 @@ opens a menu of what you can do there.
 
 Two columns side by side are read one after the other, the left one first.
 
+**Highlights** made in another program show in the text: on a colour screen the words on the
+nearest light colour to the highlight's, on a black-and-white screen with a line under them. A
+converted PDF keeps them, and its pages (View > Pages) show them as the page does, with the notes'
+marks. A translation shows none.
+
 **Converted PDFs** are PDFs EConvert prepared for the Atari (EConvert comes with EPDF; it runs on
 a Falcon or a TT, and the files it makes read on every Atari). EPDF reads them at once, with no
 fonts to read and no JPEG to decode on a 68000, and each page's line says **Optimised** at its

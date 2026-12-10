@@ -445,7 +445,7 @@ build/m68030/ft/base/ftinit_noaf.o: $(FT)/src/base/ftinit.c | build/m68030
 	@$(XCC) $(XFLAGS) $(FT_DEFS) -DEPDF_NO_AUTOFIT $(FT_INC) -Wno-unused-variable -Wno-implicit-fallthrough -Wno-cast-function-type -Wno-missing-field-initializers -Wno-dangling-pointer -I$(FT)/src/base -c -o $@ $<
 
 # EConvert's converter on this computer (src/conv/, FreeType built for the host in build/host-ft)
-CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/conv/picpdf.c src/pdfcopy.c src/rovl/pens.c src/rovl/penssoft.c
+CONV_SRC = src/conv/conv.c src/conv/render.c src/conv/raster.c src/conv/cvjpeg.c src/conv/deflate.c src/conv/quant.c src/conv/jpegenc.c common/src/charset.c src/view/trpara.c src/view/marks.c src/conv/picpdf.c src/pdfcopy.c src/rovl/pens.c src/rovl/penssoft.c
 HFT_OBJS = $(patsubst $(FT)/src/%.c,build/host-ft/%.o,$(filter $(FT)/src/%,$(FT_SRC))) build/host-ft/epdf/ftsystem.o
 build/host-ft/%.o: $(FT)/src/%.c
 	@mkdir -p $(dir $@)
@@ -1166,7 +1166,7 @@ goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/gotopage.py build/goto
 .PHONY: goto-test
 # a page's highlights in the text view: the pen behind the words (Falcon:16), the line under them (ST:mono)
-highlights-test: binary/EPDF.PRG binary/LAUNCH.PRG
+highlights-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/highlights.py build/highlights
 .PHONY: highlights-test
 # the Library's session against a Gateway that never answers: given up and tried again under File > Open
