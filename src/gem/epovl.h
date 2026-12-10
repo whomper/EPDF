@@ -32,6 +32,7 @@
 #include "edjob.h"
 #include "prjob.h"
 #include "libcli.h"
+#include "libview.h"
 #include "conv/picpdf.h"
 
 #define EPOVL_NET_MAGIC 0x45504E31UL	/* "EPN1" */
@@ -106,7 +107,17 @@
 	X(lib_store, int, (const char *, const char *, long)) \
 	X(lib_title, void, (const char *, char *, int)) \
 	X(lib_warm, int, (void)) \
-	X(lib_words, const char *, (char *, int, long *, long *))
+	X(lib_words, const char *, (char *, int, long *, long *)) \
+	X(libview_click, int, (short, short, short, short, short)) \
+	X(libview_close, void, (void)) \
+	X(libview_handle, short, (void)) \
+	X(libview_key, int, (short, short)) \
+	X(libview_message, void, (const short *)) \
+	X(libview_open, int, (void)) \
+	X(libview_opened, void, (int)) \
+	X(libview_store, int, (const char *)) \
+	X(libview_stored, void, (int)) \
+	X(libview_turn, int, (void))
 
 #define EPOVL_MEMBER(name, ret, args) ret (*name) args;
 typedef struct {

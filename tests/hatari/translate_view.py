@@ -111,9 +111,9 @@ def settings_while_translating(r):
 
     def settings():
         n = r.console().count("EPDF dialog settings")
-        r.click(364, 8)         # Options (after Window, since 1 Dec 2026)
+        r.click(436, 8)         # Options (after Library and Window, since 10 Dec 2026)
         time.sleep(1.5)
-        r.click(384, 28)
+        r.click(456, 28)
         e = time.time() + 30
         while time.time() < e and r.console().count("EPDF dialog settings") <= n:
             time.sleep(0.5)

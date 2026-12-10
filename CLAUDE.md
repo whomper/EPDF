@@ -1023,6 +1023,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   unzip.c and common/src/xmltok.c (a pull tokenizer as json.c), both as patches to the hub; docx.c
   EPDF's own; the list as common/ui/listview.c (EFTP's file pane the model), the folder column EPDF's
   own on panebar, the find field on field.c with the filter a bgwork job.
+  Built on main (10 Dec 2026; docs/LIBRARY.md "The Library window as built"): src/gem/libview.c in
+  epdflib.ovl, its list src/gem/listview.c (for common/ui: its state the caller's LISTVIEW, the
+  hub's 10 Dec answer), the requests on libcli.c's job stack as Q_WIN (lib_w_begin/slice/end), the
+  window outside winset (lib_front; ^U closes it, ^W includes it); the Library menu between Page
+  and Window moved Window to x 360 and Options to 436 on ST high (the rigs' clicks with it). A press
+  in it waits for its release (lib_click: press_track, which arms the double click; without it the
+  loop took the held button as a new press each turn); the loop counts the window's turn in
+  pending the same turn (a click's list was begun only at the next event). A list asked while
+  another runs is kept for its end (asked_again), and the rows shown stay until the new list's
+  first row (fresh). The Store dialog: family dialog, then name, folder, "Make it for this Atari
+  now", "Keep my copy on this Atari too". Rig tests/hatari/libwin.py (`make libwin-test`, Falcon:16
+  and ST:mono; its right clicks are held 0.6 s, as a hand holds them).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

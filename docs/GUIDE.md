@@ -79,6 +79,8 @@ gives way to you at once.
   chosen in Settings (see [Translating](#translating)).
 - **Page:** the previous and the next page (^Left, ^Right), the first and the last (^Clr/Home,
   ⇧^Clr/Home).
+- **Library** (greyed until the Gateway's address is set): Open the Library, Store document...
+  (^T) and Find in the Library: see [The Library](#the-library).
 - **Options:** Settings... (^,): three pages, **General** (the language View > Translate translates
   into, and Languages...: see [Translating](#translating)), **Optimisation** (how a PDF opened on
   the Gateway is converted) and **Gateway** (the Gateway's address and port: see
@@ -139,6 +141,7 @@ icon shows the page you are on.
 | ⇧^Clr/Home, ^End | the last page |
 | ^O | open a document |
 | ^P | print |
+| ^T | store a document in the Library |
 | ^C, ^A | copy the selection, select everything |
 | ^F, ^G, ⇧^G | find, find next, find previous |
 | ^+, ^-, ^0 (and the keypad's + and -) | the page larger, smaller, as it was (View > Pages) |
@@ -247,6 +250,37 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
   you choose. Esc stops it.
 - **Options > Settings...**, **Optimisation**: how the Gateway converts a PDF you open (see
   [Settings](#settings)).
+
+## The Library
+
+The Library keeps your documents on the AERA Gateway, each once, for every Atari: an ST is sent a
+copy made for it, a Falcon one made for its screen. It is set up on the AERA Gateway with the PDF
+service; EPDF finds it at the Gateway's address (Settings, **Gateway**).
+
+**Library > Open the Library** opens its window. Its folders are at the left: **All documents**,
+**Recent** (the ones opened lately), the Library's own folders, and the **Trash**. The list at the
+right gives each document's name, pages, size and when it was added; a document not yet made for
+this Atari is shown dimmed. A click on a column's title sorts the list by it, and a second click
+turns the order round. Tab moves between the folders and the list.
+
+- **Find:** type in the Find field and the list keeps only the titles with those words. Choose
+  **Titles and text** beside it and press Return to look through every page's text too: each
+  document found has a line under it with its page and the words round what you looked for.
+- **Open:** Return or a double-click opens the document, made for this Atari, in a window of its
+  own; a found line opens it at that page. The right mouse button gives **Open**, **Open the
+  original** (the PDF as it was stored), **Make it for this Atari** (made on the Gateway now, so it
+  opens at once later) and **Move to the Trash**.
+- **Store document...** (^T): choose a PDF or a Word file, then its name and folder in the
+  Library. **Make it for this Atari now** (ticked at first) has the Gateway make this Atari's copy
+  at once; **Keep my copy on this Atari too** (not ticked at first) leaves your file where it was,
+  else it is deleted once the Library has it (never while it is open).
+- **Saving:** a document opened from the Library is saved back into it with Save (^S): the
+  Library keeps the version before in its Trash. Save as... under another name keeps both.
+- **The Trash** keeps what you moved there and the last versions saved over; the right mouse button
+  gives **Put back** and **Empty the Trash**.
+
+The Library is also in the file dialog's drive list (File > Open and Save as...), below the
+drives.
 
 ## Printing
 

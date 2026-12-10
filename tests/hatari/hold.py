@@ -41,7 +41,7 @@ def differ(a, b):
         return -1
 
 
-OPTIONS_X = 364                         # the Options title (fontdlg.py's)
+OPTIONS_X = 436                         # the Options title (fontdlg.py's)
 
 
 def wait_for(r, what, n, timeout=60):

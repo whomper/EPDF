@@ -32,7 +32,7 @@ speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
 
-WINDOW_X = 288      # " Window ", after EPDF, File, Edit, View and Page
+WINDOW_X = 360      # " Window ", after EPDF, File, Edit, View, Page and Library
 NEXT_Y = 43         # its second row, Next window (ST:mono and Falcon-4:16 640x400)
 
 

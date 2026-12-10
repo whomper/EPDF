@@ -382,6 +382,19 @@ void lib_title(const char *path, char *out, int n)
 	else
 		snprintf(out, (size_t)n, "%s", path);
 }
+int libview_click(short mx, short my, short clicks, short kstate, short right)
+{
+	return LIB ? LIB->libview_click(mx, my, clicks, kstate, right) : 0;
+}
+void libview_close(void) { if (LIB) LIB->libview_close(); }
+short libview_handle(void) { return LIB ? LIB->libview_handle() : -1; }
+int libview_key(short kstate, short key) { return LIB ? LIB->libview_key(kstate, key) : 0; }
+void libview_message(const short *msg) { if (LIB) LIB->libview_message(msg); }
+int libview_open(void) { return LIB ? LIB->libview_open() : 0; }
+void libview_opened(int ok) { if (LIB) LIB->libview_opened(ok); }
+int libview_store(const char *local) { return LIB ? LIB->libview_store(local) : 0; }
+void libview_stored(int ok) { if (LIB) LIB->libview_stored(ok); }
+int libview_turn(void) { return LIB ? LIB->libview_turn() : 0; }
 const char *lib_words(char *w, int n, long *done, long *total)
 {
 	if (LIB)

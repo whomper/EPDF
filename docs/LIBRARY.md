@@ -548,5 +548,31 @@ words in an alert, as the other failures.
   control characters, more than 127 characters, and "", "." or "..", each
   with a 553 and its words. The Atari cuts a proposed title at the same set
   and refuses it in the save dialog first.
-- The Library window (recent, favourites) goes to the owner as screens
-  before it is built.
+- **The Library window as built** (option B, its screens decided 3 Dec 2026;
+  src/gem/libview.c in `epdflib.ovl`, its list on src/gem/listview.c, made to
+  move to common's ui/). The Library menu sits between Page and Window and is
+  greyed without GATE=: Open the Library, Store document... ^T, Find in the
+  Library. The window is outside the documents' set (^W and ^U treat it as
+  one more window; ^U closes it and leaves EPDF running). Folders at the left
+  (All documents, Recent, the Library's folders, Trash; Tab moves between
+  them and the list), the list at the right with Name, Pages, Size, Added
+  and a dimmed row for a document not yet made for this Atari; a click on a
+  column's head sorts by it (SITE SORT; Added newest first), again the other
+  way. The info line says "214 documents · 51 made for this Atari". Find
+  takes titles as typed (one FIND TITLE 300 ms after the last key); with
+  "Titles and text" chosen, Return asks the pages' text (SITE SEARCH), each
+  hit with a line under it, "p 4: ...their words...". Return or a double
+  click opens the copy made for this Atari in a window of its own, a hit's
+  at its page; the right button gives Open, Open the original, Make it for
+  this Atari (PREPARE LATER) and Move to the Trash, and in the Trash Put
+  back and Empty the Trash. Store document... takes a file from the family
+  dialog, then asks its name, folder, "Make it for this Atari now" (on) and
+  "Keep my copy on this Atari too" (off: the file is deleted once stored,
+  unless it is open). Every request runs on libcli.c's job stack in the
+  main loop's turns, one at a time; a list asked while another runs is
+  asked when it ends, and the rows shown stay until the new list's first
+  row comes. Log lines for the rigs: "libwin open|closed", "libwin-geom",
+  "libwin-list titles|search|trash|recent N of M from F", "libwin-click",
+  "libwin-menu N", "libwin-delete|restore|empty ok|failed", "libwin-later
+  queued", "libwin-store". tests/hatari/libwin.py (`make libwin-test`, Falcon:16
+  and ST:mono) runs each against eftpgate.

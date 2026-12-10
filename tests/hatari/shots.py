@@ -8,7 +8,9 @@ the standard 16 colours) from a book made here (pdfgen.py):
 
 OUTDIR/window.png, the screen, is made into docs/help/WINDOW.IMG, the
 guide's front page picture with its numbered parts (common/tools/
-helpfront.py thumb), and copied to docs/screenshot.png for the README.
+helpfront.py thumb). The README's pictures (docs/screenshot.png and
+docs/screenshot-text.png, the family's 1.5) are frontshot.py's, on the
+reference configuration, and are left as they are here.
 EConvert's window while a batch runs, from econv.py on the reference
 configuration (256 colours: the navy band, the file under way's row in
 light blue), cut to the window: docs/econvert.png. Commit them when a
@@ -75,12 +77,11 @@ def main(argv):
     print(m.describe())
     if not os.path.exists(shot):
         sys.exit("shots.py: no screenshot")
-    shutil.copy(shot, os.path.join(TOP, "docs", "screenshot.png"))
     os.makedirs(os.path.join(TOP, "docs", "help"), exist_ok=True)
     subprocess.run([sys.executable, os.path.join(TOP, "common", "tools", "helpfront.py"), "thumb", shot,
                     os.path.join(TOP, "docs", "help", "WINDOW.IMG"), ",".join(str(v) for v in CROP)] + BADGES, check=True)
     econvert_shot(out)
-    print("docs/screenshot.png, docs/help/WINDOW.IMG, docs/econvert.png")
+    print("docs/help/WINDOW.IMG, docs/econvert.png")
     return 0
 
 

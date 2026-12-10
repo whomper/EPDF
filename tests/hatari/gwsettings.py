@@ -43,9 +43,9 @@ def inf(r):
 
 def open_settings(r):
     n = r.console().count("EPDF dialog settings")
-    r.click(364, 8)             # Options (after Window, since several documents: 1 Dec 2026)
+    r.click(436, 8)             # Options (after Library and Window: 1 Dec, 10 Dec 2026)
     time.sleep(1.5)
-    r.click(384, 28)            # Settings...
+    r.click(456, 28)            # Settings...
     end = time.time() + 30
     while time.time() < end and r.console().count("EPDF dialog settings") <= n:
         time.sleep(0.5)

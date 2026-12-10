@@ -31,7 +31,9 @@ in one place.
 - **The everyday tools:** print through NVDI, insert and delete pages, open password-protected
   PDFs, search, copy, Hebrew, and several documents at once.
 
-<img src="docs/screenshot.png" width="640" alt="EPDF's window on a Falcon: a book's first page as reflowed text">
+<img src="docs/screenshot.png" width="640" alt="EPDF on a Falcon: an Optimised page drawn whole in View &gt; Pages, beside the page strip">
+
+<img src="docs/screenshot-text.png" width="640" alt="The same page in the text view: its words reflowed to the window, with its highlight">
 
 ## Getting started
 

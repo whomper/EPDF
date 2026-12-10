@@ -52,7 +52,8 @@ static char host[64], pass[64], cache[160];
 static unsigned short port = 2121;
 
 /* the request on the job's stack */
-enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE, Q_EDIT, Q_COPY };
+enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE, Q_EDIT, Q_COPY, Q_WIN };
+static LIBW *q_w;			/* the Library window's request (Q_WIN) */
 static int q, q_done, q_rc, q_kind;
 static char q_path[400], q_words[3 * FP_NAMEW + 1], q_local[256], q_kept[24], q_err[200];
 static int q_from;
@@ -64,6 +65,7 @@ static const char *q_files[4];
 static char q_file[4][200];
 static int q_nfiles;
 static int q_pw_on;
+static int q_orig, want_orig;		/* the master as stored fetched (the Library window's Open the original) */
 static long w_done, w_of;
 static int w_phase;			/* 1 the Gateway makes it, 2 it comes, 3 it goes */
 
@@ -296,6 +298,46 @@ static int connect(char *vb, int nvb, const char **lines)
 	return rc;
 }
 
+/* the Library window's request, on the job's stack (LIBRARY.md's 1.90 calls) */
+static int win_request(LIBW *w)
+{
+	char path[400];
+	long n = 0;
+
+	lib_path(w->path ? w->path : "", path, sizeof path, 0);
+	w->total = w->ready = 0;
+	w->where[0] = 0;
+	switch (w->what) {
+	case LW_FOLDERS:
+		return repo_list(rp, path, REPO_BY_NAME, 0, w->ent, w->u);
+	case LW_TITLES:
+		return repo_find_title(rp, path, w->words ? w->words : "", w->by, w->desc, w->from, 50, w->ent, w->u,
+				       &w->total, &w->ready);
+	case LW_RECENT:
+		return repo_recent(rp, w->from, 50, w->ent, w->u, &w->total);
+	case LW_SEARCH:
+		return repo_search(rp, path, w->words ? w->words : "", w->from, 50, w->hit, w->u, &w->total);
+	case LW_TRASH:
+		return repo_trash_list(rp, w->from, 50, w->trash, w->u, &w->total);
+	case LW_RESTORE:
+		return repo_trash_restore(rp, w->words, w->where, sizeof w->where, &w->total, &w->ready);
+	case LW_EMPTY:
+		n = 0;
+		w->what = LW_EMPTY;
+		{
+			int rc = repo_trash_empty(rp, &n);
+
+			w->total = n;
+			return rc;
+		}
+	case LW_LATER:
+		return repo_prepare_later(rp, path);
+	case LW_DELETE:
+		return repo_delete(rp, path, 0);
+	}
+	return 0;
+}
+
 /* the Gateway closes a session left idle (eftpgate: 15 minutes) and a line
    can drop: a session older than this is opened again before it is used */
 #define LIB_FRESH_MS (10UL * 60 * 1000)
@@ -337,6 +379,17 @@ static void job(void)
 					break;
 			}
 			w_phase = 1;
+			if (q_orig) {
+				/* the variant original: the master as it is (LIBRARY.md), then the session's again */
+				q_rc = repo_variant(rp, lines, 0, 0);
+				if (q_rc == 1) {
+					w_phase = 2;
+					q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
+				}
+				if (set_variant(vb, sizeof vb, lines, 0) != 1 && q_rc == 1)
+					q_rc = 0;
+				break;
+			}
 			q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
 			if (q_rc == 0 && v_tr[0] && !q_pw_on && !conn_stop && ftp_alive(rp->f)) {
 				/* not made translated (the Gateway's translator away, the pair not installed):
@@ -356,6 +409,9 @@ static void job(void)
 		case Q_EDIT:
 			w_phase = 3;
 			q_rc = repo_edit(rp, q_path, q_base, q_files, q_nfiles, q_list, work, q_kept, sizeof q_kept, &q_id, &q_ver);
+			break;
+		case Q_WIN:
+			q_rc = win_request(q_w);
 			break;
 		case Q_COPY:
 			/* a Library document stored again under another name: its master fetched (the
@@ -378,7 +434,7 @@ static void job(void)
 		}
 		/* a read on a line that dropped under it: the session opened again and
 		   the read made once more, before anyone is told */
-		if (q_rc != 1 && !again && !conn_stop && (q == Q_LIST || q == Q_FIND || q == Q_FETCH) && rp &&
+		if (q_rc != 1 && !again && !conn_stop && (q == Q_LIST || q == Q_FIND || q == Q_FETCH || q == Q_WIN) && rp &&
 		    !ftp_alive(rp->f)) {
 			again = 1;
 			log_event("library", "again", "dropped");
@@ -603,6 +659,8 @@ int lib_open(const char *path, const char *password)
 		return 0;
 	lib_path(path, q_path, sizeof q_path, 0);
 	q_kind = 0;
+	q_orig = want_orig;
+	want_orig = 0;
 	pw_wipe();
 	if (password && password[0]) {
 		snprintf(q_pw, sizeof q_pw, "%s", password);
@@ -652,9 +710,62 @@ int lib_copy(const char *from, const char *to, long base)
 	return 1;
 }
 
+/* ---- the Library window's requests (libview.c), in its own turns ---- */
+
+int lib_w_begin(LIBW *w)
+{
+	if (state != 2) {
+		p_ready();		/* (the session opened in the window's turns) */
+		return state == 3 ? -1 : 0;
+	}
+	if (!begin(Q_WIN))
+		return 0;
+	q_w = w;
+	return 1;
+}
+
+int lib_w_slice(int ms)
+{
+	if (q != Q_WIN)
+		return 1;
+	if (!slice(ms))
+		return 0;
+	return 1;
+}
+
+int lib_w_end(char *why, int n)
+{
+	int rc = q_rc;
+
+	if (q != Q_WIN)
+		return 0;
+	if (why)
+		snprintf(why, (size_t)n, "%s", q_err);
+	if (rc != 1 && rp && !ftp_alive(rp->f)) {
+		repo_close(rp);
+		rp = 0;
+		state = conn_stop ? 0 : 3;
+		failed_at = tos_ms();
+	}
+	conn_stop = 0;
+	q = Q_NONE;
+	q_w = 0;
+	return rc;
+}
+
+int lib_w_state(void)
+{
+	return state == 2 ? 1 : state == 3 ? -1 : 0;
+}
+
+void lib_original(int on)
+{
+	want_orig = on;
+}
+
 int lib_busy(void)
 {
-	return q && q != Q_CONNECT && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
+	return q && q != Q_CONNECT && q != Q_WIN && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
 }
 
 int lib_slice(int ms)

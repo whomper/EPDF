@@ -27,7 +27,7 @@ _spec = importlib.util.spec_from_file_location("aera_speed", os.path.join(TOP, "
 speed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(speed)
 
-OPTIONS_X = 364                 # the Options title (EPDF File Edit View Page Window Options Help)
+OPTIONS_X = 436                 # the Options title (EPDF File Edit View Page Library Window Options Help)
 
 
 def wait(r, what, count=1, most=60):
