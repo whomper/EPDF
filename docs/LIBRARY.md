@@ -23,8 +23,9 @@ decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
   its master changes, and an old one is removed when the cache passes its
   size.
 - Search, and every other operation on the AERA Gateway, works on the masters.
-- There is one copy of each document, with no version history (decided
-  1 Dec 2026). Each document has a **version number** that goes up by one at
+- There is one copy of each document in the tree (decided 1 Dec 2026); the
+  trash keeps its last 5 earlier versions (decided 3 Dec 2026: "The Library
+  window" below). Each document has a **version number** that goes up by one at
   every store, and that number tells a save that the master changed
   elsewhere.
 - Each document has an **id** that stays the same through renames and moves.
@@ -118,8 +119,12 @@ connection is tab-separated, ending in CR LF:
 The fields are the id, the version, the pages, the page of the best hit and
 the path. The final reply gives how many there are in all, for the next
 page.
-- A snippet of the text around the hit can be added as a sixth field if the
-  screens show one. The results list itself is the owner's.
+- The sixth field is a snippet: the words around the best page's best
+  match, about 12 of them (FTS5's snippet), UTF-8, with each matched word
+  between STX and ETX (0x02, 0x03) and an ellipsis (U+2026) where the text
+  was cut; tabs, CR and LF in it are spaces. The Library window shows it
+  under the document's row with its page (decided 3 Dec 2026: one row a
+  document, its best page). A client that reads five fields ignores it.
 
 ## Opening: the variant
 
@@ -310,6 +315,137 @@ headless (run as a program, nothing linked) into a PDF, then by aerapdf as for
 a PDF; the same step serves pdfgate for EPDF's Open on the Gateway and
 EConvert's Gateway mode. Later the Atari reads a `.docx` itself (EPDF and
 EConvert, no `.doc`). The Gateway's side is AERA-Gateway's.
+
+## The Library window (option B)
+
+The window (its screens decided 3 Dec 2026, every recommendation taken: a
+Library menu, folders at the left and the list at the right, Name, Pages,
+Size, Added and State, titles found as typed and the pages' text on
+Return, a double-click opens the copy made for this Atari, Store with
+"Make it for this Atari now" on and "Keep my copy on this Atari too" off,
+the protected copy keeps its password, Save replaces with the earlier one
+in the Trash, option A's place stays) needs these of the AERA Gateway. Every
+list goes over a data connection, 50 lines at most a request, as SITE
+SEARCH's; every new fact or field is added at the end, so an older client
+reads on.
+
+### Its rows
+
+MLSD and the lists below give a document two more facts:
+
+    ...;AERA.pages=126;AERA.added=20261128091500;AERA.state=ready; Atari ST Internals.pdf
+
+- `AERA.added` is when the document first came into the Library (its id's
+  first store), UTC; `modify` stays the master's last store.
+- `AERA.state` for the session's variant (SITE VARIANT): `ready` (its copy
+  is in the cache, so it opens at once), `making` (being prepared: by
+  SITE PREPARE LATER, or another session's PREPARE), `locked` (protected:
+  the password comes with PREPARE), or left out. `AERA.locked` stays as it is.
+- `SITE SORT` takes `pages`, `added` and `state` as well: a click on a
+  column's head sorts by it, a second reverses it, on the AERA Gateway,
+  since the rows come 50 at a time.
+
+### All documents, Recent and titles as typed
+
+    PASV
+    SITE FIND TITLE FROM COUNT [words...]    (SITE FIND TITLE 0 50 dsp fal)
+    150 the documents
+    (the data connection: one MLSD line for each document)
+    226 found 3 ready 1
+
+- The documents under the current folder and every folder under it (CWD
+  to / for All documents), in the session's SITE SORT order, whose titles
+  (their Library names) hold every word; the last word is a prefix, so a
+  title is found while its word is still being typed. Case and accents
+  are ignored (FTS5's unicode61 with remove_diacritics). With no words,
+  every document there: the window's All documents.
+- The 226 gives how many in all and how many of them are ready for the
+  session's variant: "214 documents · 51 made for this Atari" is
+  `SITE FIND TITLE 0 50` at / and its 226.
+- Each line is MLSD's, the path from the current folder before the name
+  (`Manuals/Atari ST Internals.pdf`), so the window can say where it is.
+- The Atari asks after 300 ms without a key, so a burst of typing is one
+  request; an answer to words since changed is dropped.
+
+    PASV
+    SITE FIND RECENT FROM COUNT
+    226 found 12
+
+- Recent: the documents opened from the Library (a RETR of a variant or
+  of the master) by any Atari, newest first, the last 50 at most; MLSD
+  lines as FIND TITLE's. The AERA Gateway keeps the time of each document's last
+  opening in the index.
+
+### The pages' text on Return
+
+SITE SEARCH as above, with its sixth field; Return on a find opens the
+document at that page (EPDF's goto after the open).
+
+### Store, then "Make it for this Atari now"
+
+    STOR /Manuals/Motorola DSP56000 user's manual.pdf
+    226 stored 340 1 master
+    SITE PREPARE LATER /Manuals/Motorola DSP56000 user's manual.pdf
+    200 queued
+
+PREPARE LATER queues the session's variant for that path and answers at
+once; the AERA Gateway makes it after the store's index work, one at a time, and
+the document's `AERA.state` is `making` till its copy is `ready` (or left
+out if it fails: the failure is logged, and an ordinary PREPARE later says
+why). It reads the session's SITE VARIANT as it stands at the request.
+The Atari's window stays its own while the AERA Gateway works: PREPARE as it is
+keeps the session till it ends (its 112 lines), which the window uses only
+for the document being opened, on a second session.
+
+A protected document stored with "Make it for this Atari now" has no
+password yet, so it isn't queued: `450 protected: the password comes with
+PREPARE`.
+
+### The protected copy
+
+The copy made for this Atari keeps the protection (decided 3 Dec 2026):
+aerapdf writes the variant encrypted, AES-256 (revision 6), under the
+password it was opened with (`--password-fd`, and `--keep-password`, new:
+EPDF's side, in aerapdf). It is cached as any variant, under its id,
+version and variant, and RETR sends it as it is; EPDF opens it with the
+password it asked for. Until the AERA Gateway runs an aerapdf with
+`--keep-password`, 1.70's way stands: the copy is unprotected, made for one
+RETR and never cached.
+
+### Saving over a document, and the Trash
+
+- A STOR with BASE, or a SITE EDIT, that replaces a master moves the
+  earlier master into the trash as a version of that id; the trash keeps
+  the last 5 versions of each document (decided 3 Dec 2026), the oldest
+  removed. "Save as new" is a STOR with BASE 0 under another name, as now.
+- DELE and RMD go to the trash as now.
+
+        PASV
+        SITE TRASH LIST FROM COUNT
+        150 the trash
+        (the data connection: one line for each, newest first)
+        226 found 7
+
+  Each line is tab-separated: the trash item's own name (as `.aera/trash/`
+  holds it), the document's id, its version, when it went to the trash
+  (YYYYMMDDHHMMSS, UTC), its pages, its size, and the path it had.
+- `SITE TRASH RESTORE NAME` puts it back at its path, as a new version of
+  its id (the master there, if any, goes to the trash in its turn), or
+  under "NAME 2" when its folder is gone or the name is another id's:
+  `226 restored 318 6 /Manuals/Atari ST Internals.pdf`.
+- `SITE TRASH EMPTY` removes everything in the trash: `226 emptied 7`.
+  The window asks first.
+- RETR of `/.aera/trash/NAME` sends the master as it is (with the variant
+  original), so a version can be looked at before it is restored.
+
+### Word documents in the window
+
+As the AERA Gateway gives them (3 Dec 2026): `AERA.kind=word` in MLSD, with no
+`AERA.pages` until it has been converted; opening one is a PREPARE, its
+errors `451 no LibreOffice on the Gateway`, `451 the Word file took too
+long`, `451 LibreOffice couldn't read it`, and a STOR or SITE EDIT over it
+`553 a Word file: save it under another name`. The window shows the 451's
+words in an alert, as the other failures.
 
 ## What EPDF's sources give the AERA Gateway (built by AERA-Gateway from pdf/)
 
