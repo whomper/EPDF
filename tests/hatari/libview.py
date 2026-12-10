@@ -169,8 +169,9 @@ def to_library(r, n_geom, what):
 def run(work, machine):
     w = os.path.join(work, machine.replace(":", "_"))
     os.makedirs(w, exist_ok=True)
-    lw = w + "-library"            # (the rig's own folder is made afresh by speed.Rig)
-    os.makedirs(lw, exist_ok=True)
+    lw = w + "-library"            # (the rig's own folder is made afresh by speed.Rig; this one here:
+    shutil.rmtree(lw, ignore_errors=True)   # a second run found the first's BOOK.pdf, "Replace?")
+    os.makedirs(lw)
     gate, port, root = library(lw)
     r = speed.Rig(w, machine, display=os.environ.get("XDISPLAY", ":97"))
     bad = []
