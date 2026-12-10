@@ -438,8 +438,19 @@ def run(work, machine):
             g = geometry(r.console())
             lx, ly, lw_, lh = g["list"]
             n_list = r.console().count("EPDF library-list")
-            r.click(lx + lw_ - 12, g["drive"][1] + g["drive"][3] // 2)     # the up button, beside the path
-            if wait(r, "EPDF library-list /", 30, n_list + 1):
+            # the up button, beside the path: held till its listing has come, then let go (a release sent
+            # while FAKESTNG's bridge streams overruns the keyboard ACIA behind the serial port's higher
+            # interrupt, its "f8 00 00" read as "f8" alone: the button held for good, the mouse's bytes
+            # read as keys; common's serial_bridge.py, seen with LV_TRACE=ikbd_acia on ST:mono)
+            gw = dict(l.split("=") for l in r.xdo("getwindowgeometry", "--shell", r.win()).split())
+            r.xdo("mousemove", str(int(gw["X"]) + lx + lw_ - 12),
+                  str(int(gw["Y"]) + g["drive"][1] + g["drive"][3] // 2))
+            time.sleep(0.4)
+            r.xdo("mousedown", "1")
+            listed = wait(r, "EPDF library-list /", 30, n_list + 1)
+            time.sleep(1)
+            r.xdo("mouseup", "1")
+            if listed:
                 time.sleep(2)
                 r.still()
                 r.click(lx + 60, ly + 9 + 16)          # Reports, the second row (Manuals first)
