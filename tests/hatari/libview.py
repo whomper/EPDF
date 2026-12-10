@@ -176,6 +176,7 @@ def run(work, machine):
     bad = []
     try:
         r.extra += r.m.network() + (["--trace", os.environ["LV_TRACE"]] if os.environ.get("LV_TRACE") else [])
+        r.extra += ["--cmd-fifo", os.path.join(w, "hatari.fifo")]   # (keyboard_lost asks Hatari)
         os.makedirs(os.path.join(r.hd, "EPDF"))
         shutil.copy(os.environ.get("EPDF_PRG") or os.path.join(TOP, "binary", "EPDF.PRG"), os.path.join(r.hd, "EPDF", "EPDF.PRG"))
         if os.environ.get("EPDF_PRG"):     # (another build's: its overlays from beside it, a release's)
@@ -545,10 +546,15 @@ def run(work, machine):
         if PASSWORD in con or PASSWORD in open(os.path.join(lw, "eftpgate.log")).read():
             bad.append("the password in a log")
     finally:
+        # Hatari's lost keyboard interrupt under FAKESTNG's stream (common's speed.py, keyboard_lost):
+        # keys and the mouse gone for good, not EPDF's; the machine is run once more
+        lost = bool(bad) and r.keyboard_lost()
         print("%s: %s  (%s)" % (r.describe(), "ok" if not bad else "; ".join(bad), r.shots))
         r.stop()
         gate.terminate()
         gate.wait(10)
+    if lost:
+        raise speed.KeyboardLost("Hatari lost the keyboard interrupt")
     return bad
 
 
@@ -562,7 +568,15 @@ def main(argv):
             import erz
             erz.setup()
             m = erz.MACHINE
-        fails += bool(run(work, m))
+        try:
+            fails += bool(run(work, m))
+        except speed.KeyboardLost as e:
+            print("  %s: %s, run once more" % (m, e), flush=True)
+            try:
+                fails += bool(run(work, m))
+            except speed.KeyboardLost as e:
+                print("  %s: %s again" % (m, e), flush=True)
+                fails += 1
     return 1 if fails else 0
 
 
