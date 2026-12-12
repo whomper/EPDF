@@ -1005,6 +1005,9 @@ build/m68000/eppad_av.o: FT_PAD = -DFT_PAD_NAME=ep_pad_av -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_rd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_rd -DFT_PAD_TEXT=$(EP_PAD_RD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_RD_BSS)
 # after util.o (2.46: common bfc4656's sb_printf, 48 bytes more, had moved the rest)
 build/m68000/eppad_ut.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ut -DFT_PAD_TEXT=$(EP_PAD_UT) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
+# 2.61: after textwin.o (the highlights' cells) and ccitt.o (2 bytes): each had moved what follows it off 2.60's places
+build/m68000/eppad_tw.o: FT_PAD = -DFT_PAD_NAME=ep_pad_tw -DFT_PAD_TEXT=$(EP_PAD_TW) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
+build/m68000/eppad_cc.o: FT_PAD = -DFT_PAD_NAME=ep_pad_cc -DFT_PAD_TEXT=$(EP_PAD_CC) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_ab.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ab -DFT_PAD_TEXT=$(EP_PAD_AB) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_AV ?= 164
 EP_PAD_U ?= 44
@@ -1012,14 +1015,16 @@ EP_PAD_AB ?= 148
 EP_PAD_RD ?= 246
 EP_PAD_RD_BSS ?= 252
 EP_PAD_UT ?= 202
+EP_PAD_TW ?= 138
+EP_PAD_CC ?= 254
 # 2.55: after gatedlg.o (Settings' Languages... act), epovl.o (cv_picture_pdf's stub) and pdfdoc.o
 # (the PDF 2.0 header): each had moved what follows it off 2.54's places
 build/m68000/eppad_gd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_gd -DFT_PAD_TEXT=$(EP_PAD_GD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_eo.o: FT_PAD = -DFT_PAD_NAME=ep_pad_eo -DFT_PAD_TEXT=$(EP_PAD_EO) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_pd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_pd -DFT_PAD_TEXT=$(EP_PAD_PD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_GD ?= 226
-EP_PAD_EO ?= 116
-EP_PAD_PD ?= 130
+EP_PAD_EO ?= 166
+EP_PAD_PD ?= 246
 build/m68000/eppad_z.o: FT_PAD = -DFT_PAD_NAME=ep_pad_z -DFT_PAD_TEXT=$(EP_PAD_Z) -DFT_PAD_RO=$(EP_PAD_Z_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_y.o: FT_PAD = -DFT_PAD_NAME=ep_pad_y -DFT_PAD_TEXT=$(EP_PAD_Y) -DFT_PAD_RO=$(EP_PAD_Y_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X) -DFT_PAD_RO=$(EP_PAD_X_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EP_PAD_X_BSS)
@@ -1027,18 +1032,18 @@ EP_PAD_A ?= 108
 EP_PAD_A_RO ?= 210
 EP_PAD_A_STR ?= 38
 EP_PAD_A_DATA ?= 132
-EP_PAD_B ?= 76
+EP_PAD_B ?= 208
 EP_PAD_C ?= 68
 EP_PAD_D ?= 136
 EP_PAD_E ?= 108
 EP_PAD_E_DATA ?= 232
-EP_PAD_F ?= 110
+EP_PAD_F ?= 240
 EP_PAD_G ?= 0
-EP_PAD_H ?= 116
+EP_PAD_H ?= 34
 EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
 EP_PAD_I_RO ?= 248
-EP_PAD_J ?= 248
+EP_PAD_J ?= 60
 EP_PAD_K ?= 40
 EP_PAD_L ?= 112
 EP_PAD_L_DATA ?= 146
@@ -1047,11 +1052,11 @@ EP_PAD_N ?= 0
 EP_PAD_O ?= 130
 EP_PAD_P ?= 54
 EP_PAD_Q ?= 234
-EP_PAD_R ?= 114
+EP_PAD_R ?= 182
 EP_PAD_R_RO ?= 184
 EP_PAD_S ?= 52
 EP_PAD_S_RO ?= 254
-EP_PAD_T ?= 8
+EP_PAD_T ?= 194
 EP_PAD_V ?= 92
 EP_PAD_W ?= 24
 EP_PAD_W_RO ?= 116
@@ -1059,7 +1064,7 @@ EP_PAD_W_DATA ?= 0
 EP_PAD_X ?= 166
 EP_PAD_X_RO ?= 152
 EP_PAD_X_BSS ?= 146
-EP_PAD_Y ?= 218
+EP_PAD_Y ?= 30
 EP_PAD_Y_RO ?= 178
 EP_PAD_B_RO ?= 140
 EP_PAD_Z ?= 184
@@ -1076,10 +1081,10 @@ build/m68000/eppad_e.o build/m68000/eppad_f.o build/m68000/eppad_g.o build/m6800
 build/m68000/eppad_i.o build/m68000/eppad_j.o build/m68000/eppad_k.o build/m68000/eppad_l.o \
 build/m68000/eppad_m.o build/m68000/eppad_n.o build/m68000/eppad_o.o \
 build/m68000/eppad_p.o build/m68000/eppad_q.o build/m68000/eppad_r.o build/m68000/eppad_s.o \
-build/m68000/eppad_t.o build/m68000/eppad_v.o build/m68000/eppad_w.o build/m68000/eppad_x.o build/m68000/eppad_y.o build/m68000/eppad_z.o build/m68000/eppad_u.o build/m68000/eppad_av.o build/m68000/eppad_ab.o build/m68000/eppad_rd.o build/m68000/eppad_ut.o build/m68000/eppad_gd.o build/m68000/eppad_eo.o build/m68000/eppad_pd.o: src/conv/ftpad.S Makefile | build/m68000
+build/m68000/eppad_t.o build/m68000/eppad_v.o build/m68000/eppad_w.o build/m68000/eppad_x.o build/m68000/eppad_y.o build/m68000/eppad_z.o build/m68000/eppad_u.o build/m68000/eppad_av.o build/m68000/eppad_ab.o build/m68000/eppad_rd.o build/m68000/eppad_ut.o build/m68000/eppad_tw.o build/m68000/eppad_cc.o build/m68000/eppad_gd.o build/m68000/eppad_eo.o build/m68000/eppad_pd.o: src/conv/ftpad.S Makefile | build/m68000
 	@mkdir -p $(dir $@)
 	$(XCC) -m68000 $(FT_PAD) -c -o $@ $<
-EP_KEEP = -Wl,-u,ep_pad_a -Wl,-u,ep_pad_a_data -Wl,-u,ep_pad_a_ro -Wl,-u,ep_pad_a_str -Wl,-u,ep_pad_b -Wl,-u,ep_pad_c -Wl,-u,ep_pad_d -Wl,-u,ep_pad_e -Wl,-u,ep_pad_f -Wl,-u,ep_pad_g -Wl,-u,ep_pad_h -Wl,-u,ep_pad_h_ro -Wl,-u,ep_pad_i -Wl,-u,ep_pad_i_ro -Wl,-u,ep_pad_j -Wl,-u,ep_pad_k -Wl,-u,ep_pad_l -Wl,-u,ep_pad_l_data -Wl,-u,ep_pad_m -Wl,-u,ep_pad_n -Wl,-u,ep_pad_o -Wl,-u,ep_pad_p -Wl,-u,ep_pad_q -Wl,-u,ep_pad_r -Wl,-u,ep_pad_s -Wl,-u,ep_pad_s_ro -Wl,-u,ep_pad_t -Wl,-u,ep_pad_v -Wl,-u,ep_pad_w -Wl,-u,ep_pad_w_ro -Wl,-u,ep_pad_w_data -Wl,-u,ep_pad_e_data -Wl,-u,ep_pad_x -Wl,-u,ep_pad_x_ro -Wl,-u,ep_pad_r_ro -Wl,-u,ep_pad_y -Wl,-u,ep_pad_y_ro -Wl,-u,ep_pad_m_bss -Wl,-u,ep_pad_m_ro -Wl,-u,ep_pad_x_bss -Wl,-u,ep_pad_b_ro -Wl,-u,ep_pad_z -Wl,-u,ep_pad_z_ro -Wl,-u,ep_pad_u -Wl,-u,ep_pad_u_ro -Wl,-u,ep_pad_u_data -Wl,-u,ep_pad_b_bss -Wl,-u,ep_pad_j_bss -Wl,-u,ep_pad_av -Wl,-u,ep_pad_ab -Wl,-u,ep_pad_rd_bss -Wl,-u,ep_pad_rd -Wl,-u,ep_pad_ut -Wl,-u,ep_pad_gd -Wl,-u,ep_pad_eo -Wl,-u,ep_pad_pd -Wl,-u,ep_pad_c_bss
+EP_KEEP = -Wl,-u,ep_pad_a -Wl,-u,ep_pad_a_data -Wl,-u,ep_pad_a_ro -Wl,-u,ep_pad_a_str -Wl,-u,ep_pad_b -Wl,-u,ep_pad_c -Wl,-u,ep_pad_d -Wl,-u,ep_pad_e -Wl,-u,ep_pad_f -Wl,-u,ep_pad_g -Wl,-u,ep_pad_h -Wl,-u,ep_pad_h_ro -Wl,-u,ep_pad_i -Wl,-u,ep_pad_i_ro -Wl,-u,ep_pad_j -Wl,-u,ep_pad_k -Wl,-u,ep_pad_l -Wl,-u,ep_pad_l_data -Wl,-u,ep_pad_m -Wl,-u,ep_pad_n -Wl,-u,ep_pad_o -Wl,-u,ep_pad_p -Wl,-u,ep_pad_q -Wl,-u,ep_pad_r -Wl,-u,ep_pad_s -Wl,-u,ep_pad_s_ro -Wl,-u,ep_pad_t -Wl,-u,ep_pad_v -Wl,-u,ep_pad_w -Wl,-u,ep_pad_w_ro -Wl,-u,ep_pad_w_data -Wl,-u,ep_pad_e_data -Wl,-u,ep_pad_x -Wl,-u,ep_pad_x_ro -Wl,-u,ep_pad_r_ro -Wl,-u,ep_pad_y -Wl,-u,ep_pad_y_ro -Wl,-u,ep_pad_m_bss -Wl,-u,ep_pad_m_ro -Wl,-u,ep_pad_x_bss -Wl,-u,ep_pad_b_ro -Wl,-u,ep_pad_z -Wl,-u,ep_pad_z_ro -Wl,-u,ep_pad_u -Wl,-u,ep_pad_u_ro -Wl,-u,ep_pad_u_data -Wl,-u,ep_pad_b_bss -Wl,-u,ep_pad_j_bss -Wl,-u,ep_pad_av -Wl,-u,ep_pad_ab -Wl,-u,ep_pad_rd_bss -Wl,-u,ep_pad_rd -Wl,-u,ep_pad_ut -Wl,-u,ep_pad_tw -Wl,-u,ep_pad_cc -Wl,-u,ep_pad_gd -Wl,-u,ep_pad_eo -Wl,-u,ep_pad_pd -Wl,-u,ep_pad_c_bss
 # what came after 2.42 (printing: 2.43) linked last, so nothing that was
 # there moves off its cache places (text, its tables, its variables)
 EPDF_LAST = \
@@ -1089,7 +1094,7 @@ EPDF_ORDER0 = $(patsubst %/src/gem/epdf.o,%/src/gem/epdf.o build/m68000/eppad_b.
 EPDF_ORDER1 = $(patsubst %/src/gem/pics.o,%/src/gem/pics.o build/m68000/eppad_m.o,$(patsubst %/src/gem/doc.o,%/src/gem/doc.o build/m68000/eppad_j.o,$(patsubst %/src/pdfimg.o,%/src/pdfimg.o build/m68000/eppad_h.o,$(patsubst %/src/jpx.o,%/src/jpx.o build/m68000/eppad_i.o,$(EPDF_ORDER0)))))
 EPDF_ORDER2 = $(patsubst %/src/pigate.o,%/src/pigate.o build/m68000/eppad_x.o,$(patsubst %/common/ui/text.o,%/common/ui/text.o build/m68000/eppad_w.o,$(patsubst %/common/atari/gem.o,%/common/atari/gem.o build/m68000/eppad_n.o,$(patsubst %/common/ui/dialog.o,%/common/ui/dialog.o build/m68000/eppad_v.o,$(patsubst %/common/ui/textcells.o,%/common/ui/textcells.o build/m68000/eppad_o.o,$(patsubst %/common/atari/net_tos.o,%/common/atari/net_tos.o build/m68000/eppad_p.o,$(patsubst %/src/gem/font.o,%/src/gem/font.o build/m68000/eppad_q.o,$(EPDF_ORDER3))))))))
 EPDF_ORDER3 = $(patsubst %/src/gem/menu.o,%/src/gem/menu.o build/m68000/eppad_z.o,$(patsubst %/src/pdftext.o,%/src/pdftext.o build/m68000/eppad_y.o,$(patsubst %/common/ui/dlgbuild.o,%/common/ui/dlgbuild.o build/m68000/eppad_r.o,$(patsubst %/common/atari/libc.o,%/common/atari/libc.o build/m68000/eppad_t.o,$(patsubst %/common/atari/tos.o,%/common/atari/tos.o build/m68000/eppad_s.o,$(EPDF_ORDER1))))))
-EPDF_ORDER = $(patsubst %/common/src/util.o,%/common/src/util.o build/m68000/eppad_ut.o,$(EPDF_ORDER6))
+EPDF_ORDER = $(patsubst %/src/ccitt.o,%/src/ccitt.o build/m68000/eppad_cc.o,$(patsubst %/src/gem/textwin.o,%/src/gem/textwin.o build/m68000/eppad_tw.o,$(patsubst %/common/src/util.o,%/common/src/util.o build/m68000/eppad_ut.o,$(EPDF_ORDER6))))
 EPDF_ORDER6 = $(patsubst %/src/gem/gatedlg.o,%/src/gem/gatedlg.o build/m68000/eppad_gd.o,$(patsubst %/src/gem/epovl.o,%/src/gem/epovl.o build/m68000/eppad_eo.o,$(patsubst %/src/pdfdoc.o,%/src/pdfdoc.o build/m68000/eppad_pd.o,$(EPDF_ORDER5))))
 EPDF_ORDER5 = $(patsubst %/src/gem/rdraw.o,%/src/gem/rdraw.o build/m68000/eppad_rd.o,$(patsubst %/src/gem/about.o,%/src/gem/about.o build/m68000/eppad_ab.o,$(EPDF_ORDER4)))
 EPDF_ORDER4 = $(patsubst %/common/ui/av.o,%/common/ui/av.o build/m68000/eppad_av.o,$(patsubst %/common/atari/crash.o,%/common/atari/crash.o build/m68000/eppad_k.o,$(patsubst %/common/ui/progbar.o,%/common/ui/progbar.o build/m68000/eppad_l.o,$(patsubst %/common/src/pic.o,%/common/src/pic.o build/m68000/eppad_g.o,$(patsubst %/common/ui/aboutbox.o,%/common/ui/aboutbox.o build/m68000/eppad_e.o,$(patsubst %/common/atari/dspjpeg.o,%/common/atari/dspjpeg.o build/m68000/eppad_f.o,$(EPDF_ORDER2)))))))
