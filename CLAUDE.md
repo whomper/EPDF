@@ -132,7 +132,10 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
   owner"). No intermediate steps or progress logs: not "started", "running", "committed to main, waits for
   the release", "patch sent to the hub" or "nothing needed from you". Work between milestones goes to the
   hub, complete. This holds for the reply at the end of each turn too: a turn that reached no milestone,
-  conclusion or decision ends without a message to the owner.
+  conclusion or decision ends without a message to the owner. A turn woken by a background task, a rig's
+  end, a monitor or another session's message that reaches none of those ends with no text at all: no
+  "still running", "waiting for X" or "nothing needs your decision", never the same status line twice, no
+  summary of what was just checked (AERA-Atari a29aa2d6, 12 Dec 2026).
 - Findings and analysis: the information, your assessment of it and what he should do. Nothing more.
 - Design and look are his decisions ("Who decides what" above). So is a change to what a user sees that nobody asked for.
 - Messages to the hub (session_01McWfUeeeAUvjhmDvN6UbnJ, `send_message`) are complete, with the evidence:
