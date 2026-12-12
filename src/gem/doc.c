@@ -1948,11 +1948,12 @@ void doc_close(void)
 	if (!docs_open) {		/* (another document's pages still use it: epdoc.h) */
 		rdraw_unload();		/* (its 676 KB back for the next document's text) */
 		rdraw_unreserve();
-		epovl_spare();
 	}
 	pages4 = 0;
 	pics_forget();			/* (its pictures are this document's: epdoc.h) */
 	pics_copy_free();
+	if (!docs_open)
+		epovl_spare();		/* (after its pictures: a decoder of theirs holds epdfpic.ovl) */
 	drawn = 0;
 	free(pdbl);
 	pdbl = NULL;
