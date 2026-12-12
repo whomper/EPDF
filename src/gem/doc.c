@@ -31,6 +31,7 @@
 
 static void note_start(const PICE *e);
 #include "rdraw.h"
+#include "epovl.h"
 #include "epdoc.h"
 #include "marks.h"
 
@@ -799,6 +800,7 @@ static int give_back(const char *what, long obj)
 		log_event("ovl-unreserve", what, a);
 		return 2;
 	}
+	epovl_spare();		/* (epdfpic.ovl's 40 KB and epdfui.ovl's 12 too: loaded again when wanted) */
 	b = ts_shrink(&store, STORE_KEEP);
 	snprintf(a, sizeof a, "%ld", b);
 	log_event("memory-back", what, a);
@@ -1946,6 +1948,7 @@ void doc_close(void)
 	if (!docs_open) {		/* (another document's pages still use it: epdoc.h) */
 		rdraw_unload();		/* (its 676 KB back for the next document's text) */
 		rdraw_unreserve();
+		epovl_spare();
 	}
 	pages4 = 0;
 	pics_forget();			/* (its pictures are this document's: epdoc.h) */

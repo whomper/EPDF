@@ -1035,6 +1035,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   first row (fresh). The Store dialog: family dialog, then name, folder, "Make it for this Atari
   now", "Keep my copy on this Atari too". Rig tests/hatari/libwin.py (`make libwin-test`, Falcon:16
   and ST:mono; its right clicks are held 0.6 s, as a hand holds them).
+  Two more overlays for a 1 MB ST's memory (the hub's go, 10 Dec 2026: (A) then (B)): epdfpic.ovl, the
+  JPX and JBIG2 decoders (jpx.c, jbig2.c, mq.c, jb2t0.S, 40 KB), loaded quietly on the picture stack
+  from the main heap by epovl.c's jpx_*/jb2_* of the same names (no alert there: a picture it can't
+  have is left out, "ovl-failed"; refused memory is tried again next picture, missing, damaged or
+  another build's not); epdfui.ovl, Options > Settings... and Help > Keys... (gatedlg.c, common's
+  settings.c, 12 KB; settings_fsel the program's), loaded by the first of them (the About box stays in
+  EPDF.PRG: aboutbox.o holds crash_offer and the iconified icon). Both are kept once loaded and given
+  back together (epovl_spare) when the last document closes or a page or picture is refused memory
+  (doc.c's give_back), never while a decoder is open or the dialog is up; a scan book loads
+  epdfpic.ovl once. EPDF.PRG 662,433 -> 612,949 bytes. Rigs: tests/hatari/picovl.py (a book of JBIG2
+  scans: one load; without epdfpic.ovl: one "ovl-failed ... missing", no alert); speed.py's Settings
+  and Settings again rows.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

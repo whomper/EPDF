@@ -39,12 +39,23 @@
 #include "libcli.h"
 #include "libview.h"
 #include "conv/picpdf.h"
+#include "gatedlg.h"
 #include "jpx.h"
 #include "jbig2.h"
 
 #define EPOVL_NET_MAGIC 0x45504E31UL	/* "EPN1" */
 #define EPOVL_EDIT_MAGIC 0x45504531UL	/* "EPE1" */
 #define EPOVL_LIB_MAGIC 0x45504C31UL	/* "EPL1" */
+#define EPOVL_UI_MAGIC 0x45505531UL	/* "EPU1" */
+/* epdfui.ovl (12 Dec 2026): Options > Settings... and Help > Keys... (gatedlg.c
+   and common's settings.c, about 12 KB); kept once loaded, given back with
+   epdfpic.ovl when a page or a picture is refused memory (epovl_spare) */
+#define EPOVL_UI_LIST(X) \
+	X(gate_dialog_host, const char *, (void)) \
+	X(gate_dialog_tr, int, (char *, int, unsigned short *, char *, int, const char *, \
+				int (*)(char *, int, char *, int, short, short), void (*)(void), GWCONV *)) \
+	X(keys_dialog, void, (void))
+
 #define EPOVL_PIC_MAGIC 0x45505031UL	/* "EPP1" */
 
 /* X(name, the type it returns, its parameters) */
@@ -159,7 +170,12 @@ typedef struct {
 	void (**jb2_progress)(long, long);
 } EPOVL_PIC;
 
-enum { EPOVL_NET_ID, EPOVL_EDIT_ID, EPOVL_LIB_ID, EPOVL_PIC_ID, EPOVL_N };
+typedef struct {
+	unsigned long magic, abi;
+	EPOVL_UI_LIST(EPOVL_MEMBER)
+} EPOVL_UI;
+
+enum { EPOVL_NET_ID, EPOVL_EDIT_ID, EPOVL_LIB_ID, EPOVL_PIC_ID, EPOVL_UI_ID, EPOVL_N };
 
 /* (epovl.c) where the overlays are: the program's folder */
 void epovl_at(const char *dir);
@@ -170,6 +186,10 @@ int epovl_need(int id);
 /* the main loop's, when nothing is under way: epdfedit.ovl given back once
    no edit, save or printing needs it */
 void epovl_idle(void);
+/* memory wanted (doc.c: a page or a picture refused it, or the last
+   document closed): epdfpic.ovl given back where no decoder is open,
+   epdfui.ovl where its dialog isn't up */
+void epovl_spare(void);
 /* the rigs' (log_event "ovl-..."): loaded now, and loads so far */
 int epovl_loaded(int which);
 

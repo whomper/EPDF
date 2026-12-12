@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * Copyright (C) 2026 AERA | Erez Yaary */
 /*
- * epovl.c - EPDF.PRG's side of epdfnet.ovl and epdfedit.ovl (epovl.h).
+ * epovl.c - EPDF.PRG's side of its overlays (epovl.h): epdfnet.ovl, epdfedit.ovl,
+ * epdflib.ovl, epdfpic.ovl and epdfui.ovl.
  *
  * epovl_need loads an overlay the first time a command needs it (the
  * command asks first, and stops when it can't be had: the alert says
@@ -20,8 +21,13 @@
  * picture stack, where nothing may call the AES: it loads quietly, and when
  * it can't be had the picture is left out as one refused memory is ("ovl-
  * failed" in the log; missing, damaged or another build's isn't tried
- * again). It is given back when the main loop is idle and no decoder is
- * open (pic_open).
+ * again). It stays while documents are open and is given back when the
+ * last one closes or a page or picture is refused memory (epovl_pic_free,
+ * from doc.c), never while a decoder is open (pic_open).
+ *
+ * epdfui.ovl (Options > Settings..., Help > Keys...) is loaded by the first
+ * of them and kept, given back with epdfpic.ovl (epovl_spare), never while
+ * its dialog is up (ui_open).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,9 +47,10 @@
 #endif
 
 /* mkovl.py's lists (build/gen/epnet_imports.c, epedit_imports.c) */
-extern const void *const epnet_imports[], *const epedit_imports[], *const eplib_imports[], *const eppic_imports[];
+extern const void *const epnet_imports[], *const epedit_imports[], *const eplib_imports[], *const eppic_imports[],
+	*const epui_imports[];
 extern const unsigned long epnet_imports_n, epnet_imports_crc, epedit_imports_n, epedit_imports_crc, eplib_imports_n,
-	eplib_imports_crc, eppic_imports_n, eppic_imports_crc;
+	eplib_imports_crc, eppic_imports_n, eppic_imports_crc, epui_imports_n, epui_imports_crc;
 
 /* the rigs' (epdf.inf's PRINTTO= and PRINTRANGE=), read by prjob.c */
 const char *prjob_device;
@@ -65,11 +72,13 @@ static OV ov[EPOVL_N] = {
 	{ "epdfedit.ovl", "EPDFEDIT.OVL", "EPEI", epedit_imports, &epedit_imports_n, &epedit_imports_crc, EPOVL_EDIT_MAGIC, NULL, NULL, 0, 0 },
 	{ "epdflib.ovl", "EPDFLIB.OVL", "EPLI", eplib_imports, &eplib_imports_n, &eplib_imports_crc, EPOVL_LIB_MAGIC, NULL, NULL, 0, 0 },
 	{ "epdfpic.ovl", "EPDFPIC.OVL", "EPPI", eppic_imports, &eppic_imports_n, &eppic_imports_crc, EPOVL_PIC_MAGIC, NULL, NULL, 0, 0 },
+	{ "epdfui.ovl", "EPDFUI.OVL", "EPUI", epui_imports, &epui_imports_n, &epui_imports_crc, EPOVL_UI_MAGIC, NULL, NULL, 0, 0 },
 };
 #define NET ((const EPOVL_NET *)ov[EPOVL_NET_ID].image)
 #define EDIT ((const EPOVL_EDIT *)ov[EPOVL_EDIT_ID].image)
 #define LIB ((const EPOVL_LIB *)ov[EPOVL_LIB_ID].image)
 #define PIC ((const EPOVL_PIC *)ov[EPOVL_PIC_ID].image)
+#define UI ((const EPOVL_UI *)ov[EPOVL_UI_ID].image)
 
 /* what epdfnet.ovl is given when it loads */
 static char paths[EPOVL_N][256];	/* (in BSS) */
@@ -208,8 +217,49 @@ void epovl_idle(void)
 {
 	if (EDIT && !EDIT->edjob_on() && !EDIT->prjob_on())
 		give_back(&ov[EPOVL_EDIT_ID]);
+}
+
+/* epdfpic.ovl kept while documents are open (a book of JBIG2 scans would
+   load it again for every page) and epdfui.ovl once Settings has been
+   opened (opened again without the disk): both given back when the last
+   document closes or a page or a picture is refused memory (doc.c), unless
+   a decoder is open or the dialog is up */
+static int ui_open;
+
+void epovl_spare(void)
+{
 	if (PIC && !pic_open)
 		give_back(&ov[EPOVL_PIC_ID]);
+	if (UI && !ui_open)
+		give_back(&ov[EPOVL_UI_ID]);
+}
+
+/* ---------------------------------------------------------------- epdfui.ovl */
+
+short settings_fsel;			/* (gatedlg.c's tick, read by epdf.c after OK) */
+
+const char *gate_dialog_host(void) { return UI ? UI->gate_dialog_host() : ""; }
+
+int gate_dialog_tr(char *host, int hostcap, unsigned short *port, char *to, int tocap, const char *to_name,
+		   int (*pick)(char *, int, char *, int, short, short), void (*languages)(void), GWCONV *gw)
+{
+	int r;
+
+	if (!epovl_need(EPOVL_UI_ID))
+		return 0;
+	ui_open++;
+	r = UI->gate_dialog_tr(host, hostcap, port, to, tocap, to_name, pick, languages, gw);
+	ui_open--;
+	return r;
+}
+
+void keys_dialog(void)
+{
+	if (!epovl_need(EPOVL_UI_ID))
+		return;
+	ui_open++;
+	UI->keys_dialog();
+	ui_open--;
 }
 
 /* ---------------------------------------------------------------- epdfnet.ovl */

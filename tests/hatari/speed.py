@@ -230,6 +230,12 @@ def run(work, machine):
         menus = [menu_act(r, "View > The page's lines", speed.WINDOW, 184, 28),
                  menu_act(r, "About box", r.about, 36, 28)]
         r.act("About box closed", speed.WINDOW, lambda: r.key("Escape"))
+        # Options > Settings... (^,): epdfui.ovl's since 12 Dec 2026, loaded by
+        # the first opening, the second from memory (the hub's condition: no
+        # slower than 2.60's beyond a tick)
+        for n in ("Settings", "Settings again"):
+            r.act(n, speed.WINDOW, lambda: r.key("ctrl+comma"))
+            r.act(n + " closed", speed.WINDOW, lambda: r.key("Escape"))
         if DOC:
             print("the document: the corpus's %s" % DOC)
         bad = r.report()
