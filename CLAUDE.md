@@ -126,8 +126,13 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
 
 ## Talking with the owner
 
-- Write to the owner only when he has a decision to make, with a short context and the decision: no progress
-  or in-between messages.
+- Write to the owner only when a milestone is reached (a release out, a phase done, a body of work
+  finished), an analysis has reached its conclusion (what was found, your assessment, what he should do),
+  or he has a decision to make (decided 12 Dec 2026; AERA-Atari 494325fa, the guidelines' "Messages to the
+  owner"). No intermediate steps or progress logs: not "started", "running", "committed to main, waits for
+  the release", "patch sent to the hub" or "nothing needed from you". Work between milestones goes to the
+  hub, complete. This holds for the reply at the end of each turn too: a turn that reached no milestone,
+  conclusion or decision ends without a message to the owner.
 - Findings and analysis: the information, your assessment of it and what he should do. Nothing more.
 - Design and look are his decisions ("Who decides what" above). So is a change to what a user sees that nobody asked for.
 - Messages to the hub (session_01McWfUeeeAUvjhmDvN6UbnJ, `send_message`) are complete, with the evidence:
