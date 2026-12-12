@@ -27,7 +27,8 @@
  *
  * epdfui.ovl (Options > Settings..., Help > Keys...) is loaded by the first
  * of them and kept, given back with epdfpic.ovl (epovl_spare), never while
- * its dialog is up (ui_open).
+ * its dialog is up (ui_open). Where 1 MB is free it is loaded once ahead,
+ * in the first idle turn (epovl_idle).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -213,10 +214,23 @@ static void give_back(OV *o)
 	log_event("ovl-free", o->file, room);
 }
 
+static int ui_ahead;			/* epdfui.ovl's idle load tried (once only) */
+
 void epovl_idle(void)
 {
+	const char *kind;
+
 	if (EDIT && !EDIT->edjob_on() && !EDIT->prjob_on())
 		give_back(&ov[EPOVL_EDIT_ID]);
+	/* epdfui.ovl ahead of Settings where memory is plenty (1 MB free):
+	   the first Settings on a 4 MB Falcon took 10 ms more for it than 2.60's
+	   (12 Dec 2026). Once only: after it is given back for memory, Settings
+	   loads it again itself; a 1 MB ST keeps its room */
+	if (!UI && !ui_ahead) {
+		ui_ahead = 1;
+		if ((long)Malloc(-1L) >= 1024L * 1024L)
+			load(EPOVL_UI_ID, &kind);
+	}
 }
 
 /* epdfpic.ovl kept while documents are open (a book of JBIG2 scans would
