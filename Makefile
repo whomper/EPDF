@@ -1223,6 +1223,10 @@ strip-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert
 	python3 tests/hatari/strip.py build/strip
 .PHONY: strip-test
 # the log (6.5, D8; decided 22 Nov 2026): LOG=1 and Options > Write a log
+# Help > Keys... from the menu: epdfui.ovl loaded, the dialog drawn whole, OK gives the window back
+keys-test: binary/EPDF.PRG binary/LAUNCH.PRG
+	python3 tests/hatari/keysdlg.py build/keysdlg
+.PHONY: keys-test
 log-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/logfile.py build/logfile ST:mono
 .PHONY: log-test

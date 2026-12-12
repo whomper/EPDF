@@ -203,7 +203,8 @@ How the Gateway converts a PDF you open with **Options > Open on the Gateway**, 
 makes for this Atari, with EConvert's choices:
 
 - **Whole pages:** Automatic (at first: in the screen's own colours, mono, 16, 256 or true colour),
-  None, Mono, Colour, or Mono and colour.
+  None, Mono, Colour or mono (each page once: in colour where it has colour, else in black and
+  white), or Mono and colour (a page with colour both ways, for an ST too).
 - **Photos:** 256 colours (fast on every Atari) or JPEG (smaller files, slow to show on an ST).
 - **Optimise for:** Faster display (at first: the pictures made for this screen) or Smaller files.
 - **Page previews:** With the page strip (at first: while View > Page strip is shown), Always or
@@ -416,9 +417,9 @@ Atari, an ST too, it can have the Gateway convert them instead.
   `2021\B.PDF` is written to `2021\B.PDF` in that folder, the subfolders made as needed.
 - **Whole pages**, **Photos**, **Convert on** and **Translate** are buttons that open their choices
   over them.
-- **Whole pages:** None, Mono (black and white, for every Atari), Mono and colour (each page once:
-  in colour where it has colour, else in black and white), or Colour (a page with colour in colour
-  and in black and white, for an ST too). The colour pages are made for the screen: 16 colours,
+- **Whole pages:** None, Mono (black and white, for every Atari), Colour or mono (each page once:
+  in colour where it has colour, else in black and white), or Mono and colour (a page with colour
+  in colour and in black and white, for an ST too). The colour pages are made for the screen: 16 colours,
   256 with **Faster display**, true colour from the Gateway for a true-colour screen.
 - **Photos:** 256 colours (fast on every Atari) or JPEG (smaller files, but slow to show on an
   8 MHz ST). Charts and pictures of few colours are kept exact either way.

@@ -117,7 +117,7 @@ static GWCONV gw_edit;
 
 static void page_optimise(SETTINGS *s, short x, short y, void *user)
 {
-	static const char *const pages[] = { "Automatic", "None", "Mono", "Colour", "Mono and colour" };
+	static const char *const pages[] = { "Automatic", "None", "Mono", "Colour or mono", "Mono and colour" }	/* (the labels decided 12 Dec 2026) */;
 	static const char *const photos[] = { "256 colours (fast)", "JPEG (small)" };
 	static const char *const optimise[] = { "Smaller files", "Faster display" };
 	static const char *const previews[] = { "With the page strip", "Always", "Never" };
@@ -272,20 +272,21 @@ int gate_dialog_tr(char *host, int hostcap, unsigned short *port, char *to, int 
 void keys_dialog(void)
 {
 	static const char *const lines[] = {
-		"^O  open a PDF          ^Q  quit",
-		"^P  print               ^U  close the window",
+		"^O  open a PDF          ^S  save",
+		"\x01^S save as             ^P  print",
 		"^C  copy                ^A  select all",
 		"^F  find                ^G  find next",
 		"\x01^G find previous      ^,  settings",
+		"^T  store in the Library  Del  delete page",
 		"^Left, ^Right  the page before, after",
 		"^Home  the first page   \x01^Home  the last",
 		"Up, Down, Space  scroll (\x01: a window)",
 		"^+  ^-  ^0  a page larger, smaller, as it was",
 		"           (View > Pages; the keypad's + and -)",
-		"Insert  the context menu",
+		"Insert  the context menu   Help  EPDF's help",
 		"Esc  stops what EPDF is doing",
-		"Help  EPDF's help",
-		"^W  the next window     Undo cancels a dialog"
+		"^U  close the window    ^W  the next window",
+		"^Q  quit                Undo cancels a dialog"
 	};
 	short n = (short)(sizeof lines / sizeof lines[0]), i, x, y, w, h, ok;
 	DLGB b;

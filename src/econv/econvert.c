@@ -1149,8 +1149,10 @@ static void size_words(char *s, size_t n, long bytes)
 		snprintf(s, n, "%ld KB", (bytes + 1023) / 1024);
 }
 
-/* by CV_PAGES_*; the pop-up's order: None, Mono, Colour, Mono and colour */
-static const char *const pages_names[] = { "None", "Mono", "Mono and colour", "Colour" };
+/* the pop-up's order: None, Mono, Colour or mono (CV_PAGES_COLOUR_ONLY: each
+   page once), Mono and colour (CV_PAGES_COLOUR: a page with colour both ways);
+   the labels decided 12 Dec 2026 */
+static const char *const pages_names[] = { "None", "Mono", "Colour or mono", "Mono and colour" };
 static const short pages_order[] = { CV_PAGES_NONE, CV_PAGES_MONO, CV_PAGES_COLOUR_ONLY, CV_PAGES_COLOUR };
 static const char *const photos_names[] = { "256 colours (fast)", "JPEG (small)" };
 static const char *const on_names[] = { "This Atari", "The Gateway" };
