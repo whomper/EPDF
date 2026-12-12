@@ -56,7 +56,9 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
   on `main` is ready, through **the
   regression gate** (decided 17 Nov 2026; AERA-Atari a22574e, guidelines 1.2 and standards/TEST-MATRIX.md's gate table). Every code
   candidate, in this order:
-  1. this repo's checks;
+  1. this repo's checks, and the help file up to date (decided 12 Dec 2026; AERA-Atari f2caf18): the
+     guide (docs/GUIDE.md, `make help`) checked against the candidate, every change a user sees in it;
+     the candidate's message to the hub says so, with the commit, or no go comes;
   2. the rigs on the core six (decided 30 Nov 2026; AERA-Atari cf6a516, standards/TEST-MATRIX.md's
      "The regression gate's six"), on real TOS images and NVDI (EmuTOS is no evidence for a release),
      each named in the report with `describe()`: the reference configuration (Falcon-4:256, NVDI);
