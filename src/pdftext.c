@@ -2265,8 +2265,8 @@ void pdf_inflate_hold(PDOC *d, int on)
 		d->zhold = malloc((size_t)ZHOLD);
 }
 
-/* a content stream closed: its buffer's place held again */
-static void content_closed(PDOC *d)
+/* a page read: the buffer's place held again (pdf.h) */
+void pdf_inflate_again(PDOC *d)
 {
 	if (d->zhold_on && !d->zhold)
 		d->zhold = malloc((size_t)ZHOLD);
@@ -2287,7 +2287,6 @@ static long pieces_read(CPIECES *c, unsigned char *out, long n)
 			}
 			pdf_stream_close(c->s);
 			c->s = NULL;
-			content_closed(d);
 			c->nl = 1;
 			continue;
 		}
@@ -2437,7 +2436,6 @@ static int run_content_pieces(IX *x, POBJ *cont, POBJ *ref)
 	if (c.s)
 		pdf_stream_close(c.s);
 	sb_free(&c.whole);
-	content_closed(d);
 	pdf_free(d, x->win, w + 1);
 	pdf_free(d, x->sb, w + 64);
 	x->win = x->sb = NULL;

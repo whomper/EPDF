@@ -801,7 +801,7 @@ static int give_back(const char *what, long obj)
 		return 2;
 	}
 	epovl_spare();		/* (epdfpic.ovl's 40 KB and epdfui.ovl's 12 too: loaded again when wanted) */
-	b = pdf_inflate_drop(doc);	/* (held again when the next content stream closes) */
+	b = pdf_inflate_drop(doc);	/* (held again once the page is read) */
 	b += ts_shrink(&store, STORE_KEEP);
 	if (b < 4096 && obj < 0 && !strcmp(what, "page")) {
 		/* the fonts kept from page to page, read again as pages want them:
@@ -2247,6 +2247,7 @@ long doc_slice(unsigned long ms)
 		sb_free(&rtrans);
 	}
 	ptext_free(rt);
+	pdf_inflate_again(doc);	/* (the page stored: between pages only, pdf.h) */
 	if (!was_read)
 		done++;
 #ifdef EPDF_STACKS

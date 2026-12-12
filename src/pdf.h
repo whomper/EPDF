@@ -434,12 +434,16 @@ extern void (*pdf_main_heap)(int on);
 /* A 68000's heap, cut into pieces by the pages read, had no 64 KB block for
    a content stream's inflate after a dozen pages (a novel on a 1 MB ST read
    empty from there; 12 Dec 2026): on (1), the reader holds a block of that
-   size between content streams, given back just before one opens, taken
-   again when it closes. 0 gives it back for good; pdf_inflate_drop gives it
-   back until the next stream closes (memory wanted elsewhere). From the
-   main heap: the page reader's only, never a picture's */
+   size between pages, given back just before a page's first content stream
+   opens, taken again by pdf_inflate_again once the page is read (never
+   mid-page: taken after each stream, a page's other streams and operators
+   lost its 64 KB, and a magazine's pages failed that read whole before).
+   0 gives it back for good; pdf_inflate_drop gives it back until then
+   (memory wanted elsewhere). From the main heap: the page reader's only,
+   never a picture's */
 void pdf_inflate_hold(PDOC *d, int on);
 long pdf_inflate_drop(PDOC *d);
+void pdf_inflate_again(PDOC *d);
 /* the fonts kept from page to page given back (bytes): only between pages */
 long pdf_fonts_drop(PDOC *d);
 void *pdf_malloc(PDOC *d, long n);
