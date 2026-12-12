@@ -1047,6 +1047,18 @@ at first. This section is kept up to date: the build, the tests, what a release 
   epdfpic.ovl once. EPDF.PRG 662,433 -> 612,949 bytes. Rigs: tests/hatari/picovl.py (a book of JBIG2
   scans: one load; without epdfpic.ovl: one "ovl-failed ... missing", no alert); speed.py's Settings
   and Settings again rows.
+  Empty pages on a 1 MB ST (found measuring ST-1 for the overlays, 12 Dec 2026; in 2.60 and long
+  before): a page whose content stream couldn't be opened for memory, or whose glyphs or operands were
+  refused, was stored empty and never read again (ST-1's big.py: novel-boymechanic 146 pages "read",
+  10 with text; the pages-read counts of earlier ST-1 comparisons are mostly such pages). Now such a
+  page is failed (pdftext.c's pieces_read, ch_room, op_grow), so give_back and a second reading follow;
+  inflate's 40 KB ring stands in where its 72 KB piece buffer is refused (pdffilt.c, s->ring); on a
+  68000 the reader holds a block of that buffer's size between content streams (pdf_inflate_hold,
+  given back just before one opens: the heap, cut up by the pages read, had no such block after a
+  dozen pages); give_back drops the held block and, between pages only, the fonts kept from page to
+  page (pdf_fonts_drop). ST-1, 120 s: novel-boymechanic 13 pages, all with text; manual-compendium 45
+  of 45 (2.60: 22 of 81). tests/contentmem.py in make test (build/pdftext exits 3 for a failed page;
+  pdftext_oom's MALLOC_MAX).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

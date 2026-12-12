@@ -180,6 +180,9 @@ typedef struct pdoc {
 	   /Original; decided 29 Nov 2026), and set by whoever draws it as its
 	   original: a page's content and resources its /AERA /Original form's */
 	int has_original, use_original;
+	/* a content stream's inflate buffer held between pages (pdf_inflate_hold) */
+	void *zhold;
+	int zhold_on;
 	char err[96];
 } PDOC;
 
@@ -427,6 +430,18 @@ static inline fx fxmul(fx a, fx b)
    come from the main heap all the same. pdf_main_heap(1) before each of
    them, (0) after; NULL elsewhere) */
 extern void (*pdf_main_heap)(int on);
+
+/* A 68000's heap, cut into pieces by the pages read, had no 64 KB block for
+   a content stream's inflate after a dozen pages (a novel on a 1 MB ST read
+   empty from there; 12 Dec 2026): on (1), the reader holds a block of that
+   size between content streams, given back just before one opens, taken
+   again when it closes. 0 gives it back for good; pdf_inflate_drop gives it
+   back until the next stream closes (memory wanted elsewhere). From the
+   main heap: the page reader's only, never a picture's */
+void pdf_inflate_hold(PDOC *d, int on);
+long pdf_inflate_drop(PDOC *d);
+/* the fonts kept from page to page given back (bytes): only between pages */
+long pdf_fonts_drop(PDOC *d);
 void *pdf_malloc(PDOC *d, long n);
 void *pdf_realloc(PDOC *d, void *p, long oldn, long n);
 void pdf_free(PDOC *d, void *p, long n);

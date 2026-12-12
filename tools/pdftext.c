@@ -191,7 +191,14 @@ int main(int argc, char **argv)
 		else
 			putchar(t.text.s[i]);
 	}
+	if (getenv("PDFTEXT_OOM"))	/* (allocations refused: tests/contentmem.py) */
+		fprintf(stderr, "oom %ld\n", d.st.oom);
+	i = t.failed;	/* (a page not read is told apart from an empty one: tests/contentmem.py) */
 	ptext_free(&t);
 	pdf_close(&d);
+	if (i) {
+		fprintf(stderr, "pdftext: page %ld failed\n", n + 1);
+		return 3;
+	}
 	return 0;
 }

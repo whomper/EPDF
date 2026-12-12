@@ -59,9 +59,10 @@ build/zstream: tests/zstream.c src/conv/deflate.c src/conv/deflate.h common/src/
 	$(CC) $(HCFLAGS) -Isrc -Isrc/conv -Icommon/src -fsanitize=address,undefined -o $@ tests/zstream.c src/conv/deflate.c common/src/util.c
 
 # pdftext under ASan with a realloc that refuses past REALLOC_MAX (tests/filtmem.py: a decoder that
-# writes past a refused growth, RFC 2616's LZW on a 1 MB ST, 2.38)
+# writes past a refused growth, RFC 2616's LZW on a 1 MB ST, 2.38) and a malloc past MALLOC_MAX
+# (tests/contentmem.py: no 64 KB block for a content stream's inflate)
 build/pdftext_oom: tools/pdftext.c tests/oomwrap.c src/pdfio_host.c $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC) $(HDRS) | build
-	$(CC) $(HCFLAGS) -fsanitize=address,undefined -Wl,--wrap=realloc -o $@ tools/pdftext.c tests/oomwrap.c src/pdfio_host.c \
+	$(CC) $(HCFLAGS) -fsanitize=address,undefined -Wl,--wrap=realloc,--wrap=malloc -o $@ tools/pdftext.c tests/oomwrap.c src/pdfio_host.c \
 	  $(PDF_SRC) $(COMMON_SRC) common/src/charset.c $(BSSL_SRC)
 
 # vendored code (libjpeg-turbo, nsgif, tjpgd, FreeType on the host) builds quiet but with the errors on
@@ -177,6 +178,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	python3 tests/greypage.py
 	python3 tests/missedpic.py build/missedpic
 	python3 tests/filtmem.py build/filtmem
+	python3 tests/contentmem.py build/contentmem
 	python3 tests/crypt.py
 	build/test_textview
 	build/test_inf

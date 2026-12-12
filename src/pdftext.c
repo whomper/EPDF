@@ -1365,6 +1365,14 @@ void pdf_text_cleanup(PDOC *d)
 	d->fc = NULL;
 }
 
+long pdf_fonts_drop(PDOC *d)
+{
+	long m = d->st.mem;
+
+	pdf_text_cleanup(d);
+	return m - d->st.mem;
+}
+
 /* ------------------------------------------------------------------ the interpreter */
 typedef struct {
 	fx ctm[6];
@@ -1761,8 +1769,10 @@ static int ch_room(IX *x)
 			if ((q = pdf_realloc(x->d, x->ch, x->capch * (long)sizeof(CH), cap * (long)sizeof(CH))) != NULL)
 				x->d->st.oom--;	/* (taken in the end: no refusal for the page's log) */
 		}
-		if (!q)
+		if (!q) {
+			x->t->failed = 1;	/* (a glyph lost for memory: the page is read again, not kept short) */
 			return 0;
+		}
 		x->ch = q;
 		x->capch = cap;
 	}
@@ -2075,8 +2085,10 @@ static int op_grow(IX *x)
 	if (nc > (1L << 20))
 		return 0;
 	q = pdf_realloc(x->d, x->ops, x->opcap * (long)sizeof(OP), nc * (long)sizeof(OP));
-	if (!q)
+	if (!q) {
+		x->t->failed = 1;	/* (an operand lost for memory: as ch_room) */
 		return 0;
+	}
 	x->ops = q;
 	x->opcap = nc;
 	return 1;
@@ -2207,6 +2219,7 @@ typedef struct CPIECES {
 	long wpos;
 	int nl;				/* a line end owed after a piece */
 	long slen;			/* the piece's stored bytes, when it was opened */
+	int refused;			/* a piece passed over for want of memory: the page is failed, not empty */
 } CPIECES;
 
 /* how far through the page's content: the pieces done and this one's
@@ -2232,6 +2245,33 @@ static void pieces_prog(CPIECES *c)
 		c->d->page_prog = (int)(((c->k > 0 ? c->k - 1 : 0) * 1000L + in) / c->n);
 }
 
+#define ZHOLD 65797L			/* inflate_open_piece's buffer (common's PBUF, 2 x 32 KB + 261) */
+
+long pdf_inflate_drop(PDOC *d)
+{
+	if (!d->zhold)
+		return 0;
+	free(d->zhold);
+	d->zhold = NULL;
+	return ZHOLD;
+}
+
+void pdf_inflate_hold(PDOC *d, int on)
+{
+	d->zhold_on = on;
+	if (!on)
+		pdf_inflate_drop(d);
+	else if (!d->zhold)
+		d->zhold = malloc((size_t)ZHOLD);
+}
+
+/* a content stream closed: its buffer's place held again */
+static void content_closed(PDOC *d)
+{
+	if (d->zhold_on && !d->zhold)
+		d->zhold = malloc((size_t)ZHOLD);
+}
+
 static long pieces_read(CPIECES *c, unsigned char *out, long n)
 {
 	PDOC *d = c->d;
@@ -2247,6 +2287,7 @@ static long pieces_read(CPIECES *c, unsigned char *out, long n)
 			}
 			pdf_stream_close(c->s);
 			c->s = NULL;
+			content_closed(d);
 			c->nl = 1;
 			continue;
 		}
@@ -2277,9 +2318,12 @@ static long pieces_read(CPIECES *c, unsigned char *out, long n)
 			long onum = r && r->t == PO_REF ? r->a : -1;
 			const char *term = NULL;
 
+			long oom = d->st.oom;
+
 			c->k++;
 			if (!so || so->t != PO_DICT)
 				continue;
+			pdf_inflate_drop(d);	/* (its place for this stream's inflate) */
 			c->s = pdf_stream_open(d, so, onum);
 			if (c->s) {
 				c->slen = pdf_stream_left(c->s);
@@ -2289,6 +2333,10 @@ static long pieces_read(CPIECES *c, unsigned char *out, long n)
 			if (pdf_stream(d, so, onum, &c->whole, &term, 32L << 20) != 0 || !c->whole.len) {
 				sb_free(&c->whole);
 				memset(&c->whole, 0, sizeof c->whole);
+				/* (refused, not damaged: a 1 MB ST read such pages empty,
+				   never given the memory back for them; 12 Dec 2026) */
+				if (d->st.oom != oom)
+					c->refused = 1;
 			}
 		}
 	}
@@ -2382,11 +2430,14 @@ static int run_content_pieces(IX *x, POBJ *cont, POBJ *ref)
 		pause_point(d);
 		rc = run_content_in(x, x->win, 0, x->win, x->win, nm);
 		x->src = NULL;
+		if (c.refused)
+			x->t->failed = 1;	/* (as below: not read empty) */
 	} else
 		x->t->failed = 1;	/* no memory to read it in: the page isn't read, not read empty */
 	if (c.s)
 		pdf_stream_close(c.s);
 	sb_free(&c.whole);
+	content_closed(d);
 	pdf_free(d, x->win, w + 1);
 	pdf_free(d, x->sb, w + 64);
 	x->win = x->sb = NULL;

@@ -268,6 +268,7 @@ int pdf_prepared_marks(PDOC *d, long n, long *v, int max)
 
 void pdf_close(PDOC *d)
 {
+	pdf_inflate_hold(d, 0);
 	pdf_text_cleanup(d);
 	pdf_free(d, d->pageidx, d->npages * 4);
 	pdf_free(d, d->os_buf, d->os_len);

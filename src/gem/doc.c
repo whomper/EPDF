@@ -801,7 +801,15 @@ static int give_back(const char *what, long obj)
 		return 2;
 	}
 	epovl_spare();		/* (epdfpic.ovl's 40 KB and epdfui.ovl's 12 too: loaded again when wanted) */
-	b = ts_shrink(&store, STORE_KEEP);
+	b = pdf_inflate_drop(doc);	/* (held again when the next content stream closes) */
+	b += ts_shrink(&store, STORE_KEEP);
+	if (b < 4096 && obj < 0 && !strcmp(what, "page")) {
+		/* the fonts kept from page to page, read again as pages want them:
+		   only here, between pages (a picture's comes mid-page, its fonts
+		   in use); a book on a 1 MB ST came to the heap's end with them,
+		   12 Dec 2026 */
+		b += pdf_fonts_drop(doc);
+	}
 	snprintf(a, sizeof a, "%ld", b);
 	log_event("memory-back", what, a);
 	if (b > 0)
@@ -815,6 +823,8 @@ static void reader(void)
 	for (;;) {
 		if (opening) {
 			open_ok = pdf_open_hook(odoc, opath, slice_up, NULL) == 0 && (onpages = pdf_pages(odoc)) > 0;
+			if (open_ok && !rdraw_machine())
+				pdf_inflate_hold(odoc, 1);	/* (a 68000's heap: pdf.h) */
 			rdone = 1;
 			coro_switch(&read_co, &main_co);
 			continue;
