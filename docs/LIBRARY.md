@@ -554,8 +554,13 @@ words in an alert, as the other failures.
   greyed without GATE=: Open the Library, Store document... ^T, Find in the
   Library. The window is outside the documents' set (^W and ^U treat it as
   one more window; ^U closes it and leaves EPDF running). Folders at the left
-  (All documents, Recent, the Library's folders, Trash; Tab moves between
-  them and the list), the list at the right with Name, Pages, Size, Added
+  (All documents, Recent, the Library's folder tree, Trash; Tab moves between
+  them and the list; decided 13 Dec 2026: folders inside folders, each
+  indented two cells under its parent with an arrow, \x03 closed and \x02
+  open, left out once a folder is listed with none; at first the top level
+  only, a folder's MLSD asked when it is first opened by its arrow, a double
+  click or Right; Left closes it or goes to its parent; a folder closed over
+  the chosen one is chosen; at most 200 folders known), the list at the right with Name, Pages, Size, Added
   (DD.MM.YY) and State ("not made yet" for a document not yet made for this
   Atari; decided 13 Dec 2026: its figures drawn as any other's, not dimmed);
   the line between the folders and the list dragged (graf_dragbox) sets the
@@ -571,7 +576,15 @@ words in an alert, as the other failures.
   and Move to the Trash (decided 13 Dec 2026: Rename and Move through
   common's repo_rename, RNFR/RNTO, the id kept; a row dragged onto a folder
   moves it there, onto the Trash to the Trash), and in the Trash Put
-  back and Empty the Trash. Store document... takes a file from the family
+  back and Empty the Trash. The right button on a folder (decided 13 Dec
+  2026) gives New folder... (MKD inside it; on All documents or Recent at
+  the top), Rename... and Move to... (RNFR/RNTO: the ids under it kept;
+  never into itself), Move to the Trash (RMD: a folder that isn't empty
+  goes to the Trash whole); a folder dragged onto another moves into it,
+  onto All documents to the top, onto the Trash to the Trash. After each,
+  the folders it left and went to are listed again (MLSD), the open ones
+  under them opened again. Move to... and the Store dialog's folder offer
+  The top and every folder the window knows, indented (40 at most). Store document... takes a file from the family
   dialog, then asks its name, folder, "Make it for this Atari now" (on) and
   "Keep my copy on this Atari too" (off: the file is deleted once stored,
   unless it is open). Every request runs on libcli.c's job stack in the
@@ -581,6 +594,9 @@ words in an alert, as the other failures.
   "libwin-list titles|search|trash|recent N of M from F", "libwin-click",
   "libwin-menu N", "libwin-delete|restore|empty ok|failed", "libwin-rename
   FROM TO" and "libwin-rename ok|failed", "libwin-drop NAME N" (the folder's
-  row), "libwin-folds N", "libwin-later
+  row), "libwin-folds N", "libwin-tree PATH" (a folder's sub-folders
+  listed), "libwin-fold open|closed PATH", "libwin-folder new|move|trash
+  PATH" and "libwin-folder ok|failed PATH", "libwin-folder-drop NAME N", "libwin-later
   queued", "libwin-store". tests/hatari/libwin.py (`make libwin-test`, Falcon:16
-  and ST:mono) runs each against eftpgate.
+  and ST:mono) runs each against eftpgate; tests/hatari/libtree.py (`make
+  libtree-test`) the folder tree.

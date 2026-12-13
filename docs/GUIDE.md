@@ -306,7 +306,10 @@ copy made for it, a Falcon one made for its screen. It is set up on the AERA Gat
 service; EPDF finds it at the Gateway's address (Settings, **Gateway**).
 
 **Library > Open the Library** opens its window. Its folders are at the left: **All documents**,
-**Recent** (the ones opened lately), the Library's own folders, and the **Trash**. The list at the
+**Recent** (the ones opened lately), the Library's own folders, and the **Trash**. A folder that
+holds folders has an arrow before its name: click the arrow (or double-click the folder, or press
+Right) to show the folders inside it, each under it and set in a little; click it again (or press
+Left) to hide them. A folder shows the documents in it and in every folder inside it. The list at the
 right gives each document's name, pages, size, when it was added (day, month and year, as
 13.12.26) and its state: **ready** (made for this Atari), **not made yet** (made when you open it),
 **making** (the Gateway is making it), **locked** (it needs a password), **Word** (a Word document
@@ -325,6 +328,12 @@ keeps its width.
   Trash**.
 - **Move:** drag a document onto a folder at the left to move it there, or onto the **Trash**.
   A document keeps its copies made for each Atari when it is renamed or moved.
+- **Folders:** the right mouse button on a folder gives **New folder...** (a folder inside it; on
+  **All documents** or **Recent**, at the top), **Rename...**, **Move to...** (another folder, or
+  **The top**) and **Move to the Trash** (with everything in it: **Put back** in the Trash brings it
+  back). Drag a folder onto another folder to move it inside, onto **All documents** to move it to
+  the top, or onto the **Trash**. **Move to...** and the Store dialog offer the folders the window
+  has shown so far: open a folder once to offer the ones inside it.
 - **Store document...** (^T): choose a PDF or a Word file, then its name and folder in the
   Library. **Make it for this Atari now** (ticked at first) has the Gateway make this Atari's copy
   at once; **Keep my copy on this Atari too** (not ticked at first) leaves your file where it was,

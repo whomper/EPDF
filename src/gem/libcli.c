@@ -333,7 +333,20 @@ static int win_request(LIBW *w)
 	case LW_LATER:
 		return repo_prepare_later(rp, path);
 	case LW_DELETE:
-		return repo_delete(rp, path, 0);
+		return repo_delete(rp, path, w->dir);
+	case LW_MKDIR: {
+		char cmdline[440];
+
+		/* (MKD, as EConvert's folder uploads: the Library's name rules,
+		   553, come back in the reply) */
+		snprintf(cmdline, sizeof cmdline, "MKD %s", path);
+		if (strpbrk(path, "\r\n"))
+			return 0;
+		if (ftp_quote(rp->f, cmdline) / 100 == 2)
+			return 1;
+		snprintf(rp->err, sizeof rp->err, "Can't make the folder: %.150s", rp->f->err[0] ? rp->f->err : rp->f->reply);
+		return 0;
+	}
 	case LW_RENAME: {
 		char to[400];
 

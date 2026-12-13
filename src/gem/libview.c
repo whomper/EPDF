@@ -5,7 +5,7 @@
  * 2026, every recommendation taken; docs/LIBRARY.md), in epdflib.ovl: Find
  * at the top (titles as typed; with "Titles and text" the pages' text on
  * Return), the folders at the left (All documents, Recent, the Library's
- * folders, Trash), the documents at the right in columns (Name, Pages,
+ * folder tree, Trash), the documents at the right in columns (Name, Pages,
  * Size, Added, State: listview.c), the status line at the foot. Its lists
  * come 50 rows at a time over the session's own stack in the main loop's
  * turns (libcli.c's lib_w_*): the window never waits on the Pi.
@@ -16,6 +16,13 @@
  * Make it for this Atari, Move to the Trash; in the Trash, Put back and
  * Empty the Trash. Store document... (^T, or a PDF dropped on the window)
  * asks for the name, the folder and the two ticks, and EPDF stores it.
+ *
+ * The folders are a tree (decided 13 Dec 2026): each folder under its
+ * parent, indented, with an arrow that opens or closes it (a click on the
+ * arrow, or Right and Left); at first the top level only. A folder's
+ * sub-folders are asked of the Pi when it is first opened. The right button
+ * on a folder: New folder..., Rename..., Move to..., Move to the Trash; a
+ * folder dragged onto another moves into it.
  *
  * Everything here draws in the system font (font_sys_push), as the
  * family's dialogs and lists do, whatever font the documents are read in.
@@ -67,12 +74,32 @@ static LROW *rows;
 static long nrows, caprows, total, ready;
 static int more;			/* rows still to come (total > nrows) */
 
-/* the folders: All documents, Recent, the Library's, Trash */
+/* the folders' rows: All documents, Recent, the tree's shown folders, Trash */
 #define F_ALL 0
 #define F_RECENT 1
-static char (*folds)[48];		/* the Library's names (UTF-8) */
-static char (*fdisp)[48];		/* as shown */
+#define FN_MOST 200		/* the tree's folders known at most */
+#define FQ_MOST 24		/* folders waiting to be listed */
+typedef struct {
+	char *path;		/* from the top in the dialog's form, UTF-8 ("Projects\2026") */
+	char disp[40];		/* its own name as shown (the Atari's set, reading order) */
+	unsigned char depth;	/* 0 the top level */
+	unsigned char open;	/* its sub-folders shown */
+	unsigned char listed;	/* its sub-folders asked of the Pi */
+	unsigned char kids;	/* ... and how many came (FN_MOST bounds them) */
+} FNODE;
+static FNODE *fn;			/* the tree, each folder before its sub-folders */
+static int nfn;
+static short *fvis;			/* the shown folders (fn's indices), nfolds of them */
 static int nfolds, fcur, ftop;
+static char cur_fold[260];		/* the chosen folder's path, "" when it isn't a folder */
+static char *fq[FQ_MOST];		/* folders to list ("" the top), the first next */
+static int nfq;
+static char *reo[64];			/* folders open before their parent was listed again */
+static int nreo;
+static char *pend[128];			/* a folder listing's sub-folders as they come */
+static int npend;
+static char listing[260];		/* the folder being listed */
+static int listing_on, tree_first = 1;
 static int fold_w = FOLD_W;		/* the folders' column, in cells (its separator dragged: LIBFOLDERS=) */
 
 static char find[FIND_N + 1], asked[FIND_N + 1];
@@ -85,9 +112,17 @@ static int focus_folds;			/* the keys' pane: 0 the list, 1 the folders */
 
 /* the request under way and the next one */
 static LIBW req;
-static int req_on, want_list, want_from, want_folders = 1;
+static int req_on, want_list, want_from;
+#define want_folders (nfq > 0)
 static char req_path[260], req_words[260];	/* (a find's words, at most 3 * FIND_N; RENAME's new path) */
 static char renamed[96];		/* the status line once a rename or move is done */
+/* a folder's own change under way (its end lists its parents again) */
+enum { FO_NONE, FO_NEW, FO_MOVE, FO_TRASH };
+static int fold_op, ask_dir;
+static char op_from[260], op_to[260];
+static char drop_from[260], drop_into[260];
+static int drop_on, drop_to;	/* the folders' paths (from the top, "Projects\\2026") */
+
 static char status[96];
 static unsigned long status_at;
 static int busy_shown;			/* the status line shows a job's progress */
@@ -420,6 +455,242 @@ static void got_trash(const REPO_TRASH *t, void *u)
 		nrows++;
 }
 
+/* ---- the folder tree ---- */
+
+/* a folder path's parent ("Projects\2026": "Projects"; "Projects": "") into out */
+static void parent_of(const char *path, char *out, int n)
+{
+	const char *b = strrchr(path, '\\');
+
+	snprintf(out, (size_t)n, "%.*s", b ? (int)(b - path) : 0, path);
+}
+
+/* 1 when path is under (or is) top */
+static int under(const char *path, const char *top)
+{
+	size_t k = strlen(top);
+
+	if (!top[0])
+		return 1;
+	return !strncmp(path, top, k) && (path[k] == 0 || path[k] == '\\');
+}
+
+static int node_of(const char *path)
+{
+	int i;
+
+	for (i = 0; i < nfn; i++)
+		if (!strcmp(fn[i].path, path))
+			return i;
+	return -1;
+}
+
+/* the folder shown in row i of the column, or -1 (All, Recent, Trash) */
+static int row_node(int i)
+{
+	return i >= 2 && i < nfolds + 2 ? fvis[i - 2] : -1;
+}
+
+/* 1 when the folder may hold sub-folders: not asked yet, or some came */
+static int node_may_open(int k)
+{
+	return !fn[k].listed || fn[k].kids > 0;
+}
+
+/* the rows shown: each folder whose parents are all open */
+static void tree_shown(void)
+{
+	int i, hide = 255;
+
+	nfolds = 0;
+	for (i = 0; i < nfn; i++) {
+		if (fn[i].depth > hide)
+			continue;
+		hide = fn[i].open ? 255 : fn[i].depth;
+		fvis[nfolds++] = (short)i;
+	}
+}
+
+/* the chosen row found again after the tree changed: the chosen folder, or
+   its nearest shown parent */
+static void tree_refind(void)
+{
+	char p[260];
+	int i;
+
+	if (!cur_fold[0])
+		return;
+	snprintf(p, sizeof p, "%s", cur_fold);
+	while (p[0]) {
+		for (i = 0; i < nfolds; i++)
+			if (!strcmp(fn[fvis[i]].path, p)) {
+				fcur = i + 2;
+				return;
+			}
+		parent_of(p, p, sizeof p);
+	}
+	fcur = F_ALL;
+	cur_fold[0] = 0;
+}
+
+/* the column scrolled so the chosen row shows */
+static void tree_scroll(void)
+{
+	short fit = (short)((work.h - ch - 8 - ch - 5 - 2) / ch);	/* (part_folds' height) */
+
+	if (fit < 1)
+		fit = 1;
+	if (fcur < ftop)
+		ftop = fcur;
+	else if (fcur >= ftop + fit)
+		ftop = fcur - fit + 1;
+	if (ftop > nfolds + 3 - fit)
+		ftop = nfolds + 3 - fit;
+	if (ftop < 0)
+		ftop = 0;
+}
+
+static void tree_changed(void)
+{
+	tree_shown();
+	tree_refind();
+	tree_scroll();
+}
+
+/* a folder's sub-folders asked of the Pi ("" the top), once in the queue */
+static void tree_ask(const char *path)
+{
+	int i;
+
+	for (i = 0; i < nfq; i++)
+		if (!strcmp(fq[i], path))
+			return;
+	if (nfq < FQ_MOST && (fq[nfq] = strdup(path)) != NULL)
+		nfq++;
+}
+
+/* a folder's sub-folders asked again where the tree knows them (after a
+   change there): the top, or a folder already listed */
+static void tree_again(const char *path)
+{
+	int k = path[0] ? node_of(path) : -1;
+
+	if (!path[0] || (k >= 0 && fn[k].listed))
+		tree_ask(path);
+}
+
+static void reo_add(const char *path)
+{
+	if (nreo < 64 && (reo[nreo] = strdup(path)) != NULL)
+		nreo++;
+}
+
+static int reo_take(const char *path)
+{
+	int i;
+
+	for (i = 0; i < nreo; i++)
+		if (!strcmp(reo[i], path)) {
+			free(reo[i]);
+			reo[i] = reo[--nreo];
+			return 1;
+		}
+	return 0;
+}
+
+static void tree_free(void)
+{
+	int i;
+
+	for (i = 0; i < nfn; i++)
+		free(fn[i].path);
+	nfn = nfolds = 0;
+	for (i = 0; i < nfq; i++)
+		free(fq[i]);
+	nfq = 0;
+	for (i = 0; i < nreo; i++)
+		free(reo[i]);
+	nreo = 0;
+	for (i = 0; i < npend; i++)
+		free(pend[i]);
+	npend = 0;
+	listing_on = 0;
+}
+
+/* a folder's listing ended: its sub-folders (pend) put in the tree in place
+   of those it had; those that were open open again, and are listed */
+static void tree_splice(const char *path)
+{
+	int p = path[0] ? node_of(path) : -1, from, to, i, n = npend, depth;
+
+	if (path[0] && p < 0) {		/* (gone from the tree meanwhile) */
+		for (i = 0; i < npend; i++)
+			free(pend[i]);
+		npend = 0;
+		return;
+	}
+	from = p + 1;
+	depth = p >= 0 ? fn[p].depth + 1 : 0;
+	for (to = from; to < nfn && fn[to].depth >= depth; to++) {
+		if (fn[to].open)
+			reo_add(fn[to].path);
+		free(fn[to].path);
+	}
+	if (n > FN_MOST - (nfn - (to - from)))
+		n = FN_MOST - (nfn - (to - from));
+	if (n < 0)
+		n = 0;
+	memmove(fn + from + n, fn + to, (size_t)(nfn - to) * sizeof *fn);
+	nfn += n - (to - from);
+	for (i = 0; i < n; i++) {
+		FNODE *f = &fn[from + i];
+		size_t m = (p >= 0 ? strlen(fn[p].path) + 1 : 0) + strlen(pend[i]) + 1;
+
+		memset(f, 0, sizeof *f);
+		f->depth = (unsigned char)depth;
+		f->path = malloc(m);
+		if (f->path)
+			snprintf(f->path, m, "%s%s%s", p >= 0 ? fn[p].path : "", p >= 0 ? "\\" : "", pend[i]);
+		else
+			f->path = strdup("");
+		lib_name_shown(pend[i], f->disp, sizeof f->disp);
+		if (f->path && f->path[0] && reo_take(f->path)) {
+			f->open = 1;
+			tree_ask(f->path);
+		}
+	}
+	for (i = 0; i < npend; i++)
+		free(pend[i]);
+	npend = 0;
+	if (p >= 0) {
+		fn[p].listed = 1;
+		fn[p].kids = (unsigned char)(n > 255 ? 255 : n);
+	}
+	tree_changed();
+}
+
+/* the folders' paths renamed: from (and what is under it) is to now */
+static void tree_renamed(const char *from, const char *to)
+{
+	int i;
+	size_t k = strlen(from);
+	char *n;
+
+	for (i = 0; i < nfn; i++)
+		if (under(fn[i].path, from) && (n = malloc(strlen(to) + strlen(fn[i].path + k) + 1)) != NULL) {
+			strcpy(n, to);
+			strcat(n, fn[i].path + k);
+			free(fn[i].path);
+			fn[i].path = n;
+		}
+	if (under(cur_fold, from) && strlen(to) + strlen(cur_fold + k) < sizeof cur_fold) {
+		char t[260];
+
+		snprintf(t, sizeof t, "%s%s", to, cur_fold + k);
+		snprintf(cur_fold, sizeof cur_fold, "%s", t);
+	}
+}
+
 /* ---- the requests ---- */
 
 static int is_trash(void)
@@ -429,10 +700,9 @@ static int is_trash(void)
 
 static void folder_dir(char *out, int n)
 {
-	if (fcur >= 2 && fcur < nfolds + 2)
-		snprintf(out, (size_t)n, "\\%s", folds[fcur - 2]);
-	else
-		snprintf(out, (size_t)n, "\\");
+	int k = row_node(fcur);
+
+	snprintf(out, (size_t)n, "\\%s", k >= 0 ? fn[k].path : "");
 }
 
 static void say(const char *s);
@@ -440,7 +710,7 @@ static void got_folder(const REPO_ENT *e, void *u);
 
 static void begin_next(void)
 {
-	int r;
+	int r, folders = 0;
 
 	if (req_on || wh < 0)
 		return;
@@ -451,9 +721,10 @@ static void begin_next(void)
 	if (want_folders) {
 		req.what = LW_FOLDERS;
 		req.ent = got_folder;
-		nfolds = 0;
-		snprintf(req_path, sizeof req_path, "\\");
+		snprintf(listing, sizeof listing, "%s", fq[0]);
+		snprintf(req_path, sizeof req_path, "\\%s", listing);
 		req.path = req_path;
+		folders = 1;
 	} else if (want_list) {
 		folder_dir(req_path, sizeof req_path);
 		req.path = req_path;
@@ -476,11 +747,22 @@ static void begin_next(void)
 	r = lib_w_begin(&req);
 	if (r > 0) {
 		req_on = 1;
-		fresh = !want_folders && !want_from;
-		if (!want_from && !want_folders)
+		if (folders) {
+			free(fq[0]);
+			memmove(fq, fq + 1, (size_t)--nfq * sizeof *fq);
+			listing_on = 1;
+			npend = 0;
+		}
+		fresh = !folders && !want_from;
+		if (!want_from && !folders)
 			snprintf(asked, sizeof asked, "%s", find);
 	} else if (r < 0) {
-		want_list = want_folders = 0;
+		int i;
+
+		want_list = 0;
+		for (i = 0; i < nfq; i++)
+			free(fq[i]);
+		nfq = 0;
 		say("The Library isn't answering: check that the Gateway is on");
 	}
 }
@@ -511,6 +793,8 @@ static void set_info(void)
 	wind_set_str(wh, WF_INFO, info);
 }
 
+static void folder_done(int rc);
+
 static void ended(void)
 {
 	char why[120];
@@ -526,12 +810,30 @@ static void ended(void)
 	if (wh < 0)
 		return;
 	switch (what) {
-	case LW_FOLDERS:
-		want_folders = 0;
-		redraw(&work);
-		if (!want_list)
-			list_asked(0);
+	case LW_FOLDERS: {
+		GRECT f;
+
+		listing_on = 0;
+		if (rc == 1) {
+			tree_splice(listing);
+			log_event("libwin-tree", listing[0] ? listing : "\\", NULL);
+		} else {
+			int i;
+
+			for (i = 0; i < npend; i++)
+				free(pend[i]);
+			npend = 0;
+		}
+		part_folds(&f);
+		f.w += 1;
+		redraw(&f);
+		if (tree_first && !listing[0]) {
+			tree_first = 0;
+			if (!want_list)
+				list_asked(0);
+		}
 		break;
+	}
 	case LW_TITLES:
 	case LW_RECENT:
 	case LW_SEARCH:
@@ -561,7 +863,8 @@ static void ended(void)
 				snprintf(s, sizeof s, "The Trash \xFA the right button puts one back");
 			else
 				snprintf(s, sizeof s, "Viewing %s \xFA Return opens it made for this Atari",
-					 fcur == F_ALL ? "All documents" : fcur == F_RECENT ? "Recent" : fdisp[fcur - 2]);
+					 fcur == F_ALL ? "All documents" : fcur == F_RECENT ? "Recent" :
+					 row_node(fcur) >= 0 ? fn[row_node(fcur)].disp : "");
 			say(s);
 		}
 		{
@@ -579,9 +882,18 @@ static void ended(void)
 		list_asked(searched);
 		want_from = 0;
 		break;
+	case LW_MKDIR:
+		folder_done(rc);
+		break;
 	case LW_DELETE:
 	case LW_RESTORE:
 	case LW_EMPTY:
+		if (fold_op) {
+			folder_done(rc);
+			break;
+		}
+		if (rc == 1 && what == LW_RESTORE)
+			tree_again("");		/* (a folder put back shows in the tree) */
 		log_event(what == LW_DELETE ? "libwin-delete" : what == LW_RESTORE ? "libwin-restore" : "libwin-empty",
 			  rc == 1 ? "ok" : "failed", why);
 		if (rc == 1 && what == LW_RESTORE && req.where[0]) {
@@ -593,6 +905,10 @@ static void ended(void)
 		list_asked(0);
 		break;
 	case LW_RENAME:
+		if (fold_op) {
+			folder_done(rc);
+			break;
+		}
 		log_event("libwin-rename", rc == 1 ? "ok" : "failed", rc == 1 ? req_words : why);
 		if (rc == 1)
 			say(renamed);
@@ -663,9 +979,14 @@ static void draw_folds(const GRECT *clip)
 		return;
 	line_col(r.x + r.w, r.y, r.x + r.w, r.y + r.h - 1, 1);
 	for (i = ftop; i < n; i++) {
-		const char *s = i == F_ALL ? "All documents" : i == F_RECENT ? "Recent" : i == n - 1 ? "Trash" : fdisp[i - 2];
+		char t[96];
+		const char *s = i == F_ALL ? "All documents" : i == F_RECENT ? "Recent" : i == n - 1 ? "Trash" : t;
 		short y = r.y + 2 + (short)(i - ftop) * ch;
+		int k = row_node(i);
 
+		if (k >= 0)	/* indented under its parent, the arrow if it may open */
+			snprintf(t, sizeof t, "%*s%s %s", fn[k].depth * 2, "",
+				 node_may_open(k) ? (fn[k].open ? "\x02" : "\x03") : " ", fn[k].disp);
 		if (y + ch > r.y + r.h)
 			break;
 		row.x = r.x;
@@ -782,14 +1103,15 @@ int libview_open(void)
 		wind_set(wh, WF_TOP, 0, 0, 0, 0);
 		return 1;
 	}
-	if (!folds) {
-		folds = calloc(64, sizeof *folds);
-		fdisp = calloc(64, sizeof *fdisp);
-		if (!folds || !fdisp) {
-			free(folds);
-			free(fdisp);
-			folds = NULL;
-			fdisp = NULL;
+	drop_on = 0;
+	if (!fn) {
+		fn = calloc(FN_MOST, sizeof *fn);
+		fvis = calloc(FN_MOST, sizeof *fvis);
+		if (!fn || !fvis) {
+			free(fn);
+			free(fvis);
+			fn = NULL;
+			fvis = NULL;
 			alert(1, "[1][Not enough memory for|the Library window.][ OK ]");
 			return 0;
 		}
@@ -816,14 +1138,17 @@ int libview_open(void)
 	lv.sort = sort_col;
 	lv.rev = sort_rev;
 	lv.focus = 1;
-	nfolds = 0;
+	tree_free();
+	fold_op = 0;
+	cur_fold[0] = 0;
+	tree_first = 1;
 	fold_w = epdf_lib_folds_w() >= FOLD_MIN ? epdf_lib_folds_w() : FOLD_W;
 	fcur = F_ALL;
 	ftop = 0;
 	focus_folds = 0;
 	rows_free();
 	total = ready = 0;
-	want_folders = 1;
+	tree_ask("");
 	want_list = 0;
 	snprintf(status, sizeof status, "Opening the Library...");
 	wind_open(wh, x, y, w, h);
@@ -861,6 +1186,12 @@ void libview_close(void)
 	free(rows);
 	rows = NULL;
 	caprows = 0;
+	tree_free();
+	free(fn);
+	free(fvis);
+	fn = NULL;
+	fvis = NULL;
+	fold_op = 0;
 	log_event("libwin", "closed", NULL);
 }
 
@@ -953,8 +1284,12 @@ static void ask(int what, const char *path, const char *words)
 	req.path = req_path;
 	snprintf(req_words, sizeof req_words, "%s", words ? words : "");
 	req.words = req_words;
+	req.dir = ask_dir;
+	ask_dir = 0;
 	if (lib_w_begin(&req) > 0)
 		req_on = 1;
+	else
+		fold_op = 0;
 }
 
 /* (the rigs: "libwin-menu N", the row chosen, -1 none) */
@@ -989,7 +1324,7 @@ static void rename_to(LROW *r, const char *to, const char *said)
 	ask(LW_RENAME, r->path, to);
 }
 
-/* a document moved into folder f (an index of folds), -1 the top */
+/* a document moved into folder f (an index of fn), -1 the top */
 static void move_row(LROW *r, int f)
 {
 	char to[260], s[96];
@@ -997,22 +1332,95 @@ static void move_row(LROW *r, int f)
 
 	if (!r || r->kind == R_TRASH)
 		return;
-	k = snprintf(to, sizeof to, "LIB:\\%s%s", f >= 0 ? folds[f] : "", f >= 0 ? "\\" : "");
+	k = snprintf(to, sizeof to, "LIB:\\%s%s", f >= 0 ? fn[f].path : "", f >= 0 ? "\\" : "");
 	snprintf(to + k, sizeof to - (size_t)k, "%s", last_part(r->path));
 	if (!strcmp(r->path, to)) {
 		say("It is in that folder already");
 		return;
 	}
-	snprintf(s, sizeof s, "Moved \"%.30s\" to %.30s", r->disp, f >= 0 ? fdisp[f] : "the top");
+	snprintf(s, sizeof s, "Moved \"%.30s\" to %.30s", r->disp, f >= 0 ? fn[f].disp : "the top");
 	rename_to(r, to, s);
+}
+
+/* the folders a Move to... offers, "The top" first, each indented under its
+   parent: the tree as far as it has been listed. skip: a folder left out
+   with what is under it (a folder can't go inside itself), -1 none. The
+   popup's labels in lab, their folders (fn's indices, -1 the top) in at */
+#define MT_MOST 40
+static char mt_lab[MT_MOST][44];
+static const char *mt_ptr[MT_MOST];
+static short mt_at[MT_MOST];
+
+static int move_targets(int skip)
+{
+	int i, n = 0;
+
+	snprintf(mt_lab[n], sizeof mt_lab[0], "The top");
+	mt_ptr[n] = mt_lab[n];
+	mt_at[n++] = -1;
+	for (i = 0; i < nfn && n < MT_MOST; i++) {
+		if (skip >= 0 && under(fn[i].path, fn[skip].path))
+			continue;
+		snprintf(mt_lab[n], sizeof mt_lab[0], "%*s%s", fn[i].depth * 2, "", fn[i].disp);
+		mt_ptr[n] = mt_lab[n];
+		mt_at[n++] = (short)i;
+	}
+	return n;
+}
+
+/* a Move to... popup where the mouse is: the folder chosen (fn's index, -1
+   the top), -2 none */
+static int move_pick(int skip)
+{
+	short p, px, py, pb, pk;
+	int n = move_targets(skip);
+
+	graf_mkstate(&px, &py, &pb, &pk);
+	p = popup_m(px, py, mt_ptr, (short)n);
+	menu_said(p);
+	return p >= 0 && p < n ? mt_at[p] : -2;
+}
+
+/* a name asked in a small dialog (Rename, New folder): 1 OK with nm set */
+static int name_dialog(const char *title, const char *verb, char *nm, int n)
+{
+	DLGB b;
+	short ok, cancel, name_f, x, y, w, h, d;
+
+	if (!db_alloc(&b, 12, 4, 2, 1, 0)) {
+		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
+		return 0;
+	}
+	db_begin(&b, 50, 7);
+	{
+		static char band[24];
+
+		snprintf(band, sizeof band, " %s", title);
+		db_band(&b, 50, band);
+	}
+	db_text(&b, 2, 2, "Name");
+	name_f = db_framed(&b, db_long(&b, 10, 2, nm, 36, n - 1, 0));
+	cancel = db_button(&b, 24, 5, 11, "Cancel", EXIT);
+	ok = db_button(&b, 37, 5, 11, verb, EXIT | DEFAULT);
+	db_end(&b);
+	dlg_name(title);
+	dlg_open(b.tree, &x, &y, &w, &h);
+	d = dlg_do(b.tree, name_f, cancel) & 0x7fff;
+	dlg_close();
+	db_free(&b);
+	if (d != ok || !nm[0])
+		return 0;
+	if (strpbrk(nm, "\\/")) {
+		alert(1, "[1][A name can't have / or \\ in it.][ OK ]");
+		return 0;
+	}
+	return 1;
 }
 
 /* Rename...: its name (without ".pdf") in a dialog, the folder kept */
 static void rename_row(LROW *r)
 {
 	static char nm[FP_LONG];
-	DLGB b;
-	short ok, cancel, name_f, x, y, w, h, d;
 	const char *last;
 	char *a, to[260], u[200], s[96];
 	long n, k;
@@ -1026,28 +1434,8 @@ static void rename_row(LROW *r)
 	a = cs_to_atari(last, pdf ? n - 4 : n, CS_UTF8, &k);
 	snprintf(nm, sizeof nm, "%.*s", a ? (int)k : 0, a ? a : "");
 	free(a);
-	if (!db_alloc(&b, 12, 4, 2, 1, 0)) {
-		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
+	if (!name_dialog("Rename", "Rename", nm, (int)sizeof nm))
 		return;
-	}
-	db_begin(&b, 50, 7);
-	db_band(&b, 50, " Rename");
-	db_text(&b, 2, 2, "Name");
-	name_f = db_framed(&b, db_long(&b, 10, 2, nm, 36, FP_LONG - 1, 0));
-	cancel = db_button(&b, 24, 5, 11, "Cancel", EXIT);
-	ok = db_button(&b, 37, 5, 11, "Rename", EXIT | DEFAULT);
-	db_end(&b);
-	dlg_name("Rename");
-	dlg_open(b.tree, &x, &y, &w, &h);
-	d = dlg_do(b.tree, name_f, cancel) & 0x7fff;
-	dlg_close();
-	db_free(&b);
-	if (d != ok || !nm[0])
-		return;
-	if (strpbrk(nm, "\\/")) {
-		alert(1, "[1][A name can't have / or \\ in it.][ OK ]");
-		return;
-	}
 	lib_typed(nm, u, sizeof u);
 	k = last - r->path;
 	if (k >= (long)sizeof to - 1)
@@ -1055,6 +1443,214 @@ static void rename_row(LROW *r)
 	snprintf(to, sizeof to, "%.*s%s%s", (int)k, r->path, u, pdf ? ".pdf" : "");
 	snprintf(s, sizeof s, "Renamed \"%.60s\"", nm);
 	rename_to(r, to, s);
+}
+
+
+/* ---- a folder's own changes ---- */
+
+/* the busy check every folder change makes first */
+static int fold_busy(void)
+{
+	if (req_on || fold_op) {
+		say("The Library is still busy: try it again in a moment");
+		return 1;
+	}
+	return 0;
+}
+
+/* New folder...: made in folder k (fn's index), -1 the top */
+static void folder_new(int k)
+{
+	static char nm[FP_LONG];
+	char u[200], d[300];
+
+	if (fold_busy())
+		return;
+	nm[0] = 0;
+	if (!name_dialog("New folder", "Make", nm, (int)sizeof nm))
+		return;
+	lib_typed(nm, u, sizeof u);
+	snprintf(op_to, sizeof op_to, "%s%s%s", k >= 0 ? fn[k].path : "", k >= 0 ? "\\" : "", u);
+	snprintf(op_from, sizeof op_from, "%s", k >= 0 ? fn[k].path : "");
+	snprintf(renamed, sizeof renamed, "Made the folder \"%.60s\"", nm);
+	snprintf(d, sizeof d, "LIB:\\%s", op_to);
+	log_event("libwin-folder", "new", op_to);
+	fold_op = FO_NEW;
+	ask(LW_MKDIR, d, NULL);
+}
+
+/* a folder renamed (to its name in the same parent) or moved (into folder
+   to, fn's index, -1 the top) */
+static void folder_rename_to(int k, const char *new_path, const char *said)
+{
+	char a[300], b[300];
+
+	if (fold_busy() || !strcmp(fn[k].path, new_path))
+		return;
+	snprintf(op_from, sizeof op_from, "%s", fn[k].path);
+	snprintf(op_to, sizeof op_to, "%s", new_path);
+	snprintf(renamed, sizeof renamed, "%s", said);
+	snprintf(a, sizeof a, "LIB:\\%s", op_from);
+	snprintf(b, sizeof b, "LIB:\\%s", op_to);
+	log_event("libwin-folder", "move", op_to);
+	fold_op = FO_MOVE;
+	ask(LW_RENAME, a, b);
+}
+
+static void folder_rename(int k)
+{
+	static char nm[FP_LONG];
+	char *a, u[200], par[260], to[300], s[96];
+	const char *last = strrchr(fn[k].path, '\\');
+	long n;
+
+	last = last ? last + 1 : fn[k].path;
+	a = cs_to_atari(last, (long)strlen(last), CS_UTF8, &n);
+	snprintf(nm, sizeof nm, "%.*s", a ? (int)n : 0, a ? a : "");
+	free(a);
+	if (!name_dialog("Rename", "Rename", nm, (int)sizeof nm))
+		return;
+	lib_typed(nm, u, sizeof u);
+	parent_of(fn[k].path, par, sizeof par);
+	snprintf(to, sizeof to, "%s%s%s", par, par[0] ? "\\" : "", u);
+	snprintf(s, sizeof s, "Renamed the folder \"%.60s\"", nm);
+	folder_rename_to(k, to, s);
+}
+
+static void folder_move(int k, int into)
+{
+	const char *last = strrchr(fn[k].path, '\\');
+	char to[300], s[96];
+
+	if (into >= 0 && under(fn[into].path, fn[k].path)) {
+		say("A folder can't go inside itself");
+		return;
+	}
+	last = last ? last + 1 : fn[k].path;
+	snprintf(to, sizeof to, "%s%s%s", into >= 0 ? fn[into].path : "", into >= 0 ? "\\" : "", last);
+	if (!strcmp(to, fn[k].path)) {
+		say("It is in that folder already");
+		return;
+	}
+	snprintf(s, sizeof s, "Moved the folder \"%.30s\" to %.30s", fn[k].disp, into >= 0 ? fn[into].disp : "the top");
+	folder_rename_to(k, to, s);
+}
+
+static void folder_trash(int k)
+{
+	char d[300];
+
+	if (fold_busy())
+		return;
+	snprintf(op_from, sizeof op_from, "%s", fn[k].path);
+	snprintf(renamed, sizeof renamed, "Moved the folder \"%.50s\" to the Trash", fn[k].disp);
+	snprintf(d, sizeof d, "LIB:\\%s", op_from);
+	log_event("libwin-folder", "trash", op_from);
+	fold_op = FO_TRASH;
+	ask_dir = 1;
+	ask(LW_DELETE, d, NULL);
+}
+
+/* a folder dropped while a listing came: made once it has ended */
+static void drop_now(void)
+{
+	int k = node_of(drop_from), into = drop_to;
+
+	drop_on = 0;
+	if (k < 0)
+		return;
+	if (into >= 0 && (into = node_of(drop_into)) < 0)
+		return;
+	if (into == -2)
+		folder_trash(k);
+	else
+		folder_move(k, into);
+}
+
+/* a folder's change ended: its parents listed again, the chosen folder
+   following it */
+static void folder_done(int rc)
+{
+	char pf[260], pt[260];
+	int op = fold_op;
+
+	fold_op = 0;
+	log_event("libwin-folder", rc == 1 ? "ok" : "failed", op == FO_TRASH ? op_from : op_to);
+	if (rc != 1)
+		return;
+	say(renamed);
+	switch (op) {
+	case FO_NEW:
+		/* (its parent opened, so the new folder shows) */
+		if (op_from[0]) {
+			int k = node_of(op_from);
+
+			if (k >= 0 && !fn[k].open) {
+				fn[k].open = 1;
+				tree_ask(op_from);
+				tree_changed();
+				break;
+			}
+		}
+		tree_again(op_from);
+		break;
+	case FO_MOVE:
+		parent_of(op_from, pf, sizeof pf);
+		parent_of(op_to, pt, sizeof pt);
+		tree_renamed(op_from, op_to);
+		tree_again(pf);
+		if (strcmp(pf, pt))
+			tree_again(pt);
+		list_asked(searched);
+		want_from = 0;
+		break;
+	case FO_TRASH:
+		parent_of(op_from, pf, sizeof pf);
+		if (under(cur_fold, op_from)) {
+			cur_fold[0] = 0;
+			fcur = F_ALL;
+			rows_free();
+			list_asked(0);
+		}
+		tree_again(pf);
+		break;
+	}
+}
+
+/* the right button on a folder's row: New folder... in it (on All
+   documents or Recent: at the top), Rename..., Move to..., Move to the Trash */
+static void folder_menu(short mx, short my, int row)
+{
+	int k = row_node(row);
+
+	if (row == nfolds + 2)
+		return;		/* (the Trash: its documents' own menu) */
+	if (k < 0) {
+		static const char *const lab[] = { "New folder..." };
+		short m = popup_m(mx, my, lab, 1);
+
+		menu_said(m);
+		if (m == 0)
+			folder_new(-1);
+		return;
+	} else {
+		static const char *const lab[] = { "New folder...", "-", "Rename...", "Move to...", "-",
+						   "Move to the Trash" };
+		short m = popup_m(mx, my, lab, 6);
+
+		menu_said(m);
+		if (m == 0)
+			folder_new(k);
+		else if (m == 2)
+			folder_rename(k);
+		else if (m == 3) {
+			int f = move_pick(k);
+
+			if (f >= -1)
+				folder_move(k, f);
+		} else if (m == 5)
+			folder_trash(k);
+	}
 }
 
 static void row_menu(short mx, short my, long i)
@@ -1090,19 +1686,11 @@ static void row_menu(short mx, short my, long i)
 		else if (k == 5)
 			rename_row(r);
 		else if (k == 6) {
-			const char *fl[65];
-			int n = 0, j;
-			short p, px, py, pb, pk;
-
-			fl[n++] = "The top";
-			for (j = 0; j < nfolds && n < 65; j++)
-				fl[n++] = fdisp[j];
 			/* the folders open where Move to... was chosen */
-			graf_mkstate(&px, &py, &pb, &pk);
-			p = popup_m(px, py, fl, (short)n);
-			menu_said(p);
-			if (p >= 0)
-				move_row(r, p - 1);
+			int f = move_pick(-1);
+
+			if (f >= -1)
+				move_row(r, f);
 		} else if (k == 8)
 			ask(LW_DELETE, r->path, NULL);
 	}
@@ -1189,23 +1777,98 @@ static void row_drag(short mx, short my)
 		log_event("libwin-drop", r->disp, n);
 	}
 	if (fi >= 2 && fi < nfolds + 2)
-		move_row(r, fi - 2);
+		move_row(r, row_node(fi));
 	else if (fi == nfolds + 2)
 		ask(LW_DELETE, r->path, NULL);
 }
 
-static void folder_pick(int i)
+static void folds_redraw(void)
 {
 	GRECT r;
+
+	part_folds(&r);
+	r.w += 1;
+	redraw(&r);
+}
+
+static void folder_pick(int i)
+{
+	int k;
 
 	if (i < 0 || i >= nfolds + 3 || i == fcur)
 		return;
 	fcur = i;
+	k = row_node(i);
+	snprintf(cur_fold, sizeof cur_fold, "%s", k >= 0 ? fn[k].path : "");
+	tree_scroll();
 	rows_free();
 	searched = 0;
-	part_folds(&r);
-	redraw(&r);
+	folds_redraw();
 	list_asked(0);
+}
+
+/* a folder opened or closed (its arrow, or Right and Left): its sub-folders
+   asked of the Pi the first time; closed over the chosen folder, it is chosen */
+static void folder_toggle(int k)
+{
+	char s[64];
+
+	if (k < 0 || (!fn[k].open && !node_may_open(k)))
+		return;
+	fn[k].open = !fn[k].open;
+	if (fn[k].open && !fn[k].listed)
+		tree_ask(fn[k].path);
+	snprintf(s, sizeof s, "%s", fn[k].open ? "open" : "closed");
+	log_event("libwin-fold", s, fn[k].path);
+	if (!fn[k].open && cur_fold[0] && strcmp(cur_fold, fn[k].path) && under(cur_fold, fn[k].path)) {
+		snprintf(cur_fold, sizeof cur_fold, "%s", fn[k].path);
+		tree_changed();
+		rows_free();
+		searched = 0;
+		list_asked(0);
+	} else
+		tree_changed();
+	folds_redraw();
+}
+
+/* a folder's row dragged in the column: let go on another folder, it moves
+   into it; on All documents, to the top; on the Trash, to the Trash */
+static void folder_drag(short mx, short my, int k)
+{
+	GRECT f;
+	short nx, ny, x, y, b, ks;
+	int fi;
+
+	if (!dragging(mx, my))
+		return;
+	part_folds(&f);
+	graf_mouse(FLAT_HAND, NULL);
+	graf_dragbox(f.w - cw, ch, f.x + cw / 2, my - ch / 2, work.x, work.y, work.w, work.h, &nx, &ny);
+	graf_mouse(ARROW, NULL);
+	graf_mkstate(&x, &y, &b, &ks);
+	if (!inside(&f, x, y))
+		return;
+	fi = ftop + (y - f.y - 2) / ch;
+	{
+		char n[16];
+
+		snprintf(n, sizeof n, "%d", fi);
+		log_event("libwin-folder-drop", fn[k].disp, n);
+	}
+	if (req_on && !fold_op && fi >= F_ALL && fi <= nfolds + 2 && (fi < 2 || fi == nfolds + 2 || row_node(fi) != k)) {
+		/* (a listing still coming, the chosen folder's: the move when it ends) */
+		snprintf(drop_from, sizeof drop_from, "%s", fn[k].path);
+		drop_to = fi == F_ALL ? -1 : fi == nfolds + 2 ? -2 : row_node(fi);
+		snprintf(drop_into, sizeof drop_into, "%s", drop_to >= 0 ? fn[drop_to].path : "");
+		drop_on = 1;
+		return;
+	}
+	if (fi == F_ALL)
+		folder_move(k, -1);
+	else if (fi >= 2 && fi < nfolds + 2 && row_node(fi) != k)
+		folder_move(k, row_node(fi));
+	else if (fi == nfolds + 2)
+		folder_trash(k);
 }
 
 int libview_click(short mx, short my, short clicks, short kstate, short right)
@@ -1259,10 +1922,26 @@ int libview_click(short mx, short my, short clicks, short kstate, short right)
 	}
 	part_folds(&r);
 	if (inside(&r, mx, my)) {
-		focus_folds = 1;
+		int row = ftop + (my - r.y - 2) / ch, k = row_node(row);
+		short cell = (short)((mx - r.x - cw / 2) / cw);
+
 		font_sys_pop();
-		folder_pick(ftop + (my - r.y - 2) / ch);
-		redraw(&work);
+		if (!focus_folds) {
+			focus_folds = 1;
+			redraw(&work);
+		}
+		if (row >= nfolds + 3)
+			return 1;
+		if (right) {
+			folder_pick(row);
+			folder_menu(mx, my, row);
+		} else if (k >= 0 && node_may_open(k) && (cell == fn[k].depth * 2 || (clicks == 2 && fcur == row)))
+			folder_toggle(k);	/* (its arrow; or a double click on it) */
+		else {
+			folder_pick(row);
+			if (k >= 0 && clicks == 1)
+				folder_drag(mx, my, k);
+		}
 		return 1;
 	}
 	mode_box(&r);
@@ -1304,6 +1983,29 @@ int libview_key(short kstate, short key)
 	}
 	if (focus_folds && (sc == 0x48 || sc == 0x50)) {
 		folder_pick(fcur + (sc == 0x48 ? -1 : 1));
+		return 1;
+	}
+	if (focus_folds && (sc == 0x4b || sc == 0x4d)) {	/* Left, Right: close or open, or to its parent, its first sub-folder */
+		int k = row_node(fcur);
+
+		if (k < 0)
+			return 1;
+		if (sc == 0x4d) {
+			if (!fn[k].open)
+				folder_toggle(k);
+			else if (k + 1 < nfn && fn[k + 1].depth > fn[k].depth)
+				folder_pick(fcur + 1);
+		} else if (fn[k].open)
+			folder_toggle(k);
+		else if (fn[k].depth > 0) {
+			char par[260];
+			int i;
+
+			parent_of(fn[k].path, par, sizeof par);
+			for (i = 0; i < nfolds; i++)
+				if (!strcmp(fn[fvis[i]].path, par))
+					folder_pick(i + 2);
+		}
 		return 1;
 	}
 	if (sc == 0x1c || sc == 0x72) {		/* Return: a text find, or the row opened */
@@ -1359,7 +2061,10 @@ int libview_turn(void)
 			want_from = (int)nrows;
 			more = 0;
 		}
-		begin_next();
+		if (drop_on)
+			drop_now();
+		if (!req_on)
+			begin_next();
 	}
 	/* a job's progress in the status line (opening, storing) */
 	if (lib_busy()) {
@@ -1381,7 +2086,7 @@ int libview_turn(void)
 		busy_shown = 0;
 		list_asked(searched);	/* (its state now: ready) */
 	}
-	return req_on || want_list || want_folders || find_at || lib_busy();
+	return req_on || want_list || want_folders || find_at || drop_on || lib_busy();
 }
 
 /* a document opened from the window ended: its row drawn as it is now */
@@ -1406,7 +2111,6 @@ int libview_store(const char *local)
 	char sizes[64], fl[48];
 	const char *base = strrchr(local, '\\');
 	long n;
-	int i;
 
 	if (wh < 0 && !libview_open())
 		return 0;
@@ -1425,8 +2129,7 @@ int libview_store(const char *local)
 
 		size_str(sz, sizes, sizeof sizes);
 	}
-	if (fcur >= 2 && fcur < nfolds + 2)
-		fsel_i = fcur - 1;
+	fsel_i = row_node(fcur) >= 0 ? row_node(fcur) + 1 : 0;	/* (fn's index + 1, 0 the top) */
 	if (!db_alloc(&b, 24, 8, 4, 2, 0)) {
 		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
 		return 0;
@@ -1443,7 +2146,7 @@ int libview_store(const char *local)
 	db_text(&b, 2, 4, "Name");
 	name_f = db_framed(&b, db_long(&b, 10, 4, st_name, 36, FP_LONG - 1, 0));
 	db_text(&b, 2, 6, "Folder");
-	snprintf(fl, sizeof fl, " %-20.20s \x02", fsel_i ? fdisp[fsel_i - 1] : "The top");
+	snprintf(fl, sizeof fl, " %-20.20s \x02", fsel_i ? fn[fsel_i - 1].disp : "The top");
 	fold = db_button(&b, 10, 6, 24, fl, TOUCHEXIT);
 	db_tick(&b, 2, 8, "Make it for this Atari now", &st_now);
 	db_tick(&b, 2, 9, "Keep my copy on this Atari too", &st_keep);
@@ -1459,17 +2162,13 @@ int libview_store(const char *local)
 			continue;
 		}
 		if (r == fold) {
-			const char *lab[33];
-			int nl = 0;
+			int nl = move_targets(-1);
 			short p;
 
-			lab[nl++] = "The top";
-			for (i = 0; i < nfolds && nl < 33; i++)
-				lab[nl++] = fdisp[i];
-			p = popup_m(x + 10 * b.wc, y + 7 * b.hc, lab, (short)nl);
-			if (p >= 0) {
-				fsel_i = p;
-				snprintf(fl, sizeof fl, " %-20.20s \x02", lab[p]);
+			p = popup_m(x + 10 * b.wc, y + 7 * b.hc, mt_ptr, (short)nl);
+			if (p >= 0 && p < nl) {
+				fsel_i = mt_at[p] + 1;
+				snprintf(fl, sizeof fl, " %-20.20s \x02", fsel_i ? fn[fsel_i - 1].disp : "The top");
 				b.tree[fold].ob_spec = (long)fl;
 				dlg_draw(b.tree, fold);
 			}
@@ -1484,7 +2183,7 @@ int libview_store(const char *local)
 	{
 		char path[260];
 
-		snprintf(path, sizeof path, "LIB:\\%s%s%s.pdf", fsel_i ? folds[fsel_i - 1] : "", fsel_i ? "\\" : "", st_name);
+		snprintf(path, sizeof path, "LIB:\\%s%s%s.pdf", fsel_i ? fn[fsel_i - 1].path : "", fsel_i ? "\\" : "", st_name);
 		snprintf(stored_path, sizeof stored_path, "%s", path);
 		store_later = st_now;
 		store_drop_local = !st_keep;
@@ -1547,9 +2246,8 @@ void libview_stored(int ok)
 static void got_folder(const REPO_ENT *e, void *u)
 {
 	(void)u;
-	if (!e->dir || nfolds >= 64 || e->name[0] == '.')
+	if (!e->dir || npend >= (int)(sizeof pend / sizeof pend[0]) || e->name[0] == '.')
 		return;
-	snprintf(folds[nfolds], sizeof folds[0], "%s", e->name);
-	lib_name_shown(e->name, fdisp[nfolds], sizeof fdisp[0]);
-	nfolds++;
+	if ((pend[npend] = strdup(e->name)) != NULL)
+		npend++;
 }
