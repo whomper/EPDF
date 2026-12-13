@@ -1092,12 +1092,14 @@ static void row_menu(short mx, short my, long i)
 		else if (k == 6) {
 			const char *fl[65];
 			int n = 0, j;
-			short p;
+			short p, px, py, pb, pk;
 
 			fl[n++] = "The top";
 			for (j = 0; j < nfolds && n < 65; j++)
 				fl[n++] = fdisp[j];
-			p = popup_m(mx, my, fl, (short)n);
+			/* the folders open where Move to... was chosen */
+			graf_mkstate(&px, &py, &pb, &pk);
+			p = popup_m(px, py, fl, (short)n);
 			menu_said(p);
 			if (p >= 0)
 				move_row(r, p - 1);

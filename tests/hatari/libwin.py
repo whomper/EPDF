@@ -230,7 +230,7 @@ def run(work, machine):
         time.sleep(1.5)
         r.still()
         r.shot("5b-move-to")
-        r.click(mx6 + 20, my6 + 2 + 9)      # the folders' pop-up, at the press: The top
+        r.click(mx6 + 20, my6 + 2 + 9)      # the folders' pop-up, where Move to... was chosen: The top
         if not wait(r, "EPDF libwin-rename ok", 30, 2):
             bad.append("Move to: %s" % lines(r, "libwin-rename")[-2:])
         elif not (pdfs(root) - top0) or not (man0 - pdfs(os.path.join(root, "Manuals"))):
@@ -240,6 +240,7 @@ def run(work, machine):
         # a row dragged onto Reports (the fourth folder)
         g2 = dict(l.split("=") for l in r.xdo("getwindowgeometry", "--shell", r.win()).split())
         ox, oy = int(g2["X"]), int(g2["Y"])
+        rep0 = set(os.listdir(os.path.join(root, "Reports")))     # row 0 may be a picture (sorted by pages)
         r.xdo("mousemove", str(ox + lx + 40), str(oy + row_y(0)))
         time.sleep(0.4)
         r.xdo("mousedown", "1")
@@ -251,7 +252,7 @@ def run(work, machine):
         r.xdo("mouseup", "1")
         if not wait(r, "EPDF libwin-rename ok", 30, 3):
             bad.append("the row dragged onto Reports: %s" % (lines(r, "libwin-drop")[-1:] + lines(r, "libwin-rename")[-2:]))
-        elif not pdfs(os.path.join(root, "Reports")):
+        elif not (set(os.listdir(os.path.join(root, "Reports"))) - rep0):
             bad.append("Reports after the drop: %s" % os.listdir(os.path.join(root, "Reports")))
         time.sleep(3)
         # the line between the folders and the list dragged 40 pixels right
