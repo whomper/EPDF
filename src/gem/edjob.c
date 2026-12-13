@@ -19,7 +19,7 @@
 #include "gemui.h"
 #include "plat.h"
 #include "epdf.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "edjob.h"
 #include "pdfsave.h"
 

@@ -345,8 +345,8 @@ build/m68030/ft/ftpad_init.o: FT_PAD = -DFT_PAD_NAME=ft_cv_pad_init -DFT_PAD_TEX
 build/m68030/ljpad.o: FT_PAD = -DFT_PAD_NAME=lj_cv_pad -DFT_PAD_TEXT=$(LJ_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 LJ_PAD ?= 52
 build/m68030/picpad.o: FT_PAD = -DFT_PAD_NAME=pic_cv_pad -DFT_PAD_TEXT=$(PIC_PAD) -DFT_PAD_RO=$(PIC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-PIC_PAD ?= 178
-PIC_PAD_RO ?= 64
+PIC_PAD ?= 8
+PIC_PAD_RO ?= 40
 # after common's dspjpeg.o (CONVTEST, render.ovl) and, in EConvert, its
 # aboutbox.o and offdraw.o: common grew there (AERA-Atari f439c8a, 16 Nov 2026)
 build/m68030/djpad.o: FT_PAD = -DFT_PAD_NAME=dj_cv_pad -DFT_PAD_TEXT=$(DJ_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
@@ -366,7 +366,7 @@ EC_PB_PAD ?= 100
 # and after its dialog.o and settings.o (AERA-Atari 2fa3aa7, 18 Nov 2026:
 # Settings in turns), against 2.38
 build/m68030/ecdlpad.o: FT_PAD = -DFT_PAD_NAME=ec_dl_pad -DFT_PAD_TEXT=$(EC_DL_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_DL_PAD ?= 202
+EC_DL_PAD ?= 22
 build/m68030/ecstpad.o: FT_PAD = -DFT_PAD_NAME=ec_st_pad -DFT_PAD_TEXT=$(EC_ST_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_ST_PAD ?= 154
 # and after its text.o (AERA-Atari f553f93, 19 Nov 2026: no Line-A on a
@@ -386,9 +386,9 @@ EC_CV_PAD_BSS ?= 0
 build/m68030/ececpad.o: FT_PAD = -DFT_PAD_NAME=ec_ec_pad -DFT_PAD_TEXT=$(EC_EC_PAD) -DFT_PAD_RO=$(EC_EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_EC_PAD_DATA) -DFT_PAD_BSS=$(EC_EC_PAD_BSS)
 build/m68030/eclcpad.o: FT_PAD = -DFT_PAD_NAME=ec_lc_pad -DFT_PAD_TEXT=$(EC_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_LC_PAD_BSS)
 EC_EC_PAD ?= 184
-EC_EC_PAD_RO ?= 146
+EC_EC_PAD_RO ?= 42
 EC_EC_PAD_DATA ?= 248
-EC_EC_PAD_BSS ?= 184
+EC_EC_PAD_BSS ?= 172
 EC_LC_PAD ?= 112
 EC_LC_PAD_BSS ?= 0
 build/m68030/ecpgpad.o: FT_PAD = -DFT_PAD_NAME=ec_pg_pad -DFT_PAD_TEXT=$(EC_PG_PAD) -DFT_PAD_RO=$(EC_PG_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_PG_PAD_BSS)
@@ -398,28 +398,28 @@ EC_PG_PAD_BSS ?= 0
 # EConvert's own after pic.o and before inflate_fast.o (it has no dspjpeg.o
 # there: CONVTEST's PIC_PAD and DJ_PAD don't fit it)
 build/m68030/ecpicpad.o: FT_PAD = -DFT_PAD_NAME=ec_pic_pad -DFT_PAD_TEXT=$(EC_PIC_PAD) -DFT_PAD_RO=$(EC_PIC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_PIC_PAD ?= 68
-EC_PIC_PAD_RO ?= 64
+EC_PIC_PAD ?= 154
+EC_PIC_PAD_RO ?= 40
 build/m68030/ecifpad.o: FT_PAD = -DFT_PAD_NAME=ec_if_pad -DFT_PAD_TEXT=$(EC_IF_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_IF_PAD ?= 0
 # render.ovl's own after its pic.o and where GIF's decoder was (PIC_NO_GIF,
 # 16 Nov 2026): the code after at its 2.34 places
 build/m68030/rvpicpad.o: FT_PAD = -DFT_PAD_NAME=rv_pic_pad -DFT_PAD_TEXT=$(RV_PIC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-RV_PIC_PAD ?= 4
+RV_PIC_PAD ?= 104
 # render.ovl's after its libc.o (common c184d49's strtol, 22 Nov 2026): the
 # code after at its 2.43 places
 build/m68030/rvlcpad.o: FT_PAD = -DFT_PAD_NAME=rv_lc_pad -DFT_PAD_TEXT=$(RV_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 RV_LC_PAD ?= 110
 build/m68030/rvgifpad.o: FT_PAD = -DFT_PAD_NAME=rv_gif_pad -DFT_PAD_TEXT=$(RV_GIF_PAD) -DFT_PAD_RO=$(RV_GIF_PAD_RO) -DFT_PAD_STR=$(RV_GIF_PAD_STR) -DFT_PAD_DATA=0
 RV_GIF_PAD ?= 166
-RV_GIF_PAD_RO ?= 46
+RV_GIF_PAD_RO ?= 22
 RV_GIF_PAD_STR ?= 250
 build/m68030/cspad.o: FT_PAD = -DFT_PAD_NAME=cs_cv_pad -DFT_PAD_TEXT=$(CS_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-CS_PAD ?= 178
+CS_PAD ?= 144
 build/m68030/ecpad.o: FT_PAD = -DFT_PAD_NAME=ec_cv_pad -DFT_PAD_TEXT=$(EC_PAD) -DFT_PAD_RO=$(EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_PAD_BSS)
-EC_PAD ?= 220
+EC_PAD ?= 180
 EC_PAD_RO ?= 130
-EC_PAD_BSS ?= 166
+EC_PAD_BSS ?= 162
 # CONVTEST.PRG's own, after common's nf.o: its converter code where 2.30 had it
 build/m68030/ctpad.o: FT_PAD = -DFT_PAD_NAME=ct_cv_pad -DFT_PAD_TEXT=$(CT_PAD) -DFT_PAD_RO=$(CT_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 CT_PAD ?= 106
@@ -428,8 +428,8 @@ CT_PAD_RO ?= 242
 # CONVTEST's own after its conv.o (2.41's Faster display: +1,402 bytes)
 build/m68030/ctcvpad.o: FT_PAD = -DFT_PAD_NAME=ct_cvo_pad -DFT_PAD_TEXT=$(CT_CV_PAD) -DFT_PAD_RO=$(CT_CV_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(CT_CV_PAD_BSS)
 CT_CV_PAD ?= 100
-CT_CV_PAD_RO ?= 194
-CT_CV_PAD_BSS ?= 248
+CT_CV_PAD_RO ?= 190
+CT_CV_PAD_BSS ?= 232
 # and before its inflate_fast.o (its libc.o lost the heap zones)
 build/m68030/ctifpad.o: FT_PAD = -DFT_PAD_NAME=ct_if_pad -DFT_PAD_TEXT=$(CT_IF_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 CT_IF_PAD ?= 72
@@ -758,7 +758,7 @@ binary/ECONVERT.PRG: XCPU = -m68000
 EC_LAST = build/m68000ec/common/atari/cpucheck.o build/m68000ec/src/econv/fbalert.o build/m68030/eclastpad.o build/m68000ec/common/atari/gem_emu.o
 # after util.o (2.46: common bfc4656's sb_printf)
 build/m68030/ecutpad.o: FT_PAD = -DFT_PAD_NAME=ec_ut_pad -DFT_PAD_TEXT=$(EC_UT_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_UT_PAD ?= 208
+EC_UT_PAD ?= 192
 # 2.55: after dirlist.o (Add folder... and Write to... on the family's dialog: filepick.o and dirlist.o
 # new here), gatedlg.o, picpdf.o (common's labs inline) and pdfdoc.o (the PDF 2.0 header); in CONVTEST
 # after picpdf.o, pdfdoc.o and libc.o (labs no longer linked)
@@ -771,7 +771,7 @@ build/m68030/ctpdpad.o: FT_PAD = -DFT_PAD_NAME=ct_pd_pad -DFT_PAD_TEXT=$(CT_PD_P
 build/m68030/ctlcpad.o: FT_PAD = -DFT_PAD_NAME=ct_lc_pad -DFT_PAD_TEXT=$(CT_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_DIR_PAD ?= 46
 EC_DIR_PAD_RO ?= 184
-EC_DIR_PAD_BSS ?= 246
+EC_DIR_PAD_BSS ?= 242
 EC_GD_PAD ?= 122
 EC_PP_PAD ?= 0
 EC_PD_PAD ?= 50
@@ -1010,7 +1010,7 @@ build/m68000/eppad_tw.o: FT_PAD = -DFT_PAD_NAME=ep_pad_tw -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_cc.o: FT_PAD = -DFT_PAD_NAME=ep_pad_cc -DFT_PAD_TEXT=$(EP_PAD_CC) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_ab.o: FT_PAD = -DFT_PAD_NAME=ep_pad_ab -DFT_PAD_TEXT=$(EP_PAD_AB) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_AV ?= 164
-EP_PAD_U ?= 44
+EP_PAD_U ?= 10
 EP_PAD_AB ?= 148
 EP_PAD_RD ?= 246
 EP_PAD_RD_BSS ?= 252
@@ -1023,7 +1023,7 @@ build/m68000/eppad_gd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_gd -DFT_PAD_TEXT=$(EP_PAD
 build/m68000/eppad_eo.o: FT_PAD = -DFT_PAD_NAME=ep_pad_eo -DFT_PAD_TEXT=$(EP_PAD_EO) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_pd.o: FT_PAD = -DFT_PAD_NAME=ep_pad_pd -DFT_PAD_TEXT=$(EP_PAD_PD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EP_PAD_GD ?= 226
-EP_PAD_EO ?= 166
+EP_PAD_EO ?= 164
 EP_PAD_PD ?= 246
 build/m68000/eppad_z.o: FT_PAD = -DFT_PAD_NAME=ep_pad_z -DFT_PAD_TEXT=$(EP_PAD_Z) -DFT_PAD_RO=$(EP_PAD_Z_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68000/eppad_y.o: FT_PAD = -DFT_PAD_NAME=ep_pad_y -DFT_PAD_TEXT=$(EP_PAD_Y) -DFT_PAD_RO=$(EP_PAD_Y_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
@@ -1037,8 +1037,8 @@ EP_PAD_C ?= 68
 EP_PAD_D ?= 136
 EP_PAD_E ?= 108
 EP_PAD_E_DATA ?= 232
-EP_PAD_F ?= 240
-EP_PAD_G ?= 0
+EP_PAD_F ?= 204
+EP_PAD_G ?= 148
 EP_PAD_H ?= 34
 EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
@@ -1050,14 +1050,14 @@ EP_PAD_L_DATA ?= 146
 EP_PAD_M ?= 2
 EP_PAD_N ?= 0
 EP_PAD_O ?= 130
-EP_PAD_P ?= 54
+EP_PAD_P ?= 230
 EP_PAD_Q ?= 234
 EP_PAD_R ?= 182
-EP_PAD_R_RO ?= 184
+EP_PAD_R_RO ?= 180
 EP_PAD_S ?= 52
 EP_PAD_S_RO ?= 254
 EP_PAD_T ?= 194
-EP_PAD_V ?= 92
+EP_PAD_V ?= 58
 EP_PAD_W ?= 24
 EP_PAD_W_RO ?= 116
 EP_PAD_W_DATA ?= 0
@@ -1073,7 +1073,7 @@ EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
 EP_PAD_B_BSS ?= 244
 EP_PAD_J_BSS ?= 64
-EP_PAD_C_BSS ?= 248
+EP_PAD_C_BSS ?= 244
 EP_PAD_M_BSS ?= 166
 EP_PAD_M_RO ?= 244
 build/m68000/eppad_a.o build/m68000/eppad_b.o build/m68000/eppad_c.o build/m68000/eppad_d.o \

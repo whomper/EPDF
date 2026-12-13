@@ -24,7 +24,7 @@
 #include "docview.h"
 #include "epdf.h"
 #include "strip.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "pdfimg.h"
 #include "pics.h"
 #include "inflate.h"

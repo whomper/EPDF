@@ -20,7 +20,7 @@
 #include "plat.h"
 #include "conn.h"
 #include "pigate.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "scrsize.h"
 #include "gatedlg.h"
 #include "gwopen.h"

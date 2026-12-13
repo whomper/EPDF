@@ -41,7 +41,7 @@
 #include "inf.h"
 #include "util.h"
 #include "plat.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "conv.h"
 #include "pigate.h"
 #include "conn.h"

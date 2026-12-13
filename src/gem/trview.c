@@ -25,7 +25,7 @@
 #include "plat.h"
 #include "conn.h"
 #include "util.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "translate.h"
 #include "trpara.h"
 #include "charset.h"

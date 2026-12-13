@@ -24,7 +24,7 @@
 #include "tos.h"
 #include "gemui.h"
 #include "plat.h"
-#include "coro.h"
+#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "print.h"
 #include "rdraw.h"
 #include "epdf.h"
