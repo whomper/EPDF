@@ -1089,6 +1089,14 @@ at first. This section is kept up to date: the build, the tests, what a release 
   and Move to... in a document's right-button menu and a row dragged onto a folder or the Trash
   (libcli.c's LW_RENAME through common's repo_rename, RNFR/RNTO, the id kept); libwin.py checks each
   ("libwin-rename", "libwin-drop", "libwin-folds"); docs/GUIDE.md and docs/LIBRARY.md.
+  2.63 (13 Dec 2026; release commit 33a75641d, the hub's go on 99e682e01 after its family check on
+  Falcon:256 NVDI with five accessories, two boots): the Library window changes above. Rename and Move
+  need no newer Gateway (eftpgate's --library keeps the id through RNFR/RNTO since 1.70). Pads against
+  v2.62 (EP_PAD_B, _N, _A_RO, _A_DATA): .text at its places but the pads. The gate: the six, libwin,
+  libview, libwait, libtrans, library-test, pi-test, gateway, translate_view, ovl, mint ext2, files,
+  logfile, multiwin, password, gui ST-1, fbalert, cf-test. Pairs against v2.62 within a tick but
+  ST:mono's Select all (52/47/52 against 45/42/55), cleared by the hub on gemprof (the same work:
+  the app 36.1-36.8 ms, TOS 15.1-15.6 on both).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
