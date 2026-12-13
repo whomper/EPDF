@@ -320,6 +320,7 @@ static void photo_mark(const char *p);
 static int photo_tmp(const char *path);
 static void photo_gone(const char *path);
 static void pw_forget_all(void);
+static void pw_keep(const char *path, const char *u, long n);
 static const char *pw_kept(const char *path);
 
 static void open_here(const char *p)
@@ -870,6 +871,7 @@ static int ed_changed EPDOC;
    and fetched (lib_open), shown under its Library name; Save as... into it
    stores the document (its original, where an optimised copy has one) */
 #define PW_TYPED 128			/* the most typed (askpass: 127) */
+#define PW_UTF8_LIB 384			/* and in UTF-8 (3 bytes a letter at most) */
 static char lib_job[FP_PATH + FP_LONG];	/* the job's path in the Library */
 static char lib_src[200];		/* a store's file */
 static long lib_base;
@@ -969,6 +971,19 @@ static void lib_win_told(int storing, int ok)
 	}
 }
 
+/* the password last given for a protected Library document (UTF-8): kept
+   for the copy it fetches, which the Gateway makes with the same password
+   (aerapdf --keep-password), so its opening asks nothing again; wiped once
+   the job ends */
+static char lib_pw[PW_UTF8_LIB];
+static long lib_pw_n;
+
+static void lib_pw_wipe(void)
+{
+	askpass_wipe(lib_pw, sizeof lib_pw);
+	lib_pw_n = 0;
+}
+
 /* the job's end: the copy opened under its Library name, or the password
    asked, or what went wrong said */
 static void lib_ended(void)
@@ -979,6 +994,8 @@ static void lib_ended(void)
 	int storing = lib_src[0] != 0;
 
 	menus_due = 1;
+	if (r != 1 && r != REPO_PASSWORD)
+		lib_pw_wipe();
 	if (r == REPO_STOPPED) {
 		log_event(storing ? "library-store" : "library-open", "stopped", NULL);
 		lib_src[0] = 0;
@@ -999,12 +1016,18 @@ static void lib_ended(void)
 		a = askpass("EPDF", title, typed, sizeof typed, lib_tries > 0);
 		lib_tries++;
 		if (a != 1) {
+			lib_pw_wipe();
 			lib_win_told(0, 0);
 			return;
 		}
 		u = atari_to_utf8(typed, (long)strlen(typed), &n);
 		askpass_wipe(typed, sizeof typed);
+		lib_pw_wipe();
 		if (u) {
+			if (n < (long)sizeof lib_pw) {
+				memcpy(lib_pw, u, (size_t)n);
+				lib_pw_n = n;
+			}
 			lib_open_doc(lib_job, u);
 			askpass_wipe(u, n);
 			free(u);
@@ -1103,6 +1126,9 @@ static void lib_ended(void)
 	/* opened: the copy in a window of its own, under its Library name */
 	lib_title(lib_job, title, sizeof title);
 	log_event("library-opened", title, local);
+	if (lib_pw_n)			/* (a protected one: the password it was opened with) */
+		pw_keep(local, lib_pw, lib_pw_n);
+	lib_pw_wipe();
 	open_doc(local);
 	doc_set_name(title);
 	snprintf(edp->lib_from, sizeof edp->lib_from, "%s", lib_job);
@@ -3613,31 +3639,41 @@ static int pw_after(int opened_ok)
 	askpass_wipe(typed, sizeof typed);
 	if (!u)
 		return 0;
-	{
-		PWENT *e = pw_find(path);
+	pw_keep(path, u, n);
+	askpass_wipe(u, n);
+	free(u);
+	return pw_find(path) != NULL;
+}
 
-		if (!e && (e = calloc(1, sizeof *e)) != NULL) {
-			snprintf(e->path, sizeof e->path, "%s", path);
-			e->next = pwkept;
-			pwkept = e;
-		}
-		if (e) {
-			askpass_wipe(e->utf8, sizeof e->utf8);
-			snprintf(e->utf8, sizeof e->utf8, "%.*s", (int)(n < PW_UTF8 ? n : PW_UTF8 - 1), u);
-		}
-		askpass_wipe(u, n);
-		free(u);
-		if (!e)
-			return 0;
+/* u (UTF-8, n bytes) kept as path's password, over any kept before */
+static void pw_keep(const char *path, const char *u, long n)
+{
+	PWENT *e = pw_find(path);
+
+	if (!e && (e = calloc(1, sizeof *e)) != NULL) {
+		snprintf(e->path, sizeof e->path, "%s", path);
+		e->next = pwkept;
+		pwkept = e;
 	}
-	return 1;
+	if (e) {
+		askpass_wipe(e->utf8, sizeof e->utf8);
+		snprintf(e->utf8, sizeof e->utf8, "%.*s", (int)(n < PW_UTF8 ? n : PW_UTF8 - 1), u);
+	}
 }
 
 static void open_here(const char *p);
 
 static int read_on(void)
 {
-	long n = doc_slice(40);
+	long n;
+
+	/* the reader's password is one for every window: an opening's own,
+	   kept for its file, given again each slice (another window's open
+	   in between left it none, and a protected file opening behind,
+	   its AES-256 check slices long, asked for it again) */
+	if (doc_opening())
+		pdf_password(pw_kept(doc_path()));
+	n = doc_slice(40);
 
 	if (n == DOC_OPENED || n == DOC_FAILED) {
 		/* the window laid out and drawn: the turn ends there, the
