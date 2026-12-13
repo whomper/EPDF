@@ -2111,9 +2111,15 @@ static void moved(long d)
 		if (cx + cwid > work.x + work.w)
 			cwid = (short)(work.x + work.w - cx);
 	}
+	/* the whole work area showing is checked inside the screen's hold:
+	   under a multitasking AES (XaAES, MyAES) another program's window
+	   can come over it between a check made before and the copy (the
+	   hub, 13 Dec 2026; EUpdate's overlap fault) */
+	wind_update(BEG_UPDATE);
 	wind_get(win, WF_FIRSTXYWH, &r.x, &r.y, &r.w, &r.h);
 	if (keep <= 0 || r.x > work.x || r.y > work.y || r.x + r.w < work.x + work.w || r.y + r.h < work.y + work.h ||
 	    work.x < desk_x || work.y < desk_y || work.x + work.w > desk_x + desk_w || work.y + work.h > desk_y + desk_h) {
+		wind_update(END_UPDATE);
 		edges_clean = 1;	/* scrolled: the same layout */
 		win_draw_all();
 		edges_clean = 0;
@@ -2140,7 +2146,6 @@ static void moved(long d)
 		clip[1] = work.y;
 		clip[2] = (short)(work.x + work.w - 1);
 		clip[3] = (short)(work.y + work.h - 1);
-		wind_update(BEG_UPDATE);
 		graf_mouse(M_OFF, NULL);
 		text_clip(vdi_h, clip);		/* the VDI clips raster copies too */
 		/* (common's: on TOS's screen each 16-pixel group with all its

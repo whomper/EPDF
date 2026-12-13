@@ -1097,6 +1097,17 @@ at first. This section is kept up to date: the build, the tests, what a release 
   logfile, multiwin, password, gui ST-1, fbalert, cf-test. Pairs against v2.62 within a tick but
   ST:mono's Select all (52/47/52 against 45/42/55), cleared by the hub on gemprof (the same work:
   the app 36.1-36.8 ms, TOS 15.1-15.6 on both).
+  After 2.63 (decided 13 Dec 2026, for the next release): the Library's folders nested, an open/close
+  tree (sub-folders indented under their parent with an arrow, only the top level at first, each
+  folder listed when first opened: libview.c's FNODE table, tree_splice), Left/Right open and close;
+  a folder's right-button menu (New folder... by MKD, libcli.c's LW_MKDIR; Rename...; Move to...;
+  Move to the Trash, RMD), a folder dragged onto another, All documents or the Trash (a drop while
+  the chosen folder's list still comes is made once it ends: drop_now); documents' Move to... and
+  the Store dialog offer the folders listed so far, indented. Rig tests/hatari/libtree.py (`make
+  libtree-test`). And the hub's overlap rule (13 Dec 2026): textwin.c's scroll copy and EConvert's
+  strip() and list row ask whether the window is wholly on top inside BEG_UPDATE, else draw
+  through the rectangle list; mint.py's "overlap" (atari/overwin.c: another program's window over
+  EPDF's while EPDF is sent WM_ARROWED, its window black in the shot).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",

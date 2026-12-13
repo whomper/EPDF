@@ -1797,16 +1797,26 @@ static void strip(int k)
 	GRECT g;
 
 	n = strip_now(k, now, &to, &g, &bx, &by);
-	if (shown_to[k] < 0 || !on_top(&g)) {
-		draw_steady(&g, objs[k], 3);
+	if (shown_to[k] >= 0) {
+		span(now, shown_txt[k], n, &a, &e);
+		if (a == e && to == shown_to[k])
+			return;
+		/* whether the window is wholly on top there is asked inside the
+		   screen's hold: under a multitasking AES another program's
+		   window can come over it between a check made before and the
+		   drawing (the hub, 13 Dec 2026) */
+		wind_update(BEG_UPDATE);
+		if (!on_top(&g)) {
+			wind_update(END_UPDATE);
+			shown_to[k] = -1;
+		}
+	}
+	if (shown_to[k] < 0) {
+		draw_steady(&g, objs[k], 3);	/* (through the rectangle list) */
 		memcpy(shown_txt[k], now, (size_t)n + 1);
 		shown_to[k] = to;
 		return;
 	}
-	span(now, shown_txt[k], n, &a, &e);
-	if (a == e && to == shown_to[k])
-		return;
-	wind_update(BEG_UPDATE);
 	graf_mouse(M_OFF, 0);
 	cells(g.x, g.y, now, shown_txt[k], a, e, p_grey, 1);
 	if (to < shown_to[k]) {
@@ -1856,12 +1866,21 @@ static void redraw_progress(void)
 		objc_offset(tree, (short)(L0 + k), &rg.x, &rg.y);
 		rg.w = tree[L0 + k].ob_width;
 		rg.h = tree[L0 + k].ob_height;
-		if (shown_rest[0] && (short)strlen(shown_rest) == n && lsel != cur && rg.h == gl_hchar && on_top(&rg)) {
+		int few = shown_rest[0] && (short)strlen(shown_rest) == n && lsel != cur && rg.h == gl_hchar;
+
+		if (few) {
+			/* (on top asked inside the screen's hold, as strip()'s) */
+			wind_update(BEG_UPDATE);
+			if (!on_top(&rg)) {
+				wind_update(END_UPDATE);
+				few = 0;
+			}
+		}
+		if (few) {
 			short gx, gy;
 
 			objc_offset(tree, (short)(G0 + k), &gx, &gy);
 			span(s_rest[k], shown_rest, n, &a, &e);
-			wind_update(BEG_UPDATE);
 			graf_mouse(M_OFF, 0);
 			cells(gx, gy, s_rest[k], shown_rest, a, e, own_pens ? PEN_ROW : p_row, p_dark);
 			graf_mouse(M_ON, 0);

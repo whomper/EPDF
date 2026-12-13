@@ -193,7 +193,7 @@ test: build/pdftext_oom build/pdfedit build/zstream build/test_pgshare build/tes
 	@# (no memory access at An+An*k: GCC 13 made one for a 68030 in EWeb's
 	@# QuickJS, a bus error; common's basereg.py, the family's check, 6 Dec 2026)
 	@set -- ; for f in build/m68000/epdf.elf build/m68000/epdfnet.elf build/m68000/epdfedit.elf \
-	  build/m68000/epdflib.elf build/m68000/epdfpic.elf build/m68000/epdfui.elf build/m68000/launch.elf build/m68000/apterm.elf; do [ -f $$f ] && set -- "$$@" $$f:68000; done; \
+	  build/m68000/epdflib.elf build/m68000/epdfpic.elf build/m68000/epdfui.elf build/m68000/launch.elf build/m68000/apterm.elf build/m68000/overwin.elf; do [ -f $$f ] && set -- "$$@" $$f:68000; done; \
 	for f in build/m68030/econvert.elf build/m68030/convtest.elf build/m68030ovl/render.elf; do \
 	  [ -f $$f ] && set -- "$$@" $$f:68030; done; \
 	for f in build/cf/m68000/epdf.elf build/cfnet/m68000/epdfnet.elf build/cfedit/m68000/epdfedit.elf \
@@ -259,6 +259,7 @@ build/m68000ec/%: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
 build/m68030cv/%: XCPU = -m68030 -msoft-float
 binary/LAUNCH.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
 binary/APTERM.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
+binary/OVERWIN.PRG: XCPU = -m68000 -mstrict-align -fdisable-tree-bswap
 # the GEM building blocks as the family builds them, for size (at -O2 GCC 13
 # once filled dd.c's char name[] with long moves at an odd stack offset:
 # common c80905c copies it now; oddaccess.py in make test watches for more)
@@ -1119,6 +1120,12 @@ binary/APTERM.PRG: build/m68000/atari/apterm.o build/m68000/common/atari/gem.o b
 	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/apterm.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/common/atari/gem_emu.o -lgcc
 	python3 common/tools/elf2tos.py build/m68000/apterm.elf $@
 
+binary/OVERWIN.PRG: build/m68000/atari/overwin.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/crt0.o build/m68000/nf.o build/m68000/common/atari/gem_emu.o common/atari/link.ld | binary
+	$(XCC) -m68000 -nostdlib -static -no-pie -Wl,--emit-relocs -Wl,-T,common/atari/link.ld -Wl,--gc-sections \
+	  -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--no-warn-rwx-segments -o build/m68000/overwin.elf \
+	  build/m68000/crt0.o build/m68000/nf.o build/m68000/atari/overwin.o build/m68000/common/atari/gem.o build/m68000/common/atari/tos.o build/m68000/common/atari/libc.o build/m68000/common/atari/gem_emu.o -lgcc
+	python3 common/tools/elf2tos.py build/m68000/overwin.elf $@
+
 # ---------------------------------------------------------------- the icons (guidelines 5.5)
 # drawn in AERA-Atari (common/icons/EPDF.txt, EPDFDOC.txt for the documents); made into
 # icons/ (committed), src/gem/icon*.h and docs/icon*.png by common/tools/appicon.py
@@ -1206,6 +1213,11 @@ libwait-test: binary/EPDF.PRG binary/LAUNCH.PRG
 libwin-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert build/pdftext build/pdfedit
 	python3 tests/hatari/libwin.py build/libwin
 .PHONY: libwin-test
+
+# the Library window's folder tree: open and close, New folder, Rename, drag, Trash, Move to (tests/hatari/libtree.py)
+libtree-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert build/pdftext build/pdfedit
+	python3 tests/hatari/libtree.py build/libtree
+.PHONY: libtree-test
 # a Library document translated on the Gateway (translate=CODE), and made as it is when it can't be
 libtrans-test: binary/EPDF.PRG binary/LAUNCH.PRG build/econvert build/pdftext build/pdfedit
 	python3 tests/hatari/libtrans.py build/libtrans
