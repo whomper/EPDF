@@ -1069,6 +1069,20 @@ at first. This section is kept up to date: the build, the tests, what a release 
   page (pdf_fonts_drop). ST-1, 120 s: novel-boymechanic 13 pages, all with text; manual-compendium 45
   of 45 (2.60: 22 of 81). tests/contentmem.py in make test (build/pdftext exits 3 for a failed page;
   pdftext_oom's MALLOC_MAX).
+  2.62 (13 Dec 2026; v2.62 on 0fe3ac6ca, the hub's go on 56afbf07b after its family check on
+  Falcon:256 NVDI with five accessories, two boots): Whole pages' labels ("Colour or mono", "Mono and
+  colour"; the INF's values unchanged), Help > Keys... with ^S, Shift+^S, ^T and Del (15 lines);
+  a protected Library document asked twice for its password (AERA-Gateway 1.93's copies keep it,
+  aerapdf --keep-password): epdf.c keeps the password typed for the Library for its copy (lib_pw,
+  pw_keep), and read_on gives each opening its own kept password every slice (the reader's
+  pdf_password is one for every window: a file opening behind lost it); picpdf.c's 16 KB reader
+  malloc'd while a JPEG converts (common d49f7a2a6's crash.o, +3.6 KB, left econv.py's page 4 without
+  memory on the reference configuration: a 4 MB Falcon under NVDI converting has almost no margin);
+  common d49f7a2a6, gateway/ at AERA-Gateway 1.93; cf-test links marks.c; speed.py fails a run whose
+  overlays were refused ("ovl-failed": the pairs' first 2.61 side had this tree's overlays). Pads
+  against v2.61 (29d20e170, de9351543). The pairs within a tick but ST:mono's a line scrolled (47
+  against 40) and the start, the Home key (152 against 140), cleared by the hub on gemprof (EPDF's
+  work 32.6-33.3 against 33.2-33.3 ms and 30.7-31.3 against 31.3-31.4, the same functions).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
