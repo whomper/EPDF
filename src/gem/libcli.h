@@ -65,11 +65,11 @@ void lib_title(const char *path, char *out, int n);
    Gateway 1.90), on the session's own stack in the main loop's turns, one
    at a time, after any opening or storing under way */
 #include "repo.h"
-enum { LW_FOLDERS, LW_TITLES, LW_RECENT, LW_SEARCH, LW_TRASH, LW_RESTORE, LW_EMPTY, LW_LATER, LW_DELETE };
+enum { LW_FOLDERS, LW_TITLES, LW_RECENT, LW_SEARCH, LW_TRASH, LW_RESTORE, LW_EMPTY, LW_LATER, LW_DELETE, LW_RENAME };
 typedef struct {
 	int what;		/* LW_* */
 	const char *path;	/* the dialog's form ("LIB:\Manuals", "\" the top); a document's for LATER, DELETE */
-	const char *words;	/* UTF-8: a find's words; RESTORE: the trash entry's name */
+	const char *words;	/* UTF-8: a find's words; RESTORE: the trash entry's name; RENAME: the new path */
 	int by, desc, from;	/* TITLES: REPO_BY_* and reversed; the first row (50 a request) */
 	void (*ent)(const REPO_ENT *e, void *u);
 	void (*hit)(const REPO_HIT *h, void *u);

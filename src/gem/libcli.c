@@ -334,6 +334,12 @@ static int win_request(LIBW *w)
 		return repo_prepare_later(rp, path);
 	case LW_DELETE:
 		return repo_delete(rp, path, 0);
+	case LW_RENAME: {
+		char to[400];
+
+		lib_path(w->words ? w->words : "", to, sizeof to, 0);
+		return repo_rename(rp, path, to);
+	}
 	}
 	return 0;
 }

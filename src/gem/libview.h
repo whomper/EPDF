@@ -32,5 +32,7 @@ int epdf_lib_store(const char *local, const char *path);
 void epdf_lib_title_of(const char *local, char *out, int n);
 /* 1 when the file is open in one of EPDF's windows */
 int epdf_file_open(const char *path);
+int epdf_lib_folds_w(void);		/* the folders column's width kept (LIBFOLDERS=), 0 none */
+void epdf_lib_folds_set(int w);		/* ... and kept */
 
 #endif

@@ -44,7 +44,9 @@
 void log_event(const char *what, const char *a, const char *b);	/* (epdf.c's) */
 
 #define KIND (NAME | CLOSER | FULLER | MOVER | INFO | SIZER)
-#define FOLD_W 16		/* the folders' column, in cells */
+#define FOLD_W 16		/* the folders' column at first, in cells */
+#define FOLD_MIN 8		/* ... dragged no narrower */
+#define LIST_MIN 30		/* ... nor the list narrower than this */
 #define FIND_N 64
 
 /* a row of the list */
@@ -69,8 +71,9 @@ static int more;			/* rows still to come (total > nrows) */
 #define F_ALL 0
 #define F_RECENT 1
 static char (*folds)[48];		/* the Library's names (UTF-8) */
-static char (*fdisp)[FOLD_W + 1];	/* as shown */
+static char (*fdisp)[48];		/* as shown */
 static int nfolds, fcur, ftop;
+static int fold_w = FOLD_W;		/* the folders' column, in cells (its separator dragged: LIBFOLDERS=) */
 
 static char find[FIND_N + 1], asked[FIND_N + 1];
 static LFIELD ff;
@@ -83,7 +86,8 @@ static int focus_folds;			/* the keys' pane: 0 the list, 1 the folders */
 /* the request under way and the next one */
 static LIBW req;
 static int req_on, want_list, want_from, want_folders = 1;
-static char req_path[260], req_words[3 * FIND_N + 1];
+static char req_path[260], req_words[260];	/* (a find's words, at most 3 * FIND_N; RENAME's new path) */
+static char renamed[96];		/* the status line once a rename or move is done */
 static char status[96];
 static unsigned long status_at;
 static int busy_shown;			/* the status line shows a job's progress */
@@ -117,7 +121,7 @@ static void part_folds(GRECT *r)
 {
 	r->x = work.x;
 	r->y = work.y + find_h();
-	r->w = FOLD_W * cw + cw;
+	r->w = fold_w * cw + cw;
 	r->h = work.h - find_h() - status_h();
 }
 
@@ -185,7 +189,7 @@ static int isect(GRECT *a, const GRECT *b)
 /* ---- the list's cells ---- */
 
 static const LVCOL cols[] = {
-	{ "Name", 0, 0, 0 }, { "Pages", 5, 1, 30 }, { "Size", 7, 1, 38 }, { "Added", 6, 0, 46 }, { "State", 6, 0, 54 }
+	{ "Name", 0, 0, 0 }, { "Pages", 5, 1, 30 }, { "Size", 7, 1, 38 }, { "Added", 8, 0, 44 }, { "State", 12, 0, 50 }
 };
 static const short col_by[] = { REPO_BY_NAME, REPO_BY_PAGES, REPO_BY_SIZE, REPO_BY_ADDED, REPO_BY_STATE };
 
@@ -203,8 +207,6 @@ static void size_str(long n, char *out, int size)
 
 static void cell(void *u, long i, int k, char *out, int n, short *fl)
 {
-	static const char *const mon[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
-					   "Nov", "Dec" };
 	LROW *r = &rows[i];
 
 	(void)u;
@@ -231,7 +233,7 @@ static void cell(void *u, long i, int k, char *out, int n, short *fl)
 			DT d;
 
 			ct_split(r->added, &d);
-			snprintf(out, (size_t)n, "%d %s", d.day, mon[(d.mon - 1) % 12]);
+			snprintf(out, (size_t)n, "%02d.%02d.%02d", d.day, d.mon, d.year % 100);
 		}
 		break;
 	case 4:
@@ -247,10 +249,10 @@ static void cell(void *u, long i, int k, char *out, int n, short *fl)
 			snprintf(out, (size_t)n, "locked");
 		else if (r->word)
 			snprintf(out, (size_t)n, "Word");
+		else
+			snprintf(out, (size_t)n, "not made yet");
 		break;
 	}
-	if (k && r->state != REPO_ST_READY)
-		*fl |= LV_DIM;
 }
 
 static void lv_redraw(void *u, const GRECT *r)
@@ -590,6 +592,13 @@ static void ended(void)
 		}
 		list_asked(0);
 		break;
+	case LW_RENAME:
+		log_event("libwin-rename", rc == 1 ? "ok" : "failed", rc == 1 ? req_words : why);
+		if (rc == 1)
+			say(renamed);
+		list_asked(searched);
+		want_from = 0;
+		break;
 	}
 	if (rc != 1) {
 		log_event("libwin", "failed", why);
@@ -665,7 +674,7 @@ static void draw_folds(const GRECT *clip)
 		row.h = ch;
 		if (i == fcur)
 			fill(&row, 1);
-		text_at(r.x + cw / 2, y, s, (long)strlen(s), FOLD_W, i == fcur ? TX_INVERSE : 0);
+		text_at(r.x + cw / 2, y, s, (long)strlen(s), (short)fold_w, i == fcur ? TX_INVERSE : 0);
 		if (i == fcur && focus_folds)
 			frame(&row, 1);
 	}
@@ -742,6 +751,10 @@ static void layout(void)
 
 	wind_get(wh, WF_WORKXYWH, &work.x, &work.y, &work.w, &work.h);
 	font_sys_push();
+	if (fold_w > work.w / cw - 1 - LIST_MIN)
+		fold_w = work.w / cw - 1 - LIST_MIN;
+	if (fold_w < FOLD_MIN)
+		fold_w = FOLD_MIN;
 	part_list(&l);
 	lv_layout(&lv, &l);
 	ff.show = 26;
@@ -804,6 +817,7 @@ int libview_open(void)
 	lv.rev = sort_rev;
 	lv.focus = 1;
 	nfolds = 0;
+	fold_w = epdf_lib_folds_w() >= FOLD_MIN ? epdf_lib_folds_w() : FOLD_W;
 	fcur = F_ALL;
 	ftop = 0;
 	focus_folds = 0;
@@ -952,6 +966,97 @@ static void menu_said(short k)
 	log_event("libwin-menu", n, NULL);
 }
 
+/* the last part of a dialog path ("LIB:\Manuals\x.pdf": "x.pdf") */
+static const char *last_part(const char *path)
+{
+	const char *b = strrchr(path, '\\');
+
+	return b ? b + 1 : path;
+}
+
+/* a rename or a move asked of the Library (RNFR, RNTO: the id kept): to, the
+   new dialog path in UTF-8; said, the status line once it is done */
+static void rename_to(LROW *r, const char *to, const char *said)
+{
+	if (!strcmp(r->path, to))
+		return;
+	if (req_on) {
+		say("The Library is still busy: try it again in a moment");
+		return;
+	}
+	snprintf(renamed, sizeof renamed, "%s", said);
+	log_event("libwin-rename", r->path, to);
+	ask(LW_RENAME, r->path, to);
+}
+
+/* a document moved into folder f (an index of folds), -1 the top */
+static void move_row(LROW *r, int f)
+{
+	char to[260], s[96];
+	int k = 0;
+
+	if (!r || r->kind == R_TRASH)
+		return;
+	k = snprintf(to, sizeof to, "LIB:\\%s%s", f >= 0 ? folds[f] : "", f >= 0 ? "\\" : "");
+	snprintf(to + k, sizeof to - (size_t)k, "%s", last_part(r->path));
+	if (!strcmp(r->path, to)) {
+		say("It is in that folder already");
+		return;
+	}
+	snprintf(s, sizeof s, "Moved \"%.30s\" to %.30s", r->disp, f >= 0 ? fdisp[f] : "the top");
+	rename_to(r, to, s);
+}
+
+/* Rename...: its name (without ".pdf") in a dialog, the folder kept */
+static void rename_row(LROW *r)
+{
+	static char nm[FP_LONG];
+	DLGB b;
+	short ok, cancel, name_f, x, y, w, h, d;
+	const char *last;
+	char *a, to[260], u[200], s[96];
+	long n, k;
+	int pdf;
+
+	if (!r || r->kind == R_TRASH)
+		return;
+	last = last_part(r->path);
+	n = (long)strlen(last);
+	pdf = n > 4 && !strcasecmp(last + n - 4, ".pdf");
+	a = cs_to_atari(last, pdf ? n - 4 : n, CS_UTF8, &k);
+	snprintf(nm, sizeof nm, "%.*s", a ? (int)k : 0, a ? a : "");
+	free(a);
+	if (!db_alloc(&b, 12, 4, 2, 1, 0)) {
+		alert(1, "[1][Not enough memory for the dialog.][ OK ]");
+		return;
+	}
+	db_begin(&b, 50, 7);
+	db_band(&b, 50, " Rename");
+	db_text(&b, 2, 2, "Name");
+	name_f = db_framed(&b, db_long(&b, 10, 2, nm, 36, FP_LONG - 1, 0));
+	cancel = db_button(&b, 24, 5, 11, "Cancel", EXIT);
+	ok = db_button(&b, 37, 5, 11, "Rename", EXIT | DEFAULT);
+	db_end(&b);
+	dlg_name("Rename");
+	dlg_open(b.tree, &x, &y, &w, &h);
+	d = dlg_do(b.tree, name_f, cancel) & 0x7fff;
+	dlg_close();
+	db_free(&b);
+	if (d != ok || !nm[0])
+		return;
+	if (strpbrk(nm, "\\/")) {
+		alert(1, "[1][A name can't have / or \\ in it.][ OK ]");
+		return;
+	}
+	lib_typed(nm, u, sizeof u);
+	k = last - r->path;
+	if (k >= (long)sizeof to - 1)
+		return;
+	snprintf(to, sizeof to, "%.*s%s%s", (int)k, r->path, u, pdf ? ".pdf" : "");
+	snprintf(s, sizeof s, "Renamed \"%.60s\"", nm);
+	rename_to(r, to, s);
+}
+
 static void row_menu(short mx, short my, long i)
 {
 	LROW *r = doc_at(i);
@@ -971,8 +1076,8 @@ static void row_menu(short mx, short my, long i)
 		return;
 	} else {
 		static const char *const lab[] = { "Open", "Open the original", "-", "Make it for this Atari", "-",
-						   "Move to the Trash" };
-		short k = popup_m(mx, my, lab, 6);
+						   "Rename...", "Move to...", "-", "Move to the Trash" };
+		short k = popup_m(mx, my, lab, 9);
 
 		menu_said(k);
 
@@ -983,8 +1088,108 @@ static void row_menu(short mx, short my, long i)
 		else if (k == 3)
 			ask(LW_LATER, r->path, NULL);
 		else if (k == 5)
+			rename_row(r);
+		else if (k == 6) {
+			const char *fl[65];
+			int n = 0, j;
+			short p;
+
+			fl[n++] = "The top";
+			for (j = 0; j < nfolds && n < 65; j++)
+				fl[n++] = fdisp[j];
+			p = popup_m(mx, my, fl, (short)n);
+			menu_said(p);
+			if (p >= 0)
+				move_row(r, p - 1);
+		} else if (k == 8)
 			ask(LW_DELETE, r->path, NULL);
 	}
+}
+
+/* the button held at x, y: 1 once it has moved a few pixels (a drag), 0 let go first */
+static int dragging(short x, short y)
+{
+	short mx, my, b, k;
+
+	for (;;) {
+		graf_mkstate(&mx, &my, &b, &k);
+		if (!(b & 1))
+			return 0;
+		if (mx - x > 3 || x - mx > 3 || my - y > 3 || y - my > 3)
+			return 1;
+		evnt_timer_(10);
+	}
+}
+
+/* a press on the line between the folders and the list: the line dragged
+   (the AES's box), the folders column as wide as where it is let go, kept
+   in EPDF.INF (decided 13 Dec 2026) */
+static int sep_drag(short mx, short my)
+{
+	GRECT f;
+	short sx, nx, ny, lo, hi;
+	int w;
+
+	part_folds(&f);
+	sx = f.x + f.w;
+	if (mx < sx - 2 || mx > sx + 2 || my < f.y || my >= f.y + f.h)
+		return 0;
+	lo = work.x + FOLD_MIN * cw + cw;
+	hi = work.x + work.w - (LIST_MIN + 1) * cw;
+	if (hi < lo)
+		return 1;
+	graf_mouse(FLAT_HAND, NULL);
+	graf_dragbox(3, f.h, sx - 1, f.y, lo - 1, f.y, hi - lo + 3, f.h, &nx, &ny);
+	graf_mouse(ARROW, NULL);
+	w = (nx + 1 - work.x - cw + cw / 2) / cw;
+	if (w < FOLD_MIN)
+		w = FOLD_MIN;
+	if (w != fold_w) {
+		char n[8];
+
+		fold_w = w;
+		layout();
+		font_sys_pop();
+		redraw(&work);
+		font_sys_push();
+		epdf_lib_folds_set(fold_w);
+		snprintf(n, sizeof n, "%d", fold_w);
+		log_event("libwin-folds", n, NULL);
+	}
+	return 1;
+}
+
+/* a document's row dragged: let go on a folder, it moves there; on the
+   Trash, it goes to the Trash */
+static void row_drag(short mx, short my)
+{
+	GRECT l, f;
+	short nx, ny, x, y, b, k;
+	long i = lv.cur;
+	LROW *r = doc_at(i);
+	int fi;
+
+	if (!r || r->kind == R_TRASH || !dragging(mx, my))
+		return;
+	part_list(&l);
+	part_folds(&f);
+	graf_mouse(FLAT_HAND, NULL);
+	graf_dragbox(l.w / 2, ch, mx - cw, my - ch / 2, work.x, work.y, work.w, work.h, &nx, &ny);
+	graf_mouse(ARROW, NULL);
+	graf_mkstate(&x, &y, &b, &k);
+	if (!inside(&f, x, y))
+		return;
+	fi = ftop + (y - f.y - 2) / ch;
+	{
+		char n[16];
+
+		snprintf(n, sizeof n, "%d", fi);
+		log_event("libwin-drop", r->disp, n);
+	}
+	if (fi >= 2 && fi < nfolds + 2)
+		move_row(r, fi - 2);
+	else if (fi == nfolds + 2)
+		ask(LW_DELETE, r->path, NULL);
 }
 
 static void folder_pick(int i)
@@ -1016,6 +1221,10 @@ int libview_click(short mx, short my, short clicks, short kstate, short right)
 		log_event("libwin-click", c, NULL);
 	}
 	font_sys_push();
+	if (!right && sep_drag(mx, my)) {
+		font_sys_pop();
+		return 1;
+	}
 	part_list(&r);
 	if (inside(&r, mx, my)) {
 		if (focus_folds) {
@@ -1025,6 +1234,8 @@ int libview_click(short mx, short my, short clicks, short kstate, short right)
 			font_sys_push();
 		}
 		a = lv_click(&lv, mx, my, clicks, right, &col);
+		if (a == LV_SELECT && !right && clicks == 1)
+			row_drag(mx, my);
 		font_sys_pop();
 		if (a == LV_OPEN)
 			open_row(lv.cur, 0);

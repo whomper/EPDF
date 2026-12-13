@@ -959,6 +959,23 @@ int epdf_file_open(const char *path)
 	return doc_open_anywhere(path);
 }
 
+/* the Library window's folders column, in characters (LIBFOLDERS=; 0 its
+   own width): its separator dragged (decided 13 Dec 2026) */
+int epdf_lib_folds_w(void)
+{
+	const char *v = inf_get(&inf, "LIBFOLDERS");
+
+	return v ? atoi(v) : 0;
+}
+
+void epdf_lib_folds_set(int w)
+{
+	char n[8];
+
+	snprintf(n, sizeof n, "%d", w);
+	setting("LIBFOLDERS", n, "the Library window's folders column, in characters (its separator dragged)");
+}
+
 /* the Library window told how an opening or a store it asked for ended */
 static void lib_win_told(int storing, int ok)
 {

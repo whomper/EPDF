@@ -307,11 +307,13 @@ service; EPDF finds it at the Gateway's address (Settings, **Gateway**).
 
 **Library > Open the Library** opens its window. Its folders are at the left: **All documents**,
 **Recent** (the ones opened lately), the Library's own folders, and the **Trash**. The list at the
-right gives each document's name, pages, size, when it was added and its state: **ready** (made
-for this Atari), **making** (the Gateway is making it), **locked** (it needs a password),
-**Word** (a Word document not yet made a PDF) or **sending** (being stored); a document not yet
-made for this Atari is shown dimmed. A click on a column's title sorts the list by it, and a second click
-turns the order round. Tab moves between the folders and the list.
+right gives each document's name, pages, size, when it was added (day, month and year, as
+13.12.26) and its state: **ready** (made for this Atari), **not made yet** (made when you open it),
+**making** (the Gateway is making it), **locked** (it needs a password), **Word** (a Word document
+not yet made a PDF) or **sending** (being stored). A click on a column's title sorts the list by
+it, and a second click turns the order round. Tab moves between the folders and the list. Drag
+the line between the folders and the list to make the folders' column wider or narrower; EPDF
+keeps its width.
 
 - **Find:** type in the Find field and the list keeps only the titles with those words. Choose
   **Titles and text** beside it and press Return to look through every page's text too: each
@@ -319,7 +321,10 @@ turns the order round. Tab moves between the folders and the list.
 - **Open:** Return or a double-click opens the document, made for this Atari, in a window of its
   own; a found line opens it at that page. The right mouse button gives **Open**, **Open the
   original** (the PDF as it was stored), **Make it for this Atari** (made on the Gateway now, so it
-  opens at once later) and **Move to the Trash**.
+  opens at once later), **Rename...**, **Move to...** (a folder, or **The top**) and **Move to the
+  Trash**.
+- **Move:** drag a document onto a folder at the left to move it there, or onto the **Trash**.
+  A document keeps its copies made for each Atari when it is renamed or moved.
 - **Store document...** (^T): choose a PDF or a Word file, then its name and folder in the
   Library. **Make it for this Atari now** (ticked at first) has the Gateway make this Atari's copy
   at once; **Keep my copy on this Atari too** (not ticked at first) leaves your file where it was,

@@ -556,7 +556,10 @@ words in an alert, as the other failures.
   one more window; ^U closes it and leaves EPDF running). Folders at the left
   (All documents, Recent, the Library's folders, Trash; Tab moves between
   them and the list), the list at the right with Name, Pages, Size, Added
-  and a dimmed row for a document not yet made for this Atari; a click on a
+  (DD.MM.YY) and State ("not made yet" for a document not yet made for this
+  Atari; decided 13 Dec 2026: its figures drawn as any other's, not dimmed);
+  the line between the folders and the list dragged (graf_dragbox) sets the
+  folders' width, kept as LIBFOLDERS= in EPDF.INF; a click on a
   column's head sorts by it (SITE SORT; Added newest first), again the other
   way. The info line says "214 documents · 51 made for this Atari". Find
   takes titles as typed (one FIND TITLE 300 ms after the last key); with
@@ -564,7 +567,10 @@ words in an alert, as the other failures.
   hit with a line under it, "p 4: ...their words...". Return or a double
   click opens the copy made for this Atari in a window of its own, a hit's
   at its page; the right button gives Open, Open the original, Make it for
-  this Atari (PREPARE LATER) and Move to the Trash, and in the Trash Put
+  this Atari (PREPARE LATER), Rename..., Move to... (The top or a folder)
+  and Move to the Trash (decided 13 Dec 2026: Rename and Move through
+  common's repo_rename, RNFR/RNTO, the id kept; a row dragged onto a folder
+  moves it there, onto the Trash to the Trash), and in the Trash Put
   back and Empty the Trash. Store document... takes a file from the family
   dialog, then asks its name, folder, "Make it for this Atari now" (on) and
   "Keep my copy on this Atari too" (off: the file is deleted once stored,
@@ -573,6 +579,8 @@ words in an alert, as the other failures.
   asked when it ends, and the rows shown stay until the new list's first
   row comes. Log lines for the rigs: "libwin open|closed", "libwin-geom",
   "libwin-list titles|search|trash|recent N of M from F", "libwin-click",
-  "libwin-menu N", "libwin-delete|restore|empty ok|failed", "libwin-later
+  "libwin-menu N", "libwin-delete|restore|empty ok|failed", "libwin-rename
+  FROM TO" and "libwin-rename ok|failed", "libwin-drop NAME N" (the folder's
+  row), "libwin-folds N", "libwin-later
   queued", "libwin-store". tests/hatari/libwin.py (`make libwin-test`, Falcon:16
   and ST:mono) runs each against eftpgate.

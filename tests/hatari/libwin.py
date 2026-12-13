@@ -18,6 +18,11 @@ EPDF with GATE= and LIBPORT=, a local book open:
   - a click on Pages' head: sorted by pages (SITE SORT pages), a shot;
   - the right button on a row, Move to the Trash: gone from Manuals, in the
     Trash (a shot); the right button there, Put back: back in Manuals;
+  - Manuals again: the right button, Rename... (Esc empties the name,
+    "Renamed", Return): RNFR/RNTO, the file renamed in its folder; Move
+    to..., The top: the document at the top; its row dragged onto Reports:
+    in Reports; the line between the folders and the list dragged 40
+    pixels right: LIBFOLDERS= in EPDF.INF, the window drawn again (a shot);
   - Titles and text, "weather" and Return: SITE SEARCH's rows with their
     page lines (a shot);
   - ^T: BOOK2.PDF chosen in the family dialog, the Store dialog (a shot),
@@ -171,7 +176,7 @@ def run(work, machine):
         time.sleep(1.5)
         r.still()
         r.shot("4-row-menu")
-        r.click(lx + 40 + 20, row_y(0) + 2 + 5 * (rowh + 2) + 9)     # its sixth row (rows of ch + 2): Move to the Trash
+        r.click(lx + 40 + 20, row_y(0) + 2 + 8 * (rowh + 2) + 9)     # its ninth row (rows of ch + 2): Move to the Trash
         if not wait(r, "EPDF libwin-delete ok", 30):
             bad.append("Move to the Trash: %s" % lines(r, "libwin-delete")[-1:])
         time.sleep(3)
@@ -190,6 +195,88 @@ def run(work, machine):
         if not wait(r, "EPDF libwin-restore ok", 30):
             bad.append("Put back: %s" % lines(r, "libwin-restore")[-1:])
         time.sleep(2)
+
+        # Manuals again: Rename..., Move to... The top, a row dragged onto Reports
+        root = os.path.join(lw, "root")
+        n = len(lines(r, "libwin-list titles"))
+        r.click(fx + 20, fy + 2 + 2 * rowh + rowh // 2)     # Manuals
+        wait(r, "EPDF libwin-list titles", 30, n + 1)
+        time.sleep(2)
+        rclick(r, lx + 40, row_y(0))
+        time.sleep(1.5)
+        r.click(lx + 40 + 20, row_y(0) + 2 + 5 * (rowh + 2) + 9)     # its sixth row: Rename...
+        time.sleep(2)
+        r.still()
+        r.shot("5a-rename")
+        r.key("Escape")
+        time.sleep(0.5)
+        r.type("Renamed")
+        time.sleep(0.5)
+        r.key("Return")
+        if not wait(r, "EPDF libwin-rename ok", 30):
+            bad.append("Rename: %s" % lines(r, "libwin-rename")[-2:])
+        elif not os.path.exists(os.path.join(root, "Manuals", "Renamed.pdf")):
+            bad.append("Rename: no Manuals/Renamed.pdf (%s)" % os.listdir(os.path.join(root, "Manuals")))
+        time.sleep(3)
+        r.still()
+        # Move to..., The top: a document of Manuals at the top
+        def pdfs(d):
+            return set(f for f in os.listdir(d) if f.lower().endswith(".pdf"))
+        top0, man0 = pdfs(root), pdfs(os.path.join(root, "Manuals"))
+        rclick(r, lx + 40, row_y(0))
+        time.sleep(1.5)
+        mx6, my6 = lx + 40 + 20, row_y(0) + 2 + 6 * (rowh + 2) + 9    # its seventh row: Move to...
+        r.click(mx6, my6)
+        time.sleep(1.5)
+        r.still()
+        r.shot("5b-move-to")
+        r.click(mx6 + 20, my6 + 2 + 9)      # the folders' pop-up, at the press: The top
+        if not wait(r, "EPDF libwin-rename ok", 30, 2):
+            bad.append("Move to: %s" % lines(r, "libwin-rename")[-2:])
+        elif not (pdfs(root) - top0) or not (man0 - pdfs(os.path.join(root, "Manuals"))):
+            bad.append("Move to The top: the top has %s, Manuals %s" % (sorted(pdfs(root)), sorted(pdfs(os.path.join(root, "Manuals")))))
+        time.sleep(3)
+        r.still()
+        # a row dragged onto Reports (the fourth folder)
+        g2 = dict(l.split("=") for l in r.xdo("getwindowgeometry", "--shell", r.win()).split())
+        ox, oy = int(g2["X"]), int(g2["Y"])
+        r.xdo("mousemove", str(ox + lx + 40), str(oy + row_y(0)))
+        time.sleep(0.4)
+        r.xdo("mousedown", "1")
+        tx, ty = fx + 20, fy + 2 + 3 * rowh + rowh // 2
+        for k in range(1, 11):
+            r.xdo("mousemove", str(ox + lx + 40 + (tx - lx - 40) * k // 10), str(oy + row_y(0) + (ty - row_y(0)) * k // 10))
+            time.sleep(0.1)
+        time.sleep(0.5)
+        r.xdo("mouseup", "1")
+        if not wait(r, "EPDF libwin-rename ok", 30, 3):
+            bad.append("the row dragged onto Reports: %s" % (lines(r, "libwin-drop")[-1:] + lines(r, "libwin-rename")[-2:]))
+        elif not pdfs(os.path.join(root, "Reports")):
+            bad.append("Reports after the drop: %s" % os.listdir(os.path.join(root, "Reports")))
+        time.sleep(3)
+        # the line between the folders and the list dragged 40 pixels right
+        sx = fx + fw
+        r.xdo("mousemove", str(ox + sx), str(oy + fy + fh // 2))
+        time.sleep(0.4)
+        r.xdo("mousedown", "1")
+        for k in range(1, 9):
+            r.xdo("mousemove", str(ox + sx + 5 * k), str(oy + fy + fh // 2))
+            time.sleep(0.1)
+        time.sleep(0.5)
+        r.xdo("mouseup", "1")
+        if not wait(r, "EPDF libwin-folds", 10):
+            bad.append("the separator wasn't dragged: %s" % lines(r, "libwin-click")[-1:])
+        else:
+            time.sleep(1)
+            inf = open(os.path.join(r.hd, "EPDF", "epdf.inf"), errors="replace").read()
+            if "LIBFOLDERS=" not in inf:
+                bad.append("LIBFOLDERS= not in epdf.inf")
+            g = geom(r.console())       # the list moved: its places again
+            lx, ly, lwid, lh = g["list"]
+            fx, fy, fw, fh = g["folds"]
+        time.sleep(2)
+        r.still()
+        r.shot("5c-wider-folders")
 
         # Titles and text: Return asks the pages' text
         r.click(fx + 20, fy + 2 + rowh // 2)    # All documents
