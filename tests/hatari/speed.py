@@ -242,6 +242,11 @@ def run(work, machine):
         for w in waits:
             print("  FAILED: %s" % w)
         bad |= bool(waits)
+        if "EPDF ovl-failed" in r.console():
+            # (an overlay refused: another build's beside EPDF_PROF_PRG, so its rows timed an alert;
+            # EPDF_PRG=that build's binary/EPDF.PRG gives it its own, natfeats.overlays)
+            print("  FAILED: %s" % [l for l in r.console().splitlines() if "ovl-failed" in l][:2])
+            bad = True
         print("\nthe status bar's job as the pages were read: %s  (%s)" % (row_shown, row))
         print("\nheld still a second (5.8): pixels held against after the release, before against after")
         for what, ha, ba in held:
