@@ -1083,6 +1083,12 @@ at first. This section is kept up to date: the build, the tests, what a release 
   against v2.61 (29d20e170, de9351543). The pairs within a tick but ST:mono's a line scrolled (47
   against 40) and the start, the Home key (152 against 140), cleared by the hub on gemprof (EPDF's
   work 32.6-33.3 against 33.2-33.3 ms and 30.7-31.3 against 31.3-31.4, the same functions).
+  After 2.62 (decided 13 Dec 2026, for the next release): the Library window's Added as DD.MM.YY,
+  its rows' figures not dimmed (State says "not made yet"), the line between the folders and the list
+  dragged (graf_dragbox; LIBFOLDERS= in EPDF.INF, at least 8 cells, the list at least 30), Rename...
+  and Move to... in a document's right-button menu and a row dragged onto a folder or the Trash
+  (libcli.c's LW_RENAME through common's repo_rename, RNFR/RNTO, the id kept); libwin.py checks each
+  ("libwin-rename", "libwin-drop", "libwin-folds"); docs/GUIDE.md and docs/LIBRARY.md.
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
