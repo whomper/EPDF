@@ -343,7 +343,7 @@ FT_CV_OBJS = $(patsubst ft/autofit/autofit.o,ft/ftpad_af.o,$(patsubst ft/base/ft
 build/m68030/ft/ftpad_af.o: FT_PAD = -DFT_PAD_NAME=ft_cv_pad -DFT_PAD_TEXT=68 -DFT_PAD_RO=36 -DFT_PAD_STR=18 -DFT_PAD_DATA=8
 build/m68030/ft/ftpad_init.o: FT_PAD = -DFT_PAD_NAME=ft_cv_pad_init -DFT_PAD_TEXT=0 -DFT_PAD_RO=4 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 build/m68030/ljpad.o: FT_PAD = -DFT_PAD_NAME=lj_cv_pad -DFT_PAD_TEXT=$(LJ_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-LJ_PAD ?= 52
+LJ_PAD ?= 182
 build/m68030/picpad.o: FT_PAD = -DFT_PAD_NAME=pic_cv_pad -DFT_PAD_TEXT=$(PIC_PAD) -DFT_PAD_RO=$(PIC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 PIC_PAD ?= 134
 PIC_PAD_RO ?= 40
@@ -401,7 +401,7 @@ build/m68030/ecpicpad.o: FT_PAD = -DFT_PAD_NAME=ec_pic_pad -DFT_PAD_TEXT=$(EC_PI
 EC_PIC_PAD ?= 24
 EC_PIC_PAD_RO ?= 40
 build/m68030/ecifpad.o: FT_PAD = -DFT_PAD_NAME=ec_if_pad -DFT_PAD_TEXT=$(EC_IF_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_IF_PAD ?= 144
+EC_IF_PAD ?= 0
 # render.ovl's own after its pic.o and where GIF's decoder was (PIC_NO_GIF,
 # 16 Nov 2026): the code after at its 2.34 places
 build/m68030/rvpicpad.o: FT_PAD = -DFT_PAD_NAME=rv_pic_pad -DFT_PAD_TEXT=$(RV_PIC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
@@ -773,7 +773,7 @@ EC_DIR_PAD ?= 46
 EC_DIR_PAD_RO ?= 184
 EC_DIR_PAD_BSS ?= 198
 EC_GD_PAD ?= 122
-EC_PP_PAD ?= 0
+EC_PP_PAD ?= 148
 EC_PD_PAD ?= 50
 CT_PP_PAD ?= 0
 CT_PD_PAD ?= 208

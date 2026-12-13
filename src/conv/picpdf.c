@@ -183,9 +183,8 @@ static void pts(char *b, size_t cap, long hundredths)
 	snprintf(b, cap, "%ld.%02ld", hundredths / 100, hundredths % 100);
 }
 
-int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int errlen)
+static int pic_pdf(RD *rp, int kind, const char *in, const char *out, char *err, int errlen)
 {
-	static RD r;
 	WR w;
 	long pw, ph, sw, sh, big, wpt, hpt, start, len_at, k;
 	int comps, orient, adobe, m;
@@ -199,14 +198,14 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 #endif
 		return -1;
 	}
-	memset(&r, 0, sizeof r);
-	r.h = pdf_os_open(in, &r.size);
-	if (!r.h) {
+	memset(rp, 0, sizeof *rp);
+	rp->h = pdf_os_open(in, &rp->size);
+	if (!rp->h) {
 		snprintf(err, (size_t)errlen, "can't be read");
 		return -1;
 	}
-	if (jpeg_scan(&r, &pw, &ph, &comps, &orient, &adobe)) {
-		pdf_os_close(r.h);
+	if (jpeg_scan(rp, &pw, &ph, &comps, &orient, &adobe)) {
+		pdf_os_close(rp->h);
 		snprintf(err, (size_t)errlen, "isn't a JPEG this reads");
 		return -1;
 	}
@@ -239,7 +238,7 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 	memset(&w, 0, sizeof w);
 	w.h = cv_create(out);
 	if (!w.h) {
-		pdf_os_close(r.h);
+		pdf_os_close(rp->h);
 		snprintf(err, (size_t)errlen, "can't be written");
 		return -1;
 	}
@@ -271,13 +270,13 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 	/* the JPEG's segments, but the camera's */
 	start = w.pos;
 	wr(&w, "\xFF\xD8", 2);
-	r.pos = 2;
+	rp->pos = 2;
 	for (;;) {
 		long len;
 
-		if (rd_byte(&r) != 0xFF)
+		if (rd_byte(rp) != 0xFF)
 			break;
-		while ((m = rd_byte(&r)) == 0xFF)
+		while ((m = rd_byte(rp)) == 0xFF)
 			;
 		if (m < 0)
 			break;
@@ -287,11 +286,11 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 			wr(&w, mk, 2);
 			continue;
 		}
-		len = rd_u16(&r);
+		len = rd_u16(rp);
 		if (len < 2)
 			break;
 		if ((m >= 0xE1 && m <= 0xED) || m == 0xEF || m == 0xFE) {
-			r.pos += len - 2;	/* left out */
+			rp->pos += len - 2;	/* left out */
 			continue;
 		}
 		{
@@ -300,24 +299,24 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 			wr(&w, mk, 4);
 		}
 		for (k = 0; k < len - 2; k++) {
-			unsigned char ch = (unsigned char)rd_byte(&r);
+			unsigned char ch = (unsigned char)rd_byte(rp);
 
 			wr(&w, &ch, 1);
 		}
 		if (m == 0xDA) {
 			/* the scan and the rest as they are, to the end */
-			while (r.pos < r.size) {
+			while (rp->pos < rp->size) {
 				long n0;
 
-				if (r.pos < r.bpos || r.pos >= r.bpos + r.blen) {
-					r.bpos = r.pos;
-					r.blen = pdf_os_read(r.h, r.pos, r.b, PIECE);
-					if (r.blen <= 0)
+				if (rp->pos < rp->bpos || rp->pos >= rp->bpos + rp->blen) {
+					rp->bpos = rp->pos;
+					rp->blen = pdf_os_read(rp->h, rp->pos, rp->b, PIECE);
+					if (rp->blen <= 0)
 						break;
 				}
-				n0 = r.bpos + r.blen - r.pos;
-				wr(&w, r.b + (r.pos - r.bpos), n0);
-				r.pos += n0;
+				n0 = rp->bpos + rp->blen - rp->pos;
+				wr(&w, rp->b + (rp->pos - rp->bpos), n0);
+				rp->pos += n0;
 			}
 			break;
 		}
@@ -340,13 +339,29 @@ int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int err
 		snprintf(b, sizeof b, "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n%ld\n%%%%EOF\n", x);
 		wrs(&w, b);
 	}
-	pdf_os_close(r.h);
+	pdf_os_close(rp->h);
 	if (cv_close(w.h) || w.bad) {
 		cv_remove(out);
 		snprintf(err, (size_t)errlen, "couldn't be written (the disk full?)");
 		return -1;
 	}
 	return 0;
+}
+
+/* the reader's 16 KB piece taken only while a JPEG is converted (held for
+   the whole run it cost a 4 MB Falcon's page the room it needed) */
+int cv_picture_pdf(int kind, const char *in, const char *out, char *err, int errlen)
+{
+	RD *rp = malloc(sizeof *rp);
+	int k;
+
+	if (!rp) {
+		snprintf(err, (size_t)errlen, "not enough memory");
+		return -1;
+	}
+	k = pic_pdf(rp, kind, in, out, err, errlen);
+	free(rp);
+	return k;
 }
 
 int cv_picture_kind(const char *in)
