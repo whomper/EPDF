@@ -6,7 +6,8 @@
  * a program draws outside a WM_REDRAW goes through its rectangle list
  * under BEG_UPDATE, the "wholly visible" check made inside the hold).
  * Started beside EPDF under XaAES: it waits for EPDF's window, opens its
- * own over the lower right of EPDF's work area, painted black on every
+ * own (after C:\OVERWIN.TXT's half seconds, else 20 s) over the lower right
+ * of EPDF's work area, painted black on every
  * WM_REDRAW, and says where through NatFeats ("OVERWIN at X Y W H screen
  * W H"); then it sends EPDF's window WM_ARROWED, a line down and a page
  * down, 30 times, half a second apart, as the AES would for a click on
@@ -97,8 +98,22 @@ int main(void)
 		appl_exit();
 		return 1;
 	}
-	for (k = 0; k < 40; k++)
-		evnt_timer_(500);	/* (its pages read: the rig waits for them too) */
+	{
+		/* the half seconds to wait: C:\OVERWIN.TXT's number, else 40
+		   (its pages read: the rig waits for them too) */
+		char t[8];
+		long f = Fopen("C:\\OVERWIN.TXT", 0), n = 0, halves = 40;
+
+		if (f >= 0) {
+			n = Fread((short)f, sizeof t - 1, t);
+			Fclose((short)f);
+			t[n > 0 ? n : 0] = 0;
+			for (halves = 0, n = 0; t[n] >= '0' && t[n] <= '9'; n++)
+				halves = halves * 10 + t[n] - '0';
+		}
+		for (k = 0; k < halves; k++)
+			evnt_timer_(500);
+	}
 	wind_get(ew, 4, &ex, &ey, &eW, &eH);	/* WF_WORKXYWH */
 	vh = graf_handle(&cw, &ch, &bw, &bh);
 	for (k = 0; k < 10; k++)

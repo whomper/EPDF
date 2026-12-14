@@ -549,7 +549,14 @@ static void sharper_band(const GRECT *c, short x, short y, short w, long obj)
 		vswr_mode(vdi_h, MD_TRANS);
 		vst_color(vdi_h, 0);
 		text_n(vdi_h, (short)(tx + k * cw), y, t + k, (short)(n - k));
-		text_noclip(vdi_h);
+		/* the caller's rectangle again, never no clip: draw_pic's later
+		   rows and the text rows after them are copied under it (the
+		   hub, 14 Dec 2026: off, they drew over another window) */
+		q[0] = cx;
+		q[1] = cy;
+		q[2] = cx1;
+		q[3] = cy1;
+		text_clip(vdi_h, q);
 		vst_color(vdi_h, 1);
 	}
 	vswr_mode(vdi_h, MD_REPLACE);
