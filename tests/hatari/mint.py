@@ -115,7 +115,8 @@ def one(work, how, src):
         shutil.copy(os.path.join(TOP, "binary", "OVERWIN.PRG"), os.path.join(stage, "OVERWIN.PRG"))
         if how == "overzoom":
             with open(os.path.join(stage, "OVERWIN.TXT"), "w") as f:
-                f.write("20")       # (10 s after EPDF's window is up: View > Pages and the zoom first)
+                f.write("20 mid")   # (10 s after EPDF's window is up: View > Pages and the zoom first;
+                                    # over the middle third, the picture on both sides: the hub's)
             # a converted copy naming its original (zoom.py's "path"): its stored
             # page shown while the original is drawn at 200 %, the band over it
             for d in ("DOCS", "OUT"):
@@ -131,7 +132,9 @@ def one(work, how, src):
     else:
         args += [os.path.join(stage, "EPDF.PRG"),
                  "--copy"] + [os.path.join(stage, f) for f in os.listdir(stage) if f != "EPDF.PRG"]
-        args += ["--start", "c:\\EPDF.PRG " + ("c:\\OUT\\TWO.PDF" if how == "overzoom" else "c:\\TWO.PDF"), "--nvdi", "--machine", "falcon" if how in ("apterm", "overlap", "overzoom") else how]
+        # (overzoom on EmuTOS's own VDI: it clips a raster copy only to the screen, the hub's)
+        args += ["--start", "c:\\EPDF.PRG " + ("c:\\OUT\\TWO.PDF" if how == "overzoom" else "c:\\TWO.PDF")] + \
+                ([] if how == "overzoom" else ["--nvdi"]) + ["--machine", "falcon" if how in ("apterm", "overlap", "overzoom") else how]
     p = subprocess.run(args, capture_output=True, text=True)
     bad = [] if p.returncode == 0 else ["run.py: exit %d: %s" % (p.returncode, p.stdout.strip().splitlines()[-3:])]
     log = open(os.path.join(w, "hatari.log"), errors="replace").read() if os.path.exists(os.path.join(w, "hatari.log")) else ""
@@ -166,7 +169,8 @@ def one(work, how, src):
         if not band:
             bad.append("overzoom: no \"Drawing a sharper page...\" band in the shot: it didn't run under OVERWIN's window")
     shots = sorted(os.listdir(os.path.join(w, "shots"))) if os.path.isdir(os.path.join(w, "shots")) else []
-    print("MiNT + XaAES, %s, EmuTOS 1.4, NVDI: %s  (%s)" % (how, "FAILED" if bad else "ok", ", ".join(shots)))
+    print("MiNT + XaAES, %s, EmuTOS 1.4, %s: %s  (%s)" % (how, "EmuTOS's VDI" if how == "overzoom" else "NVDI",
+                                                         "FAILED" if bad else "ok", ", ".join(shots)))
     for b in bad:
         print("FAIL", b)
     shutil.rmtree(stage, ignore_errors=True)

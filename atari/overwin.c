@@ -24,6 +24,7 @@
 long nf_on = 1;		/* a test program: NatFeats always */
 
 static short vh, mine = -1;
+static int mid;		/* C:\OVERWIN.TXT says "mid" */
 
 static void paint(short x, short y, short w, short h)
 {
@@ -110,6 +111,7 @@ int main(void)
 			t[n > 0 ? n : 0] = 0;
 			for (halves = 0, n = 0; t[n] >= '0' && t[n] <= '9'; n++)
 				halves = halves * 10 + t[n] - '0';
+			mid = strstr(t, "mid") != NULL;
 		}
 		for (k = 0; k < halves; k++)
 			evnt_timer_(500);
@@ -132,10 +134,20 @@ int main(void)
 	vsf_color(vh, 1);
 	vswr_mode(vh, 1);
 	vsf_perimeter(vh, 0);
-	x = (short)(ex + eW / 2);
-	y = (short)(ey + eH / 3);
-	w = (short)(eW / 2 - 8);
-	h = (short)(eH / 2);
+	if (mid) {
+		/* "mid": over the middle third, from a few rows down: EPDF's
+		   rectangle list then splits what is under it into a left and a
+		   right piece (the hub, 14 Dec 2026) */
+		x = (short)(ex + eW / 3);
+		y = (short)(ey + 40);
+		w = (short)(eW / 3);
+		h = (short)(eH / 2);
+	} else {
+		x = (short)(ex + eW / 2);
+		y = (short)(ey + eH / 3);
+		w = (short)(eW / 2 - 8);
+		h = (short)(eH / 2);
+	}
 	mine = wind_create(0x0001, dx, dy, dw, dh);	/* NAME */
 	wind_set(mine, 2, 0, 0, 0, 0);		/* (no name: WF_NAME "") */
 	{
