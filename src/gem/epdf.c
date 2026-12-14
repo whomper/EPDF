@@ -88,6 +88,7 @@ static EPDOC_T *gw_owner;		/* the document the Gateway's conversion is of (sever
 static int gw_word;			/* that conversion is a Word document's, opened from File > Open */
 static EPDOC_T *job_owner;		/* the one a print or a page edit is of */
 static void menu_states(void);
+static int rig_pages;		/* PAGES=1 in the INF: the rigs' View > Pages at the start */
 /* a menu item's tick, its tree's own CHECKED bit: seen when its menu drops,
    no AES call (each menu_icheck was 1.6 ms of a Falcon-4's start under TOS
    4.04, and the start made six; as menu_states' DISABLED, 2.50) */
@@ -190,6 +191,12 @@ static void settings_read(void)
 		nf_on = 1;
 	if ((v = inf_get(&inf, "LINES")) != NULL)
 		lines_mode = v[0] == '1';
+	/* PAGES=1: View > Pages on for the first document once it can show
+	   them, for the rigs alone (the hub, 14 Dec 2026: mint.py's overzoom
+	   under XaAES, whose menu bar isn't the rigs'), as NATFEATS=1: never
+	   written by EPDF nor shown in Settings */
+	if ((v = inf_get(&inf, "PAGES")) != NULL && v[0] == '1')
+		rig_pages = 1;
 	if ((v = inf_get(&inf, "PAGESTRIP")) != NULL)
 		strip_set(v[0] == '1');
 	if ((v = inf_get(&inf, "FOLDER")) != NULL && strlen(v) < sizeof open_dir)
@@ -3945,6 +3952,11 @@ int main(void)
 
 		if (!pending)
 			epovl_idle();	/* (epdfedit.ovl given back once its job is over) */
+		if (rig_pages && doc_view() && doc_has_pages()) {
+			rig_pages = 0;
+			if (!doc_pages_mode())
+				command(CMD_PAGES);
+		}
 		/* the Library window's lists, a slice a turn (never waiting on the Pi) */
 		lib_win_wants = libview_handle() >= 0 && libview_turn();
 		pending |= lib_win_wants;	/* (a click's list asked this turn: begun now, its slices in timed turns) */

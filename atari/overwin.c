@@ -114,6 +114,14 @@ int main(void)
 		for (k = 0; k < halves; k++)
 			evnt_timer_(500);
 	}
+	{
+		/* EPDF's window again: a zoom makes it anew (its horizontal bar) */
+		short t, o, d2;
+
+		wind_get(0, 10, &t, &o, &d2, &d2);
+		if (t > 0 && o == id)
+			ew = t;
+	}
 	wind_get(ew, 4, &ex, &ey, &eW, &eH);	/* WF_WORKXYWH */
 	vh = graf_handle(&cw, &ch, &bw, &bh);
 	for (k = 0; k < 10; k++)
