@@ -1016,7 +1016,7 @@ EP_PAD_AB ?= 148
 EP_PAD_RD ?= 246
 EP_PAD_RD_BSS ?= 252
 EP_PAD_UT ?= 202
-EP_PAD_TW ?= 54
+EP_PAD_TW ?= 114
 EP_PAD_CC ?= 254
 # 2.55: after gatedlg.o (Settings' Languages... act), epovl.o (cv_picture_pdf's stub) and pdfdoc.o
 # (the PDF 2.0 header): each had moved what follows it off 2.54's places

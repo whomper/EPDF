@@ -2122,11 +2122,19 @@ static void moved(long d)
 	   under a multitasking AES (XaAES, MyAES) another program's window
 	   can come over it between a check made before and the copy (the
 	   hub, 13 Dec 2026; EUpdate's overlap fault) */
-	wind_update(BEG_UPDATE);
-	wind_get(win, WF_FIRSTXYWH, &r.x, &r.y, &r.w, &r.h);
-	if (keep <= 0 || r.x > work.x || r.y > work.y || r.x + r.w < work.x + work.w || r.y + r.h < work.y + work.h ||
-	    work.x < desk_x || work.y < desk_y || work.x + work.w > desk_x + desk_w || work.y + work.h > desk_y + desk_h) {
-		wind_update(END_UPDATE);
+	/* (a move that copies nothing asks no hold: two wind_update calls
+	   were 3.5 ms of TOS 1.04's Home) */
+	if (keep > 0 && work.x >= desk_x && work.y >= desk_y && work.x + work.w <= desk_x + desk_w &&
+	    work.y + work.h <= desk_y + desk_h) {
+		wind_update(BEG_UPDATE);
+		wind_get(win, WF_FIRSTXYWH, &r.x, &r.y, &r.w, &r.h);
+		if (r.x > work.x || r.y > work.y || r.x + r.w < work.x + work.w || r.y + r.h < work.y + work.h) {
+			wind_update(END_UPDATE);
+			keep = 0;
+		}
+	} else
+		keep = 0;
+	if (keep <= 0) {
 		edges_clean = 1;	/* scrolled: the same layout */
 		win_draw_all();
 		edges_clean = 0;
