@@ -309,7 +309,9 @@ service; EPDF finds it at the Gateway's address (Settings, **Gateway**).
 **Recent** (the ones opened lately), the Library's own folders, and the **Trash**. A folder that
 holds folders has an arrow before its name: click the arrow (or double-click the folder, or press
 Right) to show the folders inside it, each under it and set in a little; click it again (or press
-Left) to hide them. A folder shows the documents in it and in every folder inside it. The list at the
+Left) to hide them. A folder with no folders inside has no arrow. While a folder's list or the
+folders inside it are being fetched, the line at the window's foot says so ("Loading Reports...").
+When there are more folders than the column holds, a scroll bar at its right moves them. A folder shows the documents in it and in every folder inside it. The list at the
 right gives each document's name, pages, size, when it was added (day, month and year, as
 13.12.26) and its state: **ready** (made for this Atari), **not made yet** (made when you open it),
 **making** (the Gateway is making it), **locked** (it needs a password), **Word** (a Word document

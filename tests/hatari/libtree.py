@@ -22,7 +22,12 @@ folders):
   - the right button on Notes, Move to the Trash: gone from Manuals;
   - Manuals chosen, Left: closed;
   - a document of Manuals, Move to..., the first of Reports' folders: the
-    document in it on the Pi (Move to... offers the whole tree), a shot.
+    document in it on the Pi (Move to... offers the whole tree), a shot;
+  - the arrows only where there are sub-folders (decided 15 Dec 2026): each
+    folder shown counted quietly ("libwin-peek Manuals 0", "Reports 2");
+    opening a folder says so in the status line ("libwin-loading");
+  - Zoo, holding 40 folders, opened: the column gets a bar, and its down
+    arrow scrolls it ("libwin-fscroll"), a shot.
 The network is the family's FAKESTNG and its serial bridge."""
 import os
 import shutil
@@ -47,6 +52,8 @@ def run(work, machine):
     lw = w + "-library"
     os.makedirs(lw, exist_ok=True)
     gate, port, root = libview.library(lw)
+    for i in range(40):     # (after Reports by name: the rows above stay)
+        os.makedirs(os.path.join(root, "Zoo", "Pen %02d" % (i + 1)), exist_ok=True)
     r = speed.Rig(w, machine, display=os.environ.get("XDISPLAY", ":97"))
     bad = []
     try:
@@ -97,12 +104,21 @@ def run(work, machine):
 
         reports = os.path.join(root, "Reports")
         manuals = os.path.join(root, "Manuals")
+        # the arrows: only Reports and Zoo hold folders
+        for name, n in (("Manuals", 0), ("Reports", 2), ("Zoo", 40)):
+            if not wait(r, "EPDF libwin-peek %s %d" % (name, n), 60):
+                bad.append("%s not counted as %d: %s" % (name, n, lines(r, "libwin-peek")))
+        time.sleep(1)
+        r.still()
+        r.shot("0-arrows")
         # Reports' arrow (rows: All, Recent, Manuals, Reports, Trash)
         nt = len(lines(r, "EPDF libwin-tree"))
         r.click(fx + 8, frow(3))
         if not wait(r, "EPDF libwin-fold open", 10) or not tree(nt + 1):
             bad.append("Reports didn't open: %s" % lines(r, "libwin-fold")[-1:])
             return bad
+        if "EPDF libwin-loading Loading the folders in Reports..." not in r.console():
+            bad.append("opening Reports said nothing: %s" % lines(r, "libwin-loading"))
         time.sleep(2)
         r.still()
         r.shot("1-reports-open")
@@ -201,6 +217,20 @@ def run(work, machine):
         time.sleep(2)
         r.still()
         r.shot("6-moved")
+
+        # Zoo (rows: All, Recent, Manuals, Reports, its two, Zoo, Trash) opened: 40 folders, a bar
+        nt = len(lines(r, "EPDF libwin-tree"))
+        r.click(fx + 8, frow(6))
+        if not wait(r, "EPDF libwin-fold open Zoo", 10) or not tree(nt + 1):
+            bad.append("Zoo didn't open: %s" % lines(r, "libwin-fold")[-1:])
+        else:
+            time.sleep(2)
+            r.click(fx + fw - 6, fy + fh - 6)       # (the bar's down arrow)
+            if not wait(r, "EPDF libwin-fscroll", 10):
+                bad.append("the folders' column didn't scroll: %s" % lines(r, "libwin-click")[-1:])
+            time.sleep(1.5)
+            r.still()
+            r.shot("7-scrolled")
         r.key("ctrl+u")
         wait(r, "EPDF libwin closed", 10)
         r.key("ctrl+q")

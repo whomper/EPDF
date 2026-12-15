@@ -557,9 +557,15 @@ words in an alert, as the other failures.
   (All documents, Recent, the Library's folder tree, Trash; Tab moves between
   them and the list; decided 13 Dec 2026: folders inside folders, each
   indented two cells under its parent with an arrow, \x03 closed and \x02
-  open, left out once a folder is listed with none; at first the top level
-  only, a folder's MLSD asked when it is first opened by its arrow, a double
-  click or Right; Left closes it or goes to its parent; a folder closed over
+  open, shown only where a folder holds folders (decided 15 Dec 2026: each
+  folder in view counted by a quiet MLSD while nothing else is asked, its
+  sub-folders not taken in, "libwin-peek PATH N"; a folder something moved
+  into shows its arrow at once and is counted again); at first the top level
+  only, a folder's sub-folders taken in when it is first opened by its arrow, a double
+  click or Right, the status line saying "Loading the folders in NAME..."
+  till they come ("Loading NAME..." while a folder's list comes;
+  "libwin-loading"); the column scrolled by a pane bar of its own when its
+  rows don't fit ("libwin-fscroll TOP"); Left closes it or goes to its parent; a folder closed over
   the chosen one is chosen; at most 200 folders known), the list at the right with Name, Pages, Size, Added
   (DD.MM.YY) and State ("not made yet" for a document not yet made for this
   Atari; decided 13 Dec 2026: its figures drawn as any other's, not dimmed);

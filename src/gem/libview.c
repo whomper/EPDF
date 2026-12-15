@@ -85,7 +85,10 @@ typedef struct {
 	unsigned char depth;	/* 0 the top level */
 	unsigned char open;	/* its sub-folders shown */
 	unsigned char listed;	/* its sub-folders asked of the Pi */
-	unsigned char kids;	/* ... and how many came (FN_MOST bounds them) */
+	unsigned char kids;	/* ... and how many came (FN_MOST bounds them), or a peek's count */
+	unsigned char peeked;	/* kids counted by a quiet listing, the sub-folders not taken in */
+	unsigned char tried;	/* that quiet listing asked (once) */
+	unsigned char stale;	/* the count to be had again (a change there) */
 } FNODE;
 static FNODE *fn;			/* the tree, each folder before its sub-folders */
 static int nfn;
@@ -100,6 +103,8 @@ static char *pend[128];			/* a folder listing's sub-folders as they come */
 static int npend;
 static char listing[260];		/* the folder being listed */
 static int listing_on, tree_first = 1;
+static int peeking, peek_n;		/* the listing under way only counts a folder's sub-folders */
+static PANEBAR fbar;			/* the folders' column's bar, while its rows don't all fit */
 static int fold_w = FOLD_W;		/* the folders' column, in cells (its separator dragged: LIBFOLDERS=) */
 
 static char find[FIND_N + 1], asked[FIND_N + 1];
@@ -126,6 +131,9 @@ static int drop_on, drop_to;	/* the folders' paths (from the top, "Projects\\202
 static char status[96];
 static unsigned long status_at;
 static int busy_shown;			/* the status line shows a job's progress */
+static int loading_on;			/* the status line says what is being loaded */
+static char loading_was[96];		/* ... and what it said before */
+static char wait_path[260];		/* the folder opened whose sub-folders are coming */
 static char stored_path[260];		/* a store under way (Store document...) */
 static int store_later, store_drop_local;
 static char store_local[200];
@@ -494,7 +502,31 @@ static int row_node(int i)
 /* 1 when the folder may hold sub-folders: not asked yet, or some came */
 static int node_may_open(int k)
 {
-	return !fn[k].listed || fn[k].kids > 0;
+	return !(fn[k].listed || fn[k].peeked) || fn[k].stale || fn[k].kids > 0;
+}
+
+/* 1 when it shows an arrow: it is known to hold sub-folders */
+static int node_arrow(int k)
+{
+	return (fn[k].listed || fn[k].peeked) && fn[k].kids > 0;
+}
+
+static short fold_fit(void);
+
+/* the next folder in view whose sub-folders aren't known yet, or -1 (those
+   scrolled to are counted as they come into view) */
+static int peek_next(void)
+{
+	int i, j, from = ftop > 2 ? ftop - 2 : 0, to = ftop + fold_fit() - 2;
+
+	if (to > nfolds)
+		to = nfolds;
+	for (j = from; j < to; j++) {
+		i = fvis[j];
+		if (!fn[i].listed && (!fn[i].peeked || fn[i].stale) && !fn[i].tried && fn[i].path && fn[i].path[0])
+			return i;
+	}
+	return -1;
 }
 
 /* the rows shown: each folder whose parents are all open */
@@ -533,13 +565,30 @@ static void tree_refind(void)
 	cur_fold[0] = 0;
 }
 
-/* the column scrolled so the chosen row shows */
-static void tree_scroll(void)
+/* the folders' rows that fit in the column */
+static short fold_fit(void)
 {
 	short fit = (short)((work.h - ch - 8 - ch - 5 - 2) / ch);	/* (part_folds' height) */
 
-	if (fit < 1)
-		fit = 1;
+	return fit < 1 ? 1 : fit;
+}
+
+/* the column's first row kept within the rows there are */
+static void tree_clamp(void)
+{
+	short fit = fold_fit();
+
+	if (ftop > nfolds + 3 - fit)
+		ftop = nfolds + 3 - fit;
+	if (ftop < 0)
+		ftop = 0;
+}
+
+/* the column scrolled so the chosen row shows */
+static void tree_scroll(void)
+{
+	short fit = fold_fit();
+
 	if (fcur < ftop)
 		ftop = fcur;
 	else if (fcur >= ftop + fit)
@@ -577,6 +626,10 @@ static void tree_again(const char *path)
 
 	if (!path[0] || (k >= 0 && fn[k].listed))
 		tree_ask(path);
+	else if (k >= 0 && fn[k].peeked) {	/* (only counted: counted again, its arrow as it comes) */
+		fn[k].stale = 1;
+		fn[k].tried = 0;
+	}
 }
 
 static void reo_add(const char *path)
@@ -621,7 +674,8 @@ static void tree_free(void)
    of those it had; those that were open open again, and are listed */
 static void tree_splice(const char *path)
 {
-	int p = path[0] ? node_of(path) : -1, from, to, i, n = npend, depth;
+	int p = path[0] ? node_of(path) : -1, from, to, i, j, n = npend, depth, nold;
+	struct { char *path; unsigned char kids; } *old = NULL;
 
 	if (path[0] && p < 0) {		/* (gone from the tree meanwhile) */
 		for (i = 0; i < npend; i++)
@@ -631,11 +685,21 @@ static void tree_splice(const char *path)
 	}
 	from = p + 1;
 	depth = p >= 0 ? fn[p].depth + 1 : 0;
-	for (to = from; to < nfn && fn[to].depth >= depth; to++) {
+	for (to = from; to < nfn && fn[to].depth >= depth; to++)
 		if (fn[to].open)
 			reo_add(fn[to].path);
-		free(fn[to].path);
-	}
+	/* what was known of the sub-folders kept: those that held some keep their arrows */
+	nold = 0;
+	if (to > from && (old = malloc((size_t)(to - from) * sizeof *old)) != NULL)
+		for (i = from; i < to; i++)
+			if (fn[i].depth == depth && (fn[i].listed || fn[i].peeked)) {
+				old[nold].path = fn[i].path;
+				old[nold].kids = fn[i].kids;
+				fn[i].path = NULL;
+				nold++;
+			}
+	for (i = from; i < to; i++)
+		free(fn[i].path);
 	if (n > FN_MOST - (nfn - (to - from)))
 		n = FN_MOST - (nfn - (to - from));
 	if (n < 0)
@@ -654,6 +718,11 @@ static void tree_splice(const char *path)
 		else
 			f->path = strdup("");
 		lib_name_shown(pend[i], f->disp, sizeof f->disp);
+		for (j = 0; j < nold; j++)
+			if (old[j].path && !strcmp(old[j].path, f->path)) {
+				f->peeked = 1;
+				f->kids = old[j].kids;
+			}
 		if (f->path && f->path[0] && reo_take(f->path)) {
 			f->open = 1;
 			tree_ask(f->path);
@@ -662,11 +731,16 @@ static void tree_splice(const char *path)
 	for (i = 0; i < npend; i++)
 		free(pend[i]);
 	npend = 0;
+	for (j = 0; j < nold; j++)
+		free(old[j].path);
+	free(old);
 	if (p >= 0) {
 		fn[p].listed = 1;
 		fn[p].kids = (unsigned char)(n > 255 ? 255 : n);
 	}
-	tree_changed();
+	tree_shown();		/* (the column stays where it was scrolled: a listing behind the user's back) */
+	tree_refind();
+	tree_clamp();
 }
 
 /* the folders' paths renamed: from (and what is under it) is to now */
@@ -710,7 +784,7 @@ static void got_folder(const REPO_ENT *e, void *u);
 
 static void begin_next(void)
 {
-	int r, folders = 0;
+	int r, folders = 0, peek = -1;
 
 	if (req_on || wh < 0)
 		return;
@@ -742,9 +816,25 @@ static void begin_next(void)
 			req.by = col_by[sort_col];
 			req.desc = sort_rev;
 		}
+	} else if (!drop_on && !fold_op && (peek = peek_next()) >= 0) {
+		/* quietly, while nothing else is asked: whether a folder holds sub-folders (its arrow) */
+		fn[peek].tried = 1;
+		req.what = LW_FOLDERS;
+		req.ent = got_folder;
+		snprintf(listing, sizeof listing, "%s", fn[peek].path);
+		snprintf(req_path, sizeof req_path, "\\%s", listing);
+		req.path = req_path;
 	} else
 		return;
 	r = lib_w_begin(&req);
+	if (r > 0 && peek >= 0) {
+		req_on = 1;
+		peeking = 1;
+		peek_n = 0;
+		listing_on = 1;
+		fresh = 0;
+		return;
+	}
 	if (r > 0) {
 		req_on = 1;
 		if (folders) {
@@ -759,6 +849,8 @@ static void begin_next(void)
 	} else if (r < 0) {
 		int i;
 
+		if (peek >= 0)
+			return;		/* (no word for a quiet one) */
 		want_list = 0;
 		for (i = 0; i < nfq; i++)
 			free(fq[i]);
@@ -814,6 +906,35 @@ static void ended(void)
 		GRECT f;
 
 		listing_on = 0;
+		if (peeking) {		/* (a quiet one: only its row, where its arrow came) */
+			int k = node_of(listing), i, was;
+			char n[16];
+
+			peeking = 0;
+			if (rc != 1 || k < 0)
+				return;
+			was = node_arrow(k);
+			fn[k].peeked = 1;
+			fn[k].stale = 0;
+			fn[k].kids = (unsigned char)(peek_n > 255 ? 255 : peek_n);
+			snprintf(n, sizeof n, "%d", peek_n);
+			log_event("libwin-peek", listing, n);
+			if (node_arrow(k) == was)
+				return;
+			for (i = 0; i < nfolds; i++)
+				if (fvis[i] == k && i + 2 >= ftop && i + 2 < ftop + fold_fit()) {
+					part_folds(&f);
+					f.y += 2 + (short)(i + 2 - ftop) * ch;
+					f.h = ch;
+					redraw(&f);
+				}
+			return;
+		}
+		if (wait_path[0] && !strcmp(wait_path, listing)) {
+			wait_path[0] = 0;
+			if (loading_on)
+				say(loading_was);
+		}
 		if (rc == 1) {
 			tree_splice(listing);
 			log_event("libwin-tree", listing[0] ? listing : "\\", NULL);
@@ -931,12 +1052,43 @@ static void say(const char *s)
 {
 	GRECT r;
 
+	loading_on = 0;
 	snprintf(status, sizeof status, "%s", s);
 	status_at = tos_ms();
 	if (wh >= 0) {
 		part_status(&r);
 		redraw(&r);
 	}
+}
+
+/* the status line says what is being loaded; what it said comes back once
+   that is done (where nothing else was said meanwhile) */
+static void say_loading(const char *s)
+{
+	if (!loading_on)
+		snprintf(loading_was, sizeof loading_was, "%s", status);
+	say(s);
+	loading_on = 1;
+	log_event("libwin-loading", s, NULL);
+}
+
+/* the folders' column's bar set for its rows; 1 while it is shown */
+static int fbar_set(void)
+{
+	GRECT r;
+	short fit = fold_fit();
+
+	tree_clamp();
+	part_folds(&r);
+	fbar.r.x = r.x + r.w - pb_width();
+	fbar.r.y = r.y;
+	fbar.r.w = pb_width();
+	fbar.r.h = r.h;
+	fbar.total = nfolds + 3;
+	fbar.shown = fit;
+	fbar.top = ftop;
+	fbar.across = 0;
+	return nfolds + 3 > fit;
 }
 
 static void draw_find(const GRECT *clip)
@@ -971,12 +1123,16 @@ static void draw_find(const GRECT *clip)
 static void draw_folds(const GRECT *clip)
 {
 	GRECT r, a, row;
-	int i, n = nfolds + 3;
+	int i, n = nfolds + 3, bar = fbar_set();
+	short tw = (short)fold_w, rw;
 
 	part_folds(&r);
 	a = r;
 	if (!isect(&a, clip))
 		return;
+	rw = bar ? r.w - pb_width() : r.w;
+	if (bar)
+		tw = (short)((rw - cw / 2) / cw);
 	line_col(r.x + r.w, r.y, r.x + r.w, r.y + r.h - 1, 1);
 	for (i = ftop; i < n; i++) {
 		char t[96];
@@ -986,19 +1142,21 @@ static void draw_folds(const GRECT *clip)
 
 		if (k >= 0)	/* indented under its parent, the arrow if it may open */
 			snprintf(t, sizeof t, "%*s%s %s", fn[k].depth * 2, "",
-				 node_may_open(k) ? (fn[k].open ? "\x02" : "\x03") : " ", fn[k].disp);
+				 node_arrow(k) ? (fn[k].open ? "\x02" : "\x03") : " ", fn[k].disp);
 		if (y + ch > r.y + r.h)
 			break;
 		row.x = r.x;
 		row.y = y;
-		row.w = r.w;
+		row.w = rw;
 		row.h = ch;
 		if (i == fcur)
 			fill(&row, 1);
-		text_at(r.x + cw / 2, y, s, (long)strlen(s), (short)fold_w, i == fcur ? TX_INVERSE : 0);
+		text_at(r.x + cw / 2, y, s, (long)strlen(s), tw, i == fcur ? TX_INVERSE : 0);
 		if (i == fcur && focus_folds)
 			frame(&row, 1);
 	}
+	if (bar)
+		pb_draw(&fbar, clip);
 }
 
 static void draw_status(const GRECT *clip)
@@ -1599,8 +1757,15 @@ static void folder_done(int rc)
 		parent_of(op_to, pt, sizeof pt);
 		tree_renamed(op_from, op_to);
 		tree_again(pf);
-		if (strcmp(pf, pt))
+		if (strcmp(pf, pt)) {
+			int k = pt[0] ? node_of(pt) : -1;
+
+			if (k >= 0 && !fn[k].listed && fn[k].kids < 255) {	/* (it holds one now: its arrow at once) */
+				fn[k].peeked = 1;
+				fn[k].kids++;
+			}
 			tree_again(pt);
+		}
 		list_asked(searched);
 		want_from = 0;
 		break;
@@ -1805,6 +1970,13 @@ static void folder_pick(int i)
 	searched = 0;
 	folds_redraw();
 	list_asked(0);
+	{
+		char s[96];
+
+		snprintf(s, sizeof s, "Loading %s...", i == F_ALL ? "All documents" : i == F_RECENT ? "Recent" :
+			 k >= 0 ? fn[k].disp : "the Trash");
+		say_loading(s);
+	}
 }
 
 /* a folder opened or closed (its arrow, or Right and Left): its sub-folders
@@ -1816,8 +1988,12 @@ static void folder_toggle(int k)
 	if (k < 0 || (!fn[k].open && !node_may_open(k)))
 		return;
 	fn[k].open = !fn[k].open;
-	if (fn[k].open && !fn[k].listed)
+	if (fn[k].open && !fn[k].listed) {
 		tree_ask(fn[k].path);
+		snprintf(wait_path, sizeof wait_path, "%s", fn[k].path);
+		snprintf(s, sizeof s, "Loading the folders in %s...", fn[k].disp);
+		say_loading(s);
+	}
 	snprintf(s, sizeof s, "%s", fn[k].open ? "open" : "closed");
 	log_event("libwin-fold", s, fn[k].path);
 	if (!fn[k].open && cur_fold[0] && strcmp(cur_fold, fn[k].path) && under(cur_fold, fn[k].path)) {
@@ -1871,6 +2047,31 @@ static void folder_drag(short mx, short my, int k)
 		folder_trash(k);
 }
 
+/* the folders' bar's callbacks: the column moved by n rows, or to row t */
+static int fbar_scroll(long n)
+{
+	int was = ftop;
+
+	ftop += (int)n;
+	tree_clamp();
+	if (ftop == was)
+		return 0;
+	fbar.top = ftop;
+	folds_redraw();
+	{
+		char t[16];
+
+		snprintf(t, sizeof t, "%d", ftop);
+		log_event("libwin-fscroll", t, NULL);
+	}
+	return 1;
+}
+
+static int fbar_goto(long t)
+{
+	return fbar_scroll(t - ftop);
+}
+
 int libview_click(short mx, short my, short clicks, short kstate, short right)
 {
 	GRECT r;
@@ -1921,6 +2122,12 @@ int libview_click(short mx, short my, short clicks, short kstate, short right)
 		return 1;
 	}
 	part_folds(&r);
+	if (fbar_set() && inside(&fbar.r, mx, my)) {
+		font_sys_pop();
+		if (!right)
+			pb_click(&fbar, mx, my, fbar_scroll, fbar_goto);
+		return 1;
+	}
 	if (inside(&r, mx, my)) {
 		int row = ftop + (my - r.y - 2) / ch, k = row_node(row);
 		short cell = (short)((mx - r.x - cw / 2) / cw);
@@ -2246,6 +2453,11 @@ void libview_stored(int ok)
 static void got_folder(const REPO_ENT *e, void *u)
 {
 	(void)u;
+	if (peeking) {
+		if (e->dir && e->name[0] != '.')
+			peek_n++;
+		return;
+	}
 	if (!e->dir || npend >= (int)(sizeof pend / sizeof pend[0]) || e->name[0] == '.')
 		return;
 	if ((pend[npend] = strdup(e->name)) != NULL)
