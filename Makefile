@@ -363,13 +363,13 @@ build/m68030/eccrpad.o: FT_PAD = -DFT_PAD_NAME=ec_cr_pad -DFT_PAD_TEXT=$(EC_CR_P
 EC_CR_PAD ?= 72
 EC_CR_PAD_BSS ?= 0
 build/m68030/ecpbpad.o: FT_PAD = -DFT_PAD_NAME=ec_pb_pad -DFT_PAD_TEXT=$(EC_PB_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_PB_PAD ?= 100
+EC_PB_PAD ?= 228
 # and after its dialog.o and settings.o (AERA-Atari 2fa3aa7, 18 Nov 2026:
 # Settings in turns), against 2.38
 build/m68030/ecdlpad.o: FT_PAD = -DFT_PAD_NAME=ec_dl_pad -DFT_PAD_TEXT=$(EC_DL_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_DL_PAD ?= 148
 build/m68030/ecstpad.o: FT_PAD = -DFT_PAD_NAME=ec_st_pad -DFT_PAD_TEXT=$(EC_ST_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_ST_PAD ?= 140
+EC_ST_PAD ?= 108
 # and after its text.o (AERA-Atari f553f93, 19 Nov 2026: no Line-A on a
 # FireBee; text.c, offdraw.c and aboutbox.c grew), against 2.39
 build/m68030/ectxpad.o: FT_PAD = -DFT_PAD_NAME=ec_tx_pad -DFT_PAD_TEXT=$(EC_TX_PAD) -DFT_PAD_RO=$(EC_TX_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_TX_PAD_DATA)
@@ -772,7 +772,7 @@ build/m68030/ctpdpad.o: FT_PAD = -DFT_PAD_NAME=ct_pd_pad -DFT_PAD_TEXT=$(CT_PD_P
 build/m68030/ctlcpad.o: FT_PAD = -DFT_PAD_NAME=ct_lc_pad -DFT_PAD_TEXT=$(CT_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_DIR_PAD ?= 46
 EC_DIR_PAD_RO ?= 184
-EC_DIR_PAD_BSS ?= 198
+EC_DIR_PAD_BSS ?= 190
 EC_GD_PAD ?= 122
 EC_PP_PAD ?= 148
 EC_PD_PAD ?= 50
@@ -1046,7 +1046,7 @@ EP_PAD_I ?= 198
 EP_PAD_I_RO ?= 248
 EP_PAD_J ?= 60
 EP_PAD_K ?= 68
-EP_PAD_L ?= 106
+EP_PAD_L ?= 232
 EP_PAD_L_DATA ?= 146
 EP_PAD_M ?= 2
 EP_PAD_N ?= 128
@@ -1074,7 +1074,7 @@ EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
 EP_PAD_B_BSS ?= 108
 EP_PAD_J_BSS ?= 64
-EP_PAD_C_BSS ?= 192
+EP_PAD_C_BSS ?= 184
 EP_PAD_M_BSS ?= 166
 EP_PAD_M_RO ?= 244
 build/m68000/eppad_a.o build/m68000/eppad_b.o build/m68000/eppad_c.o build/m68000/eppad_d.o \
