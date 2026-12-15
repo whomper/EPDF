@@ -1108,6 +1108,15 @@ at first. This section is kept up to date: the build, the tests, what a release 
   strip() and list row ask whether the window is wholly on top inside BEG_UPDATE, else draw
   through the rectangle list; mint.py's "overlap" (atari/overwin.c: another program's window over
   EPDF's while EPDF is sent WM_ARROWED, its window black in the shot).
+  2.64 (15 Dec 2026; v2.64 on a655d87b2, the hub's go on 1b8906d0b after its family check on
+  Falcon:256 NVDI with five accessories, two rounds): the above; sharper_band puts the caller's clip
+  back (f64b45843), guarded by mint.py's "overzoom" (PAGES=1, an INF setting for the rigs only, read
+  at the start and never written; OVERWIN.TXT's "mid": the build before the fix passes it too, kept
+  as a guard); common at 07ca9be8 (form_dial START/FINISH paired, the MyAES fault; cpu_is_080 last
+  in tos.c). The overlap rule's hold only where rows are copied (1b8906d0b: a move that redraws
+  all had paid a BEG/END_UPDATE more, TOS 1.04's Home 3.5 ms). Released through the owner's short
+  set (decided 14-15 Dec 2026: make, make test, overlap once, gui.py on the reference configuration
+  and ST:mono, the rows triggered, interleaved pairs; flagged rows by gemprof's whole list).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
