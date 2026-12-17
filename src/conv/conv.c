@@ -2282,7 +2282,16 @@ int cv_convert(const char *in, const char *out, const CVOPT *o, CVSTAT *st, char
 	memset(st, 0, sizeof *st);
 	if (cv_picture_pdf(kind, in, tmp, err, errlen))
 		return -1;
-	rc = convert_pdf(tmp, out, o, st, err, errlen, 1);
+	/* a photo is its own page: no whole-page copies of it, whatever the batch's
+	   pages setting (decided 17 Dec 2026: a small JPEG had grown to twice its
+	   size). Its picture is stored as the photos setting says (256 colours or
+	   JPEG); its thumbnail, if asked for, is made as ever */
+	{
+		CVOPT po = *o;
+
+		po.pages = CV_PAGES_NONE;
+		rc = convert_pdf(tmp, out, &po, st, err, errlen, 1);
+	}
 	cv_remove(tmp);
 	return rc;
 }

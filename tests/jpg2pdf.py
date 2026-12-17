@@ -154,6 +154,10 @@ def main():
             n = int(re.search(rb"/Count (\d+)", t).group(1)) if re.search(rb"/Count (\d+)", t) else 0
             if n != 1:
                 bad.append("%s: %d pages" % (name, n))
+            # (decided 17 Dec 2026: a photo is its own page, no whole-page copies of it: a
+            # small JPEG converted had grown to twice its size)
+            if len(t) > 2 * os.path.getsize(src) + 20000:
+                bad.append("%s: %d bytes from a %d-byte photo" % (name, len(t), os.path.getsize(src)))
             got, size = picture_of(out)
             if got and abs(size[0] / size[1] - sw / sh) > 0.05:
                 bad.append("%s: its picture %dx%d, not the photo's shape" % (name, size[0], size[1]))
