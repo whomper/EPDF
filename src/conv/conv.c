@@ -2289,7 +2289,14 @@ int cv_convert(const char *in, const char *out, const CVOPT *o, CVSTAT *st, char
 	{
 		CVOPT po = *o;
 
+		int sw = o->page_w >= 64 ? o->page_w : PAGE_W;
+
 		po.pages = CV_PAGES_NONE;
+		/* stored at twice the screen's width (a point a pixel up to it), for a
+		   sharp zoom: the picture is the page, there is no double page to zoom
+		   into (decided 17 Dec 2026) */
+		po.pic_size = CV_PIC_SCREEN;
+		po.pic_w = 2 * (o->pic_w >= 64 && o->pic_w > sw ? o->pic_w : sw);
 		rc = convert_pdf(tmp, out, &po, st, err, errlen, 1);
 	}
 	cv_remove(tmp);
