@@ -21,7 +21,6 @@
 #include "plat.h"
 #include "conn.h"
 #include "repo.h"
-#include "gem/coro.h"	/* EPDF's own, not common/atari's of the same name */
 #include "charset.h"
 #include "ctime.h"
 #include "pigate.h"
@@ -35,6 +34,7 @@
 #include "libcli.h"
 #include "libname.h"
 #include "busy.h"
+#include "libplace.h"
 #include "trview.h"
 
 void log_event(const char *what, const char *a, const char *b);	/* (epdf.c's) */
@@ -42,23 +42,18 @@ void log_event(const char *what, const char *a, const char *b);	/* (epdf.c's) */
 #define LIB_STACK (12L * 1024)
 #define PREFIX "LIB:"
 
-static CORO main_co, job_co;
-static char *stack;
-static int started;
-static REPO *rp;
-static int state;			/* 0 not asked, 1 connecting, 2 there, 3 failed */
-static unsigned long failed_at, slice_end, last_ok;
-static char host[64], pass[64], cache[160];
-static unsigned short port = 2121;
+static char cache[160];
+static char host[64], pass[64];
+static LIBPLACE lp;
+static int measured;			/* the screen's sizes and pens taken (on the main stack: the AES's) */
 
-/* the request on the job's stack */
-enum { Q_NONE, Q_CONNECT, Q_LIST, Q_FIND, Q_FETCH, Q_STORE, Q_EDIT, Q_COPY, Q_WIN };
+/* the request of EPDF's own under way (libplace's session and job stack; its kinds are EPDF's) */
+enum { Q_NONE, Q_FETCH = LIBPLACE_APP | LIBPLACE_READ, Q_STORE = LIBPLACE_APP + 1, Q_EDIT = LIBPLACE_APP + 2,
+       Q_COPY = LIBPLACE_APP + 3, Q_WIN = (LIBPLACE_APP + 4) | LIBPLACE_READ };
 static LIBW *q_w;			/* the Library window's request (Q_WIN) */
 static int q, q_done, q_rc, q_kind;
-static char q_path[400], q_words[3 * FP_NAMEW + 1], q_local[256], q_kept[24], q_err[200];
-static int q_from;
-static long q_total, q_id, q_ver, q_base;
-static DLIST *q_dl;
+static char q_path[400], q_local[256], q_kept[24], q_err[200];
+static long q_id, q_ver, q_base;
 static char q_pw[384];
 static char q_to[400], q_list[2048];
 static const char *q_files[4];
@@ -81,12 +76,6 @@ static void pw_wipe(void)
 	for (k = 0; k < (int)sizeof q_pw; k++)
 		v[k] = 0;
 	q_pw_on = 0;
-}
-
-static void idle(void)
-{
-	if (tos_ms() >= slice_end)
-		coro_switch(&job_co, &main_co);
 }
 
 /* ---- the variant: pigate's options as the Library's lines ---- */
@@ -191,7 +180,7 @@ static int variant_lines(char *buf, int n, const char **line, int most)
 
 /* the variant set on the session; one with truecolour or translate refused
    is set again without it, and it isn't asked of this Library again */
-static int set_variant(char *vb, int nvb, const char **lines, const char *pw)
+static int set_variant(REPO *rp, char *vb, int nvb, const char **lines, const char *pw)
 {
 	int n = variant_lines(vb, nvb, lines, 16), rc = repo_variant(rp, lines, n, pw);
 	if (rc != 1 && v_tc && ftp_alive(rp->f)) {
@@ -210,33 +199,6 @@ static int set_variant(char *vb, int nvb, const char **lines, const char *pw)
 }
 
 /* ---- the job ---- */
-
-static void ent(const REPO_ENT *e, void *u)
-{
-	DT t;
-	unsigned short date = 0, time = 0;
-	(void)u;
-	if (!e->dir && e->id <= 0)	/* (listed by the Gateway but not in its index: a file copied in moments ago, or
-					   one it doesn't take; opening it would only say "no such document") */
-		return;
-	if (e->mtime != CT_NONE) {
-		ct_split(e->mtime, &t);
-		date = (unsigned short)((t.year - 1980) << 9 | t.mon << 5 | t.day);
-		time = (unsigned short)(t.hour << 11 | t.min << 5);
-	}
-	dl_add_doc(q_dl, e->name, e->pages, 0, date, time, e->dir);
-}
-
-static void hit(const REPO_HIT *h, void *u)
-{
-	char p[400], *s;
-	(void)u;
-	snprintf(p, sizeof p, "%s", h->path);
-	for (s = p; *s; s++)
-		if (*s == '/')
-			*s = '\\';
-	dl_add_doc(q_dl, p, h->pages, h->hit, 0, 0, 0);
-}
 
 static void work(long done, long of)
 {
@@ -270,36 +232,7 @@ static void lib_path(const char *in, char *out, int n, int atari_last)
 		snprintf(out, (size_t)n, "/");
 }
 
-/* the session opened (again), its variant set: on the job's stack */
-/* the session's opening waits at most this for each of the Gateway's
-   replies (its TCP connect: net_tos's 20 s); a reply that never came held
-   the Library away for a minute (4 Dec 2026). The session's own commands
-   keep ftp_timeout's 60 s: a page made on the Gateway takes its time */
-#define LIB_REPLY_S 10
-
-static int connect(char *vb, int nvb, const char **lines)
-{
-	int rc;
-	short was = ftp_timeout;
-	if (rp)
-		repo_close(rp);
-	ftp_timeout = LIB_REPLY_S;
-	rp = repo_open(host, port, pass, q_err, sizeof q_err);
-	if (rp) {
-		snprintf(rp->cache, sizeof rp->cache, "%s", cache);
-		rc = set_variant(vb, nvb, lines, 0);
-		if (rc != 1)
-			snprintf(q_err, sizeof q_err, "%s", rp->err);
-	} else
-		rc = 0;
-	ftp_timeout = was;
-	if (rp && rp->f && rp->f->c)
-		rp->f->c->timeout_ms = (long)was * 1000L;
-	return rc;
-}
-
-/* the Library window's request, on the job's stack (LIBRARY.md's 1.90 calls) */
-static int win_request(LIBW *w)
+static int win_request(REPO *rp, LIBW *w)
 {
 	char path[400];
 	long n = 0;
@@ -357,259 +290,115 @@ static int win_request(LIBW *w)
 	return 0;
 }
 
-/* the Gateway closes a session left idle (eftpgate: 15 minutes) and a line
-   can drop: a session older than this is opened again before it is used */
-#define LIB_FRESH_MS (10UL * 60 * 1000)
-
-static void job(void)
+/* the variant libplace sets on each session it opens (on the job's stack) */
+static int app_variant(REPO *r, char *err, int errlen)
 {
-	for (;;) {
-		char vb[2200];
-		const char *lines[16];
-		int again = 0;
+	char vb[2200];
+	const char *lines[16];
+	(void)err;
+	(void)errlen;
+	return set_variant(r, vb, sizeof vb, lines, 0);
+}
 
-		q_err[0] = 0;
-		if (q != Q_CONNECT && (!rp || !ftp_alive(rp->f) || tos_ms() - last_ok > LIB_FRESH_MS)) {
-			log_event("library", "again", rp ? "idle" : "closed");
-			if (connect(vb, sizeof vb, lines) != 1) {
-				q_rc = 0;
-				goto done;
-			}
-		}
-	retry:
-		switch (q) {
-		case Q_CONNECT:
-			q_rc = connect(vb, sizeof vb, lines);
-			break;
-		case Q_LIST:
-			q_rc = repo_list(rp, q_path, REPO_BY_NAME, 0, ent, 0);
-			break;
-		case Q_FIND:
-			q_rc = repo_search(rp, q_path, q_words, q_from, 50, hit, 0, &q_total);
-			break;
-		case Q_FETCH:
-			if (q_pw_on) {		/* (the variant again, its password last: this PREPARE's alone) */
-				q_rc = set_variant(vb, sizeof vb, lines, q_pw);
-				if (q_rc != 1)
-					break;
-			} else if (strcmp(v_tr, want_tr())) {	/* (View > Translate turned on or off since) */
-				q_rc = set_variant(vb, sizeof vb, lines, 0);
-				if (q_rc != 1)
-					break;
-			}
-			w_phase = 1;
-			if (q_orig) {
-				/* the variant original: the master as it is (LIBRARY.md), then the session's again */
-				q_rc = repo_variant(rp, lines, 0, 0);
-				if (q_rc == 1) {
-					w_phase = 2;
-					q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
-				}
-				if (set_variant(vb, sizeof vb, lines, 0) != 1 && q_rc == 1)
-					q_rc = 0;
+/* EPDF's own requests, on libplace's session and stack: the Library window's, a document's opening, store, edit
+   and copy */
+static int app_job(REPO *rp, int kind, void *arg)
+{
+	char vb[2200];
+	const char *lines[16] = { 0 };
+	int rc = 0;
+
+	switch (kind) {
+	case Q_FETCH:
+		if (q_pw_on) {		/* (the variant again, its password last: this PREPARE's alone) */
+			rc = set_variant(rp, vb, sizeof vb, lines, q_pw);
+			if (rc != 1)
 				break;
+		} else if (strcmp(v_tr, want_tr())) {	/* (View > Translate turned on or off since) */
+			rc = set_variant(rp, vb, sizeof vb, lines, 0);
+			if (rc != 1)
+				break;
+		}
+		w_phase = 1;
+		if (q_orig) {
+			/* the variant original: the master as it is (LIBRARY.md), then the session's again */
+			rc = repo_variant(rp, lines, 0, 0);
+			if (rc == 1) {
+				w_phase = 2;
+				rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
 			}
-			q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
-			if (q_rc == 0 && v_tr[0] && !q_pw_on && !conn_stop && ftp_alive(rp->f)) {
-				/* not made translated (the Gateway's translator away, the pair not installed):
-				   made as it is, EPDF translating it itself; the next fetch asks again */
-				log_event("library", "untranslated", rp->err);
-				tr_skip = 1;
-				q_rc = set_variant(vb, sizeof vb, lines, 0);
-				tr_skip = 0;
-				if (q_rc == 1)
-					q_rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
-			}
-			break;
-		case Q_STORE:
-			w_phase = 3;
-			q_rc = repo_store(rp, q_local, q_path, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
-			break;
-		case Q_EDIT:
-			w_phase = 3;
-			q_rc = repo_edit(rp, q_path, q_base, q_files, q_nfiles, q_list, work, q_kept, sizeof q_kept, &q_id, &q_ver);
-			break;
-		case Q_WIN:
-			q_rc = win_request(q_w);
-			break;
-		case Q_COPY:
-			/* a Library document stored again under another name: its master fetched (the
-			   variant original: the master as it is, LIBRARY.md) and stored there, then the
-			   variant set again */
-			w_phase = 3;
-			q_rc = repo_variant(rp, lines, 0, 0);
-			if (q_rc == 1) {
-				snprintf(q_local, sizeof q_local, "%slc.pdf", cache);
-				ftp_progress = 0;
-				q_rc = ftp_get(rp->f, q_path, q_local, 0, -1, 0, 0) == 1 ? 1 : 0;
-				if (q_rc == 1)
-					q_rc = repo_store(rp, q_local, q_to, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
-				pf_remove(q_local);
-				q_local[0] = 0;
-			}
-			if (set_variant(vb, sizeof vb, lines, 0) != 1 && q_rc == 1)
-				q_rc = 0;
+			if (set_variant(rp, vb, sizeof vb, lines, 0) != 1 && rc == 1)
+				rc = 0;
 			break;
 		}
-		/* a read on a line that dropped under it: the session opened again and
-		   the read made once more, before anyone is told */
-		if (q_rc != 1 && !again && !conn_stop && (q == Q_LIST || q == Q_FIND || q == Q_FETCH || q == Q_WIN) && rp &&
-		    !ftp_alive(rp->f)) {
-			again = 1;
-			log_event("library", "again", "dropped");
-			if (connect(vb, sizeof vb, lines) == 1) {
-				q_err[0] = 0;
-				goto retry;
-			}
-			q_rc = 0;
+		rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
+		if (rc == 0 && v_tr[0] && !q_pw_on && !conn_stop && ftp_alive(rp->f)) {
+			/* not made translated (the Gateway's translator away, the pair not installed):
+			   made as it is, EPDF translating it itself; the next fetch asks again */
+			log_event("library", "untranslated", rp->err);
+			tr_skip = 1;
+			rc = set_variant(rp, vb, sizeof vb, lines, 0);
+			tr_skip = 0;
+			if (rc == 1)
+				rc = repo_fetch(rp, q_path, q_kind, work, q_local, sizeof q_local, &q_id, &q_ver);
 		}
-	done:
-		if (q_rc == 1)
-			last_ok = tos_ms();
-		if (rp && q_rc != 1 && !q_err[0])
-			snprintf(q_err, sizeof q_err, "%s", rp->err);
-		pw_wipe();
-		q_done = 1;
-		coro_switch(&job_co, &main_co);
+		break;
+	case Q_STORE:
+		w_phase = 3;
+		rc = repo_store(rp, q_local, q_path, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
+		break;
+	case Q_EDIT:
+		w_phase = 3;
+		rc = repo_edit(rp, q_path, q_base, q_files, q_nfiles, q_list, work, q_kept, sizeof q_kept, &q_id, &q_ver);
+		break;
+	case Q_WIN:
+		rc = win_request(rp, (LIBW *)arg);
+		break;
+	case Q_COPY:
+		/* a Library document stored again under another name: its master fetched (the
+		   variant original: the master as it is, LIBRARY.md) and stored there, then the
+		   variant set again */
+		w_phase = 3;
+		rc = repo_variant(rp, lines, 0, 0);
+		if (rc == 1) {
+			snprintf(q_local, sizeof q_local, "%slc.pdf", cache);
+			ftp_progress = 0;
+			rc = ftp_get(rp->f, q_path, q_local, 0, -1, 0, 0) == 1 ? 1 : 0;
+			if (rc == 1)
+				rc = repo_store(rp, q_local, q_to, q_base, q_kept, sizeof q_kept, &q_id, &q_ver);
+			pf_remove(q_local);
+			q_local[0] = 0;
+		}
+		if (set_variant(rp, vb, sizeof vb, lines, 0) != 1 && rc == 1)
+			rc = 0;
+		break;
+	}
+	pw_wipe();
+	return rc;
+}
+
+static void ensure_measured(void)
+{
+	if (!measured) {
+		measure();
+		measured = 1;
 	}
 }
 
-static int slice(int ms)
-{
-	void (*was)(void) = pf_idle;
-	if (!q || q_done)
-		return 1;
-	slice_end = tos_ms() + (unsigned long)ms;
-	pf_idle = idle;		/* (the Gateway's job has its own: given back after) */
-	coro_switch(&main_co, &job_co);
-	pf_idle = was;
-	return q_done;
-}
-
-static int begin(int what)
+/* a request begun: one of EPDF's at a time (its result read, or not begun) */
+static int begin(int what, void *arg)
 {
 	if (q && !q_done)
 		return 0;
-	if (!stack && !(stack = malloc(LIB_STACK)))
+	if (!libplace_begin(what, arg))
 		return 0;
-	if (!started) {
-		coro_start(&job_co, stack, LIB_STACK, job);
-		started = 1;
-	}
 	q = what;
 	q_done = 0;
 	q_rc = 0;
 	w_phase = 0;
 	w_done = w_of = 0;
-	conn_stop = 0;
+	q_err[0] = 0;
 	return 1;
-}
-
-/* a request run to its end, the dialog waiting under the busy bee; Esc or
-   Undo stops it (common's busy.c, the guidelines' 7.1): a Gateway that stopped
-   answering held the dialog for 60 s, then up to 80 more for the session
-   opened again, with no way out but a reset (4 Dec 2026) */
-static int run(int what)
-{
-	if (!begin(what))
-		return 0;
-	busy_bee(1);
-	while (!slice(100))
-		if (!conn_stop)
-			busy_idle();
-	busy_bee(0);
-	q = Q_NONE;
-	return q_rc;
-}
-
-static void lost(void)
-{
-	/* the session gone (a failure on the line): opened again on the next
-	   ask; stopped with Esc, at once and without a word */
-	int stopped = conn_stop;
-	if (!rp || !ftp_alive(rp->f)) {
-		if (rp)
-			repo_close(rp);
-		rp = 0;
-		state = stopped ? 0 : 3;
-		failed_at = tos_ms();
-	}
-	conn_stop = 0;
-	if (!stopped)
-		alert(1, "[1][The Library isn't answering.|Check that the Gateway is on.][ OK ]");
-}
-
-/* ---- the place ---- */
-
-/* filepick's place: 1 the session answers, 0 it is opening (the drive
-   pop-up shows "Library (connecting...)" greyed), -1 none (no Gateway
-   given, no network, or the last try failed: tried again LIB_AGAIN_MS
-   after it) */
-#define LIB_AGAIN_MS 10000UL
-
-static int p_ready(void)
-{
-	if (state == 2)
-		return 1;
-	if (!host[0])
-		return -1;
-	if (state == 0 || (state == 3 && tos_ms() - failed_at > LIB_AGAIN_MS)) {
-		static int net_ready;
-
-		if (q && !q_done)
-			return state == 3 ? -1 : 0;
-		if (!net_ready && !(net_ready = net_init())) {	/* (STinG or MiNTnet: none, no Library) */
-			state = 3;
-			failed_at = tos_ms();
-			log_event("library", "failed", "no network");
-			return -1;
-		}
-		measure();	/* (the AES's, here on the main stack) */
-		if (!begin(Q_CONNECT))
-			return state == 3 ? -1 : 0;
-		state = 1;
-		log_event("library", "connecting", host);
-	}
-	if (state == 1 && q == Q_CONNECT && slice(10)) {
-		q = Q_NONE;
-		state = q_rc == 1 ? 2 : 3;
-		failed_at = tos_ms();
-		log_event("library", state == 2 ? "there" : "failed", state == 2 ? "" : q_err);
-	}
-	return state == 2 ? 1 : state == 1 ? 0 : -1;
-}
-
-static int p_list(const char *dir, DLIST *d)
-{
-	char b[48];
-	lib_path(dir, q_path, sizeof q_path, 0);
-	q_dl = d;
-	if (run(Q_LIST) != 1) {
-		log_event("library-list", "failed", q_err);
-		lost();
-		return -1;
-	}
-	snprintf(b, sizeof b, "%d", d->n);
-	log_event("library-list", q_path, b);
-	return 0;
-}
-
-static int p_find(const char *dir, const char *words, int from, DLIST *d, long *total)
-{
-	char b[48];
-	lib_path(dir, q_path, sizeof q_path, 0);
-	lib_typed(words, q_words, sizeof q_words);
-	q_from = from;
-	q_dl = d;
-	if (run(Q_FIND) != 1) {
-		log_event("library-find", "failed", q_err);
-		lost();
-		return -1;
-	}
-	*total = q_total;
-	snprintf(b, sizeof b, "%d of %ld from %d", d->n, q_total, from);
-	log_event("library-find", q_path, b);
-	return 0;
 }
 
 static const char *p_note(void)
@@ -622,28 +411,25 @@ static const char *p_propose(void)
 	return save_title;
 }
 
-static const FP_PLACE place = {
-	"Library", "Lib", PREFIX, "Find", "%ld found, best first. Esc: back to %s",
-	"\\/:*?\"<>|", "[1][A name in the Library can't|have \\ / : * ? \" < or >.][ OK ]",
-	p_ready, p_list, p_find, lib_name_shown, p_note, p_propose, "Library (connecting...)"
-};
-
 /* ---- EPDF's calls ---- */
 
 void lib_setup(const char *h, unsigned short p, const char *pw, const char *dir)
 {
-	if (strcmp(h ? h : "", host) && rp) {	/* (another Gateway: a new session) */
-		repo_close(rp);
-		rp = 0;
-	}
 	snprintf(host, sizeof host, "%s", h ? h : "");
 	snprintf(pass, sizeof pass, "%s", pw ? pw : "");
 	snprintf(cache, sizeof cache, "%s%s", dir, dir[0] && dir[strlen(dir) - 1] != '\\' ? "\\" : "");
-	if (p)
-		port = p;
-	if (!rp && state != 1)
-		state = 0;	/* (never while it opens: 2.56 set 0 under a connect in flight, which then
-				   had no more turns, and the Library never came; 4 Dec 2026) */
+	lp.host = host;
+	lp.port = p;
+	lp.pass = pass;
+	lp.cache = cache;
+	lp.all_files = 0;		/* (a plain file isn't a document EPDF can open) */
+	lp.variant = app_variant;
+	lp.job = app_job;
+	lp.note = p_note;
+	lp.propose = p_propose;
+	lp.shown = lib_name_shown;
+	lp.log = log_event;
+	libplace_setup(&lp);
 }
 
 void lib_set_conv(int pages, int photos, int optimise, int previews, int keep, int thumbs)
@@ -657,13 +443,14 @@ void lib_set_conv(int pages, int photos, int optimise, int previews, int keep, i
 	c_previews = previews;
 	c_keep = keep;
 	c_thumbs = thumbs;
-	if (state == 2)
-		state = 0;	/* (the variant set again on the next ask) */
+	measured = 0;
+	ensure_measured();		/* (the pens depend on Optimise for) */
+	libplace_stale();		/* (the variant set again on the next ask) */
 }
 
 const FP_PLACE *lib_place(void)
 {
-	return host[0] ? &place : 0;
+	return libplace();
 }
 
 void lib_set_save(int optimised_only, const char *title)
@@ -674,7 +461,7 @@ void lib_set_save(int optimised_only, const char *title)
 
 int lib_open(const char *path, const char *password)
 {
-	if (state != 2 || !begin(Q_FETCH))
+	if (libplace_state() != 2 || !begin(Q_FETCH, 0))
 		return 0;
 	lib_path(path, q_path, sizeof q_path, 0);
 	q_kind = 0;
@@ -692,7 +479,7 @@ int lib_open(const char *path, const char *password)
 
 int lib_store(const char *local, const char *path, long base)
 {
-	if (state != 2 || !begin(Q_STORE))
+	if (libplace_state() != 2 || !begin(Q_STORE, 0))
 		return 0;
 	lib_path(path, q_path, sizeof q_path, 1);
 	snprintf(q_local, sizeof q_local, "%s", local);
@@ -704,7 +491,7 @@ int lib_store(const char *local, const char *path, long base)
 int lib_edit(const char *path, long base, const char *const *files, int nfiles, const char *list)
 {
 	int i;
-	if (state != 2 || nfiles > 4 || !begin(Q_EDIT))
+	if (libplace_state() != 2 || nfiles > 4 || !begin(Q_EDIT, 0))
 		return 0;
 	lib_path(path, q_path, sizeof q_path, 0);
 	q_base = base;
@@ -720,7 +507,7 @@ int lib_edit(const char *path, long base, const char *const *files, int nfiles, 
 
 int lib_copy(const char *from, const char *to, long base)
 {
-	if (state != 2 || !begin(Q_COPY))
+	if (libplace_state() != 2 || !begin(Q_COPY, 0))
 		return 0;
 	lib_path(from, q_path, sizeof q_path, 0);
 	lib_path(to, q_to, sizeof q_to, 1);
@@ -733,13 +520,16 @@ int lib_copy(const char *from, const char *to, long base)
 
 int lib_w_begin(LIBW *w)
 {
-	if (state != 2) {
-		p_ready();		/* (the session opened in the window's turns) */
-		return state == 3 ? -1 : 0;
+	if (libplace_state() != 2) {
+		ensure_measured();
+		libplace_ready();	/* (the session opened in the window's turns) */
+		return libplace_state() == 3 ? -1 : 0;
 	}
-	if (!begin(Q_WIN))
-		return 0;
 	q_w = w;
+	if (!begin(Q_WIN, w)) {
+		q_w = 0;
+		return 0;
+	}
 	return 1;
 }
 
@@ -747,9 +537,7 @@ int lib_w_slice(int ms)
 {
 	if (q != Q_WIN)
 		return 1;
-	if (!slice(ms))
-		return 0;
-	return 1;
+	return lib_slice(ms);
 }
 
 int lib_w_end(char *why, int n)
@@ -760,13 +548,7 @@ int lib_w_end(char *why, int n)
 		return 0;
 	if (why)
 		snprintf(why, (size_t)n, "%s", q_err);
-	if (rc != 1 && rp && !ftp_alive(rp->f)) {
-		repo_close(rp);
-		rp = 0;
-		state = conn_stop ? 0 : 3;
-		failed_at = tos_ms();
-	}
-	conn_stop = 0;
+	libplace_lost();		/* (the session closed when its line is dead; a stop forgotten) */
 	q = Q_NONE;
 	q_w = 0;
 	return rc;
@@ -774,7 +556,8 @@ int lib_w_end(char *why, int n)
 
 int lib_w_state(void)
 {
-	return state == 2 ? 1 : state == 3 ? -1 : 0;
+	int st = libplace_state();
+	return st == 2 ? 1 : st == 3 ? -1 : 0;
 }
 
 void lib_original(int on)
@@ -784,20 +567,22 @@ void lib_original(int on)
 
 int lib_busy(void)
 {
-	return q && q != Q_CONNECT && q != Q_WIN && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
+	return q && q != Q_WIN && !q_done ? (q == Q_STORE || q == Q_EDIT || q == Q_COPY ? LIBJ_STORE : LIBJ_OPEN) : LIBJ_NONE;
 }
 
 int lib_slice(int ms)
 {
-	return slice(ms);
-}
+	int rc;
 
-/* the session opened from EPDF's start, a turn at a time, so the file
-   dialog's first look finds the Library there: 1 while it is opening */
-int lib_warm(void)
-{
-	p_ready();
-	return state == 1;
+	if (!q || q_done)
+		return 1;
+	if (libplace_slice(ms, &rc)) {
+		q_rc = rc;
+		q_done = 1;
+		snprintf(q_err, sizeof q_err, "%s", libplace_err());
+		pw_wipe();
+	}
+	return q_done;
 }
 
 static void size_words(char *s, size_t n, long bytes)
@@ -808,8 +593,18 @@ static void size_words(char *s, size_t n, long bytes)
 		snprintf(s, n, "%ld KB", (bytes + 1023) / 1024);
 }
 
-/* the status bar's words (the screens of 2 Dec 2026); the bar adds the
-   share and the time left */
+/* the session opened from EPDF's start, a turn at a time, so the file
+   dialog's first look finds the Library there: 1 while it is opening */
+int lib_warm(void)
+{
+	int st = libplace_state();
+
+	if (st == 0 || st == 3)
+		ensure_measured();
+	libplace_ready();
+	return libplace_state() == 1;
+}
+
 const char *lib_words(char *w, int n, long *done, long *total)
 {
 	char a[16], b[16];
@@ -848,12 +643,8 @@ int lib_result(char *local, int nlocal, long *id, long *ver, char *kept, int nke
 		snprintf(kept, (size_t)nkept, "%s", q_kept);
 	if (why)
 		snprintf(why, (size_t)nwhy, "%s", q_err);
-	if (rc == 0 && rp && !ftp_alive(rp->f)) {
-		repo_close(rp);
-		rp = 0;
-		state = 3;
-		failed_at = tos_ms();
-	}
+	if (rc == 0)
+		libplace_lost();
 	q = Q_NONE;
 	return rc;
 }
@@ -861,7 +652,7 @@ int lib_result(char *local, int nlocal, long *id, long *ver, char *kept, int nke
 void lib_stop(void)
 {
 	if (q && !q_done)
-		conn_stop = 1;
+		libplace_stop();
 }
 
 void lib_title(const char *path, char *out, int n)
@@ -878,10 +669,7 @@ void lib_title(const char *path, char *out, int n)
 
 void lib_close(void)
 {
-	if (rp)
-		repo_close(rp);
-	rp = 0;
-	state = 0;
+	libplace_close();
 }
 
 /* ftp.c's platform calls that EPDF.PRG doesn't have: a transfer's buffer
