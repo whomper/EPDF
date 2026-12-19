@@ -13,11 +13,14 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import ipaddress
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -134,6 +137,8 @@ class FakePi(ag.Pi):
             name = c[-1]
             rc = 0 if name in self.active else 3
             text = "active\n" if rc == 0 else "inactive\n"
+        elif c[0] == "ss" and "established" in c:
+            text = getattr(self, "ss_established", "")
         elif c[0] == "ss":
             port = c[-1].split(":")[-1].strip(" )")
             text = "LISTEN 0 5 0.0.0.0:%s\n" % port if port in self.ports | self.busy else ""
@@ -1353,7 +1358,7 @@ class ClaudeTest(Base):
         self.assertEqual(self.execstart("videogate"), "ExecStart=/usr/bin/python3 /opt/aera-gateway/videogate.py "
                                                       "--port 8780 --allow 192.168.1.60 --aeravid /opt/videogate/bin/aeravid")
         unit = self.unit("videogate")
-        for want in ("User=videogate", "StateDirectory=videogate", "Environment=HOME=/var/lib/videogate",
+        for want in ("User=videogate", "StateDirectory=videogate", "IPAccounting=yes", "Environment=HOME=/var/lib/videogate",
                      "Environment=PATH=/opt/videogate/bin:", "MemoryMax=1024M", "ProtectSystem=strict",
                      "NoNewPrivileges=yes"):
             self.assertIn(want, unit)
@@ -1438,6 +1443,30 @@ class ClaudeTest(Base):
         self.assertTrue(self.pi.exists("/home/pi/backups/ST/Docs/MANIFEST"))
         self.assertIn("kept", self.out)
 
+    def test_net(self):
+        """netgate (decided 16 Dec 2026): port 8799 UDP and TCP, the firewall
+        opened for both; its runs in its StateDirectory, kept by an update
+        and a remove"""
+        self.pi.ufw = True
+        self.assertEqual(self.run_ag("install", "nettest", "--allow", "192.168.1.60"), 0, self.err)
+        self.assertEqual(self.execstart("netgate"), "ExecStart=/usr/bin/python3 /opt/aera-gateway/netgate.py "
+                                                    "--port 8799 --allow 192.168.1.60")
+        unit = self.unit("netgate")
+        for want in ("User=netgate", "StateDirectory=netgate", "IPAccounting=yes", "ProtectSystem=strict",
+                     "NoNewPrivileges=yes"):
+            self.assertIn(want, unit)
+        for proto in ("tcp", "udp"):
+            self.assertIn(("ufw", "allow", "from", "192.168.1.60", "to", "any", "port", "8799", "proto", proto),
+                          self.pi.cmds)
+        for f in ("netgate.py", "netbench.py"):
+            self.assertTrue(self.pi.exists("/opt/aera-gateway/" + f), f)
+        self.assertIn("NETTEST", self.out)
+        self.assertEqual(self.run_ag("update"), 0, self.err)
+        self.assertIn("--port 8799 --allow 192.168.1.60", self.execstart("netgate"))
+        self.assertEqual(self.run_ag("remove", "net"), 0, self.err)
+        self.assertIsNone(self.unit("netgate"))
+        self.assertIn("kept", self.out)
+
     def test_backup_store_refused(self):
         """a store without hard links (FAT, exFAT, APFS) is refused before
         anything changes, saying ext4; nor a system folder"""
@@ -1451,6 +1480,21 @@ class ClaudeTest(Base):
         for bad in ("/etc/backups", "/", "/mnt/my disk"):
             self.assertEqual(self.run_ag("install", "backup", "--store", bad), 2, bad)
             self.assertIsNone(self.unit("backupgate"))
+
+    def test_backup_store_behind_a_closed_home(self):
+        """a store in a home folder closed to others (Raspberry Pi OS bookworm's
+        are 700): refused before anything changes, saying how to go on; opened
+        (o+x), taken (a tester's report, 14 Dec 2026)"""
+        os.makedirs(self.pi.path("/home/pi"))
+        os.chmod(self.pi.path("/home/pi"), 0o700)
+        self.assertEqual(self.run_ag("install", "backup", "--store", "/home/pi/AtariBackup"), 1)
+        self.assertIn("backupgate can't reach /home/pi/AtariBackup: /home/pi is closed to other users", self.err)
+        self.assertIn("sudo chmod o+x /home/pi", self.err)
+        self.assertIsNone(self.unit("backupgate"))
+        self.assertFalse(os.path.exists(self.pi.path("/home/pi/AtariBackup")))
+        os.chmod(self.pi.path("/home/pi"), 0o701)
+        self.assertEqual(self.run_ag("install", "backup", "--store", "/home/pi/AtariBackup"), 0, self.err)
+        self.assertIn("ReadWritePaths=/home/pi/AtariBackup", self.unit("backupgate"))
 
     def test_video_32_bit(self):
         """a 32-bit Pi: yt-dlp's armv7l build, and no Deno (there is none for it), said so"""
@@ -1672,7 +1716,7 @@ class ClaudeTest(Base):
         # the dashboard: for the Mac or PC, so the home network, not the Atari's --allow
         self.assertEqual(self.execstart("dashgate"), "ExecStart=/usr/bin/python3 /opt/aera-gateway/dashgate.py "
                                                      "--port 8888")
-        self.assertIn("Installed: mail, dav, ftp, web, %stranslate, radio, update, video, backup, dash, claude" %
+        self.assertIn("Installed: mail, dav, ftp, web, %stranslate, radio, update, video, backup, net, dash, claude" %
                       ("pdf, " if os.path.isdir(os.path.join(ag.Pdf.PDF_SRC, "epdf")) else ""), self.out)
         # again, without --mail or --allow: everything kept as it is
         self.assertEqual(self.run_ag("install", "all", "--from", self.src), 0, self.err)
@@ -1684,7 +1728,7 @@ class ClaudeTest(Base):
         # install all leaves translate out on a Pi too small for its engine, and installs the others
         self.pi.write("/proc/meminfo", "MemTotal:        1948304 kB\n")
         self.assertEqual(self.run_ag("install", "all", "--allow", "192.168.1.60", "--from", self.src), 0, self.err)
-        self.assertIn("Installed: dav, ftp, web, %sradio, update, video, backup, dash, claude" %
+        self.assertIn("Installed: dav, ftp, web, %sradio, update, video, backup, net, dash, claude" %
                       ("pdf, " if os.path.isdir(os.path.join(ag.Pdf.PDF_SRC, "epdf")) else ""), self.out)
         self.assertIn("translate (its engine needs a Pi with 4 GB of memory or more; this one has 1902 MB)", self.out)
         self.assertIsNone(self.unit("translategate"))
@@ -1874,6 +1918,97 @@ class ClaudeTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BusyTest(Base):
+    """aera-gateway busy (decided 14 Dec 2026): the automatic update waits
+    while an Atari uses the Gateway: a connection to a service's port from
+    another computer, or a backup written to in the last minutes"""
+
+    def conns(self, *rows, six=()):
+        """/proc/net/tcp (and tcp6) with these (local port, remote address, state) rows"""
+        def v4(ip):
+            return "%08X" % int.from_bytes(ipaddress.ip_address(ip).packed, sys.byteorder)
+
+        def v6(ip):
+            b = ipaddress.ip_address(ip).packed
+            return "".join("%08X" % int.from_bytes(b[i:i + 4], sys.byteorder) for i in range(0, 16, 4))
+        head = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+        self.pi.write("/proc/net/tcp", head + "".join(
+            "   %d: %s:%04X %s:%04X %s 00000000:00000000 00:00000000 00000000   0  0 1 1\n"
+            % (i, v4("0.0.0.0"), port, v4(ip), 51234, st) for i, (port, ip, st) in enumerate(rows)))
+        self.pi.write("/proc/net/tcp6", head + "".join(
+            "   %d: %s:%04X %s:%04X %s 00000000:00000000 00:00000000 00000000   0  0 1 1\n"
+            % (i, v6("::"), port, v6(ip), 51234, st) for i, (port, ip, st) in enumerate(six)))
+
+    def test_nothing_in_use(self):
+        self.assertEqual(self.run_ag("install", "backup"), 0, self.err)
+        self.conns((8980, "192.168.1.60", "0A"))            # (listening, not a connection)
+        self.assertEqual(self.run_ag("busy"), 1, self.err)
+        self.assertEqual(self.out, "")
+
+    def test_an_atari_connected(self):
+        self.assertEqual(self.run_ag("install", "backup"), 0, self.err)
+        self.assertEqual(self.run_ag("install", "web"), 0, self.err)
+        self.conns((8980, "192.168.1.60", "01"), (8280, "127.0.0.1", "01"))
+        self.assertEqual(self.run_ag("busy"), 0, self.err)
+        self.assertEqual(self.out, "In use: backup (192.168.1.60)\n")
+        # over IPv6, an IPv4 address in it as well
+        self.conns(six=[(8280, "::ffff:192.168.1.61", "01")])
+        self.assertEqual(self.run_ag("busy"), 0, self.err)
+        self.assertEqual(self.out, "In use: web (192.168.1.61)\n")
+
+    def test_the_dashboard_and_loopback_dont_count(self):
+        self.assertEqual(self.run_ag("install", "dash"), 0, self.err)
+        self.assertEqual(self.run_ag("install", "backup"), 0, self.err)
+        self.conns((8888, "192.168.1.60", "01"), (8980, "127.0.0.1", "01"), (2121, "192.168.1.60", "01"))
+        self.assertEqual(self.run_ag("busy"), 1, self.out)
+
+    def test_a_connection_left_behind(self):
+        """an Atari switched off without closing its connection leaves it
+        established on the Pi: nothing either way for half an hour, and it
+        no longer holds the update (16 Dec 2026)"""
+        self.assertEqual(self.run_ag("install", "backup"), 0, self.err)
+        self.assertEqual(self.run_ag("install", "web"), 0, self.err)
+        self.conns((8980, "192.168.1.60", "01"), (8280, "192.168.1.61", "01"))
+        self.pi.ss_established = (
+            "0      0      192.168.1.5:8980      192.168.1.60:51234\n"
+            "\t cubic wscale:7,7 rto:204 rtt:1.2/0.6 bytes_acked:2048 lastsnd:7300000 lastrcv:7300000 lastack:7300000\n"
+            "0      0      [::ffff:192.168.1.5]:8280      [::ffff:192.168.1.61]:51234\n"
+            "\t cubic wscale:7,7 rto:204 rtt:1.2/0.6 lastsnd:7300000 lastrcv:40000 lastack:40000\n")
+        self.assertEqual(self.run_ag("busy"), 0, self.err)
+        self.assertEqual(self.out, "In use: web (192.168.1.61)\n")
+        self.pi.ss_established = self.pi.ss_established.replace("lastrcv:40000", "lastrcv:7300000")
+        self.assertEqual(self.run_ag("busy"), 1, self.out)
+        # without ss, every connection counts, as before
+        self.pi.ss_established = ""
+        self.assertEqual(self.run_ag("busy"), 0, self.err)
+
+    def test_the_pi_to_itself(self):
+        """a connection from the Pi's own address to itself isn't an Atari"""
+        self.assertEqual(self.run_ag("install", "web"), 0, self.err)
+
+        def v4(ip):
+            return "%08X" % int.from_bytes(ipaddress.ip_address(ip).packed, sys.byteorder)
+        self.pi.write("/proc/net/tcp", "  sl  local_address rem_address   st\n"
+                      "   0: %s:%04X %s:%04X 01 0 0 0\n" % (v4("192.168.1.5"), 8280, v4("192.168.1.5"), 51234))
+        self.pi.write("/proc/net/tcp6", "")
+        self.assertEqual(self.run_ag("busy"), 1, self.out)
+
+    def test_a_backup_under_way(self):
+        self.assertEqual(self.run_ag("install", "backup"), 0, self.err)
+        self.conns()
+        d = self.pi.path(ag.Backup.STORE + "/Falcon/Daily/.partial")
+        os.makedirs(d)
+        with open(os.path.join(d, "SAFE"), "w") as f:
+            f.write("x\n")
+        self.assertEqual(self.run_ag("busy"), 0, self.err)
+        self.assertEqual(self.out, "In use: a backup of Falcon under way\n")
+        # one left from long ago (a backup stopped and never taken up again) doesn't hold the update
+        old = time.time() - 3600
+        for n in (d, os.path.join(d, "SAFE")):
+            os.utime(n, (old, old))
+        self.assertEqual(self.run_ag("busy"), 1, self.out)
 
 
 class AutoUpdateTest(Base):
