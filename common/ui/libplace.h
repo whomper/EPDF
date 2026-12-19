@@ -51,7 +51,9 @@ typedef struct {
 	void (*log)(const char *what, const char *a, const char *b);	/* the rigs' lines; 0: none */
 } LIBPLACE;
 
-#define LIBPLACE_APP 16		/* the first request kind that is the app's */
+#define LIBPLACE_APP 16		/* the first request kind that is the app's (16..255) */
+#define LIBPLACE_READ 0x100	/* or'd into a kind: a read, made once more on a session opened again when the line
+				   dropped under it (the hook is given the kind with it) */
 
 /* the setup (copied: the strings and the struct must stay); again with another host closes the session */
 void libplace_setup(const LIBPLACE *lp);
@@ -78,5 +80,16 @@ int libplace_ready(void);
 
 /* the session closed (the app's exit) */
 void libplace_close(void);
+
+/* for an app that runs its own requests (EPDF's window): the last failure's words; Esc's stop for the one
+   under way; the session's state (0 not asked, 1 connecting, 2 there, 3 failed, no side effects); the kind
+   under way (0 none); the session's variant stale, to be set again before the next ask (state 2 -> 0); the
+   session closed after a failed request when its line is dead (state 3, or 0 after a stop) */
+const char *libplace_err(void);
+void libplace_stop(void);
+int libplace_state(void);
+int libplace_kind(void);
+void libplace_stale(void);
+void libplace_lost(void);
 
 #endif
