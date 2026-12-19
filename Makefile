@@ -399,7 +399,7 @@ EC_PG_PAD_BSS ?= 0
 # EConvert's own after pic.o and before inflate_fast.o (it has no dspjpeg.o
 # there: CONVTEST's PIC_PAD and DJ_PAD don't fit it)
 build/m68030/ecpicpad.o: FT_PAD = -DFT_PAD_NAME=ec_pic_pad -DFT_PAD_TEXT=$(EC_PIC_PAD) -DFT_PAD_RO=$(EC_PIC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=0
-EC_PIC_PAD ?= 162
+EC_PIC_PAD ?= 154
 EC_PIC_PAD_RO ?= 40
 build/m68030/ecifpad.o: FT_PAD = -DFT_PAD_NAME=ec_if_pad -DFT_PAD_TEXT=$(EC_IF_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_IF_PAD ?= 0
@@ -1032,14 +1032,14 @@ build/m68000/eppad_x.o: FT_PAD = -DFT_PAD_NAME=ep_pad_x -DFT_PAD_TEXT=$(EP_PAD_X
 EP_PAD_A ?= 108
 EP_PAD_A_RO ?= 91
 EP_PAD_A_STR ?= 38
-EP_PAD_A_DATA ?= 104
+EP_PAD_A_DATA ?= 96
 EP_PAD_B ?= 92
 EP_PAD_C ?= 68
 EP_PAD_D ?= 136
 EP_PAD_E ?= 26
 EP_PAD_E_DATA ?= 232
 EP_PAD_F ?= 204
-EP_PAD_G ?= 170
+EP_PAD_G ?= 42
 EP_PAD_H ?= 34
 EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
@@ -1072,7 +1072,7 @@ EP_PAD_Z ?= 184
 EP_PAD_Z_RO ?= 160
 EP_PAD_U_RO ?= 226
 EP_PAD_U_DATA ?= 186
-EP_PAD_B_BSS ?= 108
+EP_PAD_B_BSS ?= 88
 EP_PAD_J_BSS ?= 64
 EP_PAD_C_BSS ?= 184
 EP_PAD_M_BSS ?= 166
