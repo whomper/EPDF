@@ -425,7 +425,10 @@ Atari, an ST too, it can have the Gateway convert them instead.
   press Return), then **Choose**; every PDF and JPEG in it and in all its subfolders is added (the
   list shows a subfolder's PDF with its place, such as `2021\B.PDF`); **Remove** (Delete) takes out the
   one you clicked; **Clear** (File > Clear the list) empties the list. A JPEG becomes a PDF of its
-  own, the photo's shape, turned the right way up. You can also drop PDFs on its window or on
+  own, the photo's shape, turned the right way up. It is the photo alone, no whole-page copies, kept at
+  up to twice the screen's width so a zoom stays sharp, in the way **Photos** says (with JPEG the file
+  stays about the photo's size; with 256 colours it is larger); a page preview is added when
+  **Page previews** is on. You can also drop PDFs on its window or on
   `ECONVERT.PRG`. The band at the top says how many PDFs there are, where they go and where they
   are converted.
 - **Write to...** chooses, in the same folder dialog, the folder the converted PDFs go to, with their own names: a folder of
