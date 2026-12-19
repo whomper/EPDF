@@ -861,7 +861,7 @@ build/m68000/version.o: build/m68000/version.c
 # at its deepest), not the measuring programs' 48 KB
 build/m68000/crt0_epdf.o: common/atari/crt0.S | build/m68000
 	$(XCC) -m68000 -DSTACK_SIZE=16384 -c -o $@ $<
-build/m68000/coro.o: src/gem/coro.S | build/m68000
+build/m68000/coro.o: common/atari/coro.S | build/m68000
 	$(XCC) -m68000 -c -o $@ $<
 build/m68000/crash_s.o: common/atari/crash.S | build/m68000
 	$(XCC) $(XCPU) -c -o $@ $<
@@ -887,7 +887,7 @@ EP_EDIT_OBJ = $(addprefix build/m68000/,src/gem/edjob.o src/pdfcopy.o src/pdfsav
 # into TT RAM where there is some (epovl.c's pf_ovl_alloc). pigate.o's option builder (pg_query) is in it
 # too, as in epdfnet.ovl: the variant is the Gateway's options
 EP_LIB_OBJ = $(addprefix build/m68000/,src/gem/libcli.o src/libname.o common/src/repo.o common/src/ftp.o common/src/ctime.o src/pigate.o \
-             common/ui/busy.o src/gem/libview.o common/ui/listview.o)
+             common/ui/busy.o common/ui/libplace.o src/gem/libview.o common/ui/listview.o)
 # epdfpic.ovl (10 Dec 2026): the JPX and JBIG2 decoders, 40 KB a 1 MB ST had resident for pictures few PDFs
 # carry; pdfimg.c calls them through epovl.c, which loads it quietly on the picture stack
 EP_PIC_OBJ = $(addprefix build/m68000/,src/jpx.o src/jbig2.o src/jb2t0.o src/mq.o)

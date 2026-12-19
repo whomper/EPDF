@@ -1117,6 +1117,19 @@ at first. This section is kept up to date: the build, the tests, what a release 
   all had paid a BEG/END_UPDATE more, TOS 1.04's Home 3.5 ms). Released through the owner's short
   set (decided 14-15 Dec 2026: make, make test, overlap once, gui.py on the reference configuration
   and ST:mono, the rows triggered, interleaved pairs; flagged rows by gemprof's whole list).
+  2.65 (19 Dec 2026; v2.65 on 7042d4eb1d, the hub's go after its family check on Falcon:256 NVDI with
+  five accessories): the Library window's folders (no arrow on a folder with none inside: each folder in
+  view counted by a quiet listing, FNODE peeked/tried/stale; "Loading ..." in the status line while a
+  folder or its sub-folders come; a scroll bar when the folders don't fit, panebar's pb_*; libtree.py
+  checks each) and EConvert's JPEG (a photo alone is its own page, no whole-page copies, stored at twice
+  the screen's width for the zoom, JPEG or 256 colours as Photos says; tests/jpg2pdf.py's size guard).
+  The first release run hung in Tools (as 2.39's): cancelled before anything was published, run again.
+  gateway/ synced to AERA-Gateway 5533991aec (c54d9a59's Word text read by the Library; word-test, pi-test,
+  library-test, gateway.py pass). Pads against v2.64 (EC_CV_PAD, CT_CV_PAD only).
+  After 2.65 (for the next release): common's libplace (AERA-Atari 4672b17, this session's patch; its
+  second patch: LIBPLACE_READ, libplace_err/stop/state/kind/stale/lost): the Library as a place in any
+  app's file dialogs, from this libcli.c; EPDF.PRG links common's atari/coro.S (its coro_switch the same)
+  and libcli.c keeps only EPDF's own (the variant, fetch, edit, copy, the window as libplace job kinds).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
