@@ -1,0 +1,108 @@
+From d6632706eca4d46708a171e8a4c090a0b367a37b Mon Sep 17 00:00:00 2001
+From: AERA | Erez Yaary <yaary@me.com>
+Date: Sat, 19 Dec 2026 11:02:23 +0000
+Subject: [PATCH] libplace: the app's own requests retried (LIBPLACE_READ), the
+ session's state, error, stop and loss for them
+
+EPDF's Library window, fetch, edit and copy run their own request kinds
+on libplace's session (libcli.c switching to it): a read made again after
+a dropped line, the words of the failure, Esc's stop, the variant set again
+after the app's settings change, the session closed when its line is dead.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SZeNoDLt48EM4msuao4J1n
+---
+ common/ui/libplace.c | 41 ++++++++++++++++++++++++++++++++++++++++-
+ common/ui/libplace.h | 15 ++++++++++++++-
+ 2 files changed, 54 insertions(+), 2 deletions(-)
+
+diff --git a/common/ui/libplace.c b/common/ui/libplace.c
+index 5523a19..e954cfd 100644
+--- a/common/ui/libplace.c
++++ b/common/ui/libplace.c
+@@ -167,7 +167,8 @@ static void job(void *unused)
+ 		}
+ 		/* a read on a line that dropped under it: the session opened again and the read made once more,
+ 		   before anyone is told */
+-		if (q_rc != 1 && !again && !conn_stop && (q == K_LIST || q == K_FIND) && rp && !ftp_alive(rp->f)) {
++		if (q_rc != 1 && !again && !conn_stop && (q == K_LIST || q == K_FIND || (q >= LIBPLACE_APP && (q & LIBPLACE_READ))) && rp &&
++		    !ftp_alive(rp->f)) {
+ 			again = 1;
+ 			note("library", "again", "dropped");
+ 			if (connect_now() == 1) {
+@@ -412,3 +413,41 @@ void libplace_close(void)
+ 	rp = 0;
+ 	state = 0;
+ }
++
++const char *libplace_err(void)
++{
++	return q_err;
++}
++
++void libplace_stop(void)
++{
++	if (q && !q_done)
++		conn_stop = 1;
++}
++
++int libplace_state(void)
++{
++	return state;
++}
++
++int libplace_kind(void)
++{
++	return q && !q_done ? q : 0;
++}
++
++void libplace_stale(void)
++{
++	if (state == 2)
++		state = 0;
++}
++
++void libplace_lost(void)
++{
++	if (rp && !ftp_alive(rp->f)) {
++		repo_close(rp);
++		rp = 0;
++		state = conn_stop ? 0 : 3;
++		failed_at = tos_ms();
++	}
++	conn_stop = 0;
++}
+diff --git a/common/ui/libplace.h b/common/ui/libplace.h
+index b163ade..157bc05 100644
+--- a/common/ui/libplace.h
++++ b/common/ui/libplace.h
+@@ -51,7 +51,9 @@ typedef struct {
+ 	void (*log)(const char *what, const char *a, const char *b);	/* the rigs' lines; 0: none */
+ } LIBPLACE;
+ 
+-#define LIBPLACE_APP 16		/* the first request kind that is the app's */
++#define LIBPLACE_APP 16		/* the first request kind that is the app's (16..255) */
++#define LIBPLACE_READ 0x100	/* or'd into a kind: a read, made once more on a session opened again when the line
++				   dropped under it (the hook is given the kind with it) */
+ 
+ /* the setup (copied: the strings and the struct must stay); again with another host closes the session */
+ void libplace_setup(const LIBPLACE *lp);
+@@ -79,4 +81,15 @@ int libplace_ready(void);
+ /* the session closed (the app's exit) */
+ void libplace_close(void);
+ 
++/* for an app that runs its own requests (EPDF's window): the last failure's words; Esc's stop for the one
++   under way; the session's state (0 not asked, 1 connecting, 2 there, 3 failed, no side effects); the kind
++   under way (0 none); the session's variant stale, to be set again before the next ask (state 2 -> 0); the
++   session closed after a failed request when its line is dead (state 3, or 0 after a stop) */
++const char *libplace_err(void);
++void libplace_stop(void);
++int libplace_state(void);
++int libplace_kind(void);
++void libplace_stale(void);
++void libplace_lost(void);
++
+ #endif
+-- 
+2.43.0
+
