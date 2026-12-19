@@ -1120,6 +1120,8 @@ static void draw_find(const GRECT *clip)
 	hline(r.x, r.x + r.w - 1, r.y + r.h - 1);
 }
 
+static int scrolling;		/* 1: the folders' rows redrawn for a scroll: each row its own ground, no flash of the column */
+
 static void draw_folds(const GRECT *clip)
 {
 	GRECT r, a, row;
@@ -1149,11 +1151,22 @@ static void draw_folds(const GRECT *clip)
 		row.y = y;
 		row.w = rw;
 		row.h = ch;
-		if (i == fcur)
-			fill(&row, 1);
+		if (i == fcur || scrolling)
+			fill(&row, i == fcur ? 1 : 0);
 		text_at(r.x + cw / 2, y, s, (long)strlen(s), tw, i == fcur ? TX_INVERSE : 0);
 		if (i == fcur && focus_folds)
 			frame(&row, 1);
+	}
+	if (scrolling) {	/* below the last row: the ground, once */
+		short yb = r.y + 2 + (short)((i < n ? i : n) - ftop) * ch;
+
+		if (yb < r.y + r.h) {
+			row.x = r.x;
+			row.y = yb;
+			row.w = rw;
+			row.h = r.y + r.h - yb;
+			fill(&row, 0);
+		}
 	}
 	if (bar)
 		pb_draw(&fbar, clip);
@@ -1188,7 +1201,7 @@ static void paint(const GRECT *clip)
 			fill(&p, 0);
 		part_folds(&p);
 		p.w += 1;
-		if (isect(&p, &a))
+		if (!scrolling && isect(&p, &a))
 			fill(&p, 0);
 		part_status(&p);
 		if (isect(&p, &a))
@@ -2057,7 +2070,16 @@ static int fbar_scroll(long n)
 	if (ftop == was)
 		return 0;
 	fbar.top = ftop;
-	folds_redraw();
+	{	/* the slider's old and new places, then the rows each over its own ground (no flash) */
+		GRECT g = pb_moved(&fbar, was), rows;
+
+		redraw(&g);
+		part_folds(&rows);
+		rows.w -= pb_width();
+		scrolling = 1;
+		redraw(&rows);
+		scrolling = 0;
+	}
 	{
 		char t[16];
 
