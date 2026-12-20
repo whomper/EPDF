@@ -1197,6 +1197,11 @@ hebfont-test: binary/EPDF.PRG binary/LAUNCH.PRG
 track-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/track.py build/track
 .PHONY: track-test
+# Settings > Translate into and Languages... (Cancel and OK), then quit, under FreeMiNT + XaAES in ARAnyM
+# (the hub's check after EMail 2.48's kill; common/tests/aranym/run.py --inet, translategate's stand-in)
+zone-test: binary/EPDF.PRG
+	python3 tests/aranym/zone_test.py build/zone
+.PHONY: zone-test
 # Page > Go to page... (its range alert, Undo) on ST:mono and Falcon:16
 goto-test: binary/EPDF.PRG binary/LAUNCH.PRG
 	python3 tests/hatari/gotopage.py build/goto
