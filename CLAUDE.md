@@ -1130,6 +1130,15 @@ at first. This section is kept up to date: the build, the tests, what a release 
   second patch: LIBPLACE_READ, libplace_err/stop/state/kind/stale/lost): the Library as a place in any
   app's file dialogs, from this libcli.c; EPDF.PRG links common's atari/coro.S (its coro_switch the same)
   and libcli.c keeps only EPDF's own (the variant, fetch, edit, copy, the window as libplace job kinds).
+  2.66 (20 Dec 2026; v2.66 on fd29d1652, the hub's go on a7b62bd894): libcli.c on common's libplace (the
+  file dialogs' Library place is the family's shared code; looks and works as before) and the Library
+  window's folders scroll (libview.c's fbar_scroll redraws the slider's old and new places, then each row
+  on its own ground, no full redraw, no flicker). The EMail 2.48 crash check (a dialog built over an open
+  dialog's tree under XaAES) found no such dialog in EPDF; tests/aranym/zone_test.py (`make zone-test`:
+  Settings, Translate into, Languages... on ARAnyM FreeMiNT + XaAES at 800x600x32, the log's "quit -- out
+  of the AES") passes. Next (22 Dec 2026): common d6df3b9f (Esc or Undo stops a steady download: conn.c's
+  fill() looks at conn_stop on every read), pads against v2.66, the Library's 90-day trash expiry at the
+  Gateway (gateway/ synced; an expired item's RESTORE fails with the Gateway's own error).
   Next, after 2.36 (decided 17 Nov 2026): the converter prepares pictures and whole pages in the screen's own colours, so EPDF
   only unpacks and copies (the rigs' logs: on Falcon-4:256 a photo 1.2 s decoding, 6.7 s fitting to
   the screen's colours). EConvert's Settings > General "Optimise for: Smaller files / Faster display",
