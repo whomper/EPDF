@@ -7,10 +7,10 @@ display the default) and Page previews (decided 15 Nov 2026), on each machine:
     econv_settings.py WORK [MACHINE...]        (default Falcon:16, ST:mono)
 
 - Options > Settings... (^,) opens on General, Page previews not ticked;
-- ticked and OK: econvert.inf says PREVIEWS=1 and OPTIMISE=display;
+- ticked and OK: econvert.inf says PREVIEWS=1 and OPTIMIZE=display;
 - opened again it shows ticked; unticked and Esc: the INF as it was;
 - opened a third time, Optimise for's pop-up set to Smaller files and OK:
-  OPTIMISE=size (the shot "popup" shows it open).
+  OPTIMIZE=size (the shot "popup" shows it open).
 The tick's place is the dialog's (its "dialog settings X Y" line) and the
 8x16 cell's.
 """
@@ -89,8 +89,8 @@ def run(work, machine):
         time.sleep(3)
         if b"PREVIEWS=1" not in inf(r):
             bad.append("OK: the INF doesn't say PREVIEWS=1: %r" % inf(r))
-        if b"OPTIMISE=display" not in inf(r):
-            bad.append("OK: the INF doesn't say OPTIMISE=display (the default): %r" % inf(r))
+        if b"OPTIMIZE=display" not in inf(r):
+            bad.append("OK: the INF doesn't say OPTIMIZE=display (the default): %r" % inf(r))
         was = inf(r)
         r.key("ctrl+comma")
         at = dialog_at(r, 2)
@@ -146,8 +146,8 @@ def run(work, machine):
         r.shot("smaller")
         r.key("Return")
         time.sleep(3)
-        if b"OPTIMISE=size" not in inf(r):
-            bad.append("Smaller files and OK: the INF doesn't say OPTIMISE=size: %r" % inf(r))
+        if b"OPTIMIZE=size" not in inf(r):
+            bad.append("Smaller files and OK: the INF doesn't say OPTIMIZE=size: %r" % inf(r))
     finally:
         r.stop()
     return r.describe(), bad

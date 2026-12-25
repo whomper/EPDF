@@ -23,7 +23,7 @@ are not measured at all.
   pinned, never committed): two novels, three manuals, two RFCs, two datasheets, a NASA magazine and two
   photo documents, three maps, a scanned patent, three scans (JPEG/CCITT), two real Hebrew texts, a
   generated Hebrew text and generated charts, and four encrypted copies (RC4-40, RC4-128, AES-128,
-  AES-256). Licence of each is in the manifest; the Atari/Motorola/Yamaha items are community scans on
+  AES-256). License of each is in the manifest; the Atari/Motorola/Yamaha items are community scans on
   archive.org, read here only.
 - **Pages**: 8 spread over each document (`sample:8`, page 1 always included). 163 pages: 163 read on
   every machine (but see ST-1 below).
@@ -99,7 +99,7 @@ pages" is the median (maximum) of the other sampled pages. "Heap" is common's `h
 
 - **A 68030 build of the text reader gains 4–9 %** on Falcon-4 (up to 17 % on CCITT pages): the work is
   byte loops in ST RAM, not multiplies. One 68000 build serves every machine for the text view.
-- **Falcon at 32 MHz with TT RAM** (the DFB1's neighbour): 2.1–2.6 x faster than Falcon-4 on text
+- **Falcon at 32 MHz with TT RAM** (the DFB1's neighbor): 2.1–2.6 x faster than Falcon-4 on text
   pages (novel 0.41 s, RFC 0.48 s, manual 0.30 s). Pages with megabytes of Flate (maps, the photo
   page) were *slower* (0.4–0.7 x) in the TT RAM run; not explained (Hatari's TT RAM timing?), to be
   checked on the owner's machine.
@@ -115,7 +115,7 @@ times them (`tests/hatari/imgbench.py`).
 
 | picture | Falcon-4 (68000 code) | Falcon-4 (68030 code) | ST |
 |---|---|---|---|
-| CCITT G4, 5.5 Mpx, text scan (10–13 KB) | decode 2.6 s, + shrink to grey 5.7 s | 2.4 s / 5.3 s | 8.9 s / 26.7 s |
+| CCITT G4, 5.5 Mpx, text scan (10–13 KB) | decode 2.6 s, + shrink to gray 5.7 s | 2.4 s / 5.3 s | 8.9 s / 26.7 s |
 | CCITT G4, 8.3 Mpx datasheet (22 KB) | 5.1 s / 9.6 s | 4.7 s / 9.0 s | 17.9 s / 44 s |
 | CCITT G4, 7.9 Mpx patent (100 KB) | 19.9 s / 24.2 s | 18.2 s / 22.4 s | 70.9 s / 95.9 s |
 | CCITT G4, 8.4 Mpx halftone page (200 KB) | 31.6 s / 36.1 s | 29.4 s / 33.8 s | 115.7 s / 142 s |
@@ -132,7 +132,7 @@ two documents) and JBIG2 (none in the corpus) are not implemented. Table build f
 ## Results: FreeType, a page's text drawn with its own fonts
 
 FreeType 2.13.3 (`third_party/freetype`, GPLv2 option), Falcon-4, glyph cache kept between the pages of a
-document, 72 dpi, 8-bit grey, `tests/hatari/fttest.py`. A glyph is made on first use (load, render, keep),
+document, 72 dpi, 8-bit gray, `tests/hatari/fttest.py`. A glyph is made on first use (load, render, keep),
 drawn from the cache afterwards with a plain C blit.
 
 | document (fonts) | page 1 cold | later pages | warm (all glyphs cached) | made glyph |
@@ -204,7 +204,7 @@ DFB1 brings the text pages near one second. Needs: a path/clip filler with the V
 ## Recommendation
 
 1. **Build stage 1 now**, on every machine, as the one 68000 PRG.
-2. **Stage 2 only for Falcon/TT**, with the progress-and-stop behaviour above; **the owner to decide** whether
+2. **Stage 2 only for Falcon/TT**, with the progress-and-stop behavior above; **the owner to decide** whether
    a stock Falcon's 2–6 s a text page and 20–60 s scans/maps are acceptable, or whether full pages are for
    accelerated machines only (the text view stays for the rest).
 3. **Ask the hub** about: a faster inflate in `common/` (with a 68000 assembler core), SHA-512 on the 68000

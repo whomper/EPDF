@@ -129,6 +129,46 @@ fail:
 	return -1;
 }
 
+static void drop_line(INF *f, long i)
+{
+	free(f->line[i]);
+	memmove(f->line + i, f->line + i + 1, (size_t)(f->n - i - 1) * sizeof *f->line);
+	f->n--;
+}
+
+void inf_del(INF *f, const char *name)
+{
+	long i = find(f, name);
+
+	if (i < 0)
+		return;
+	drop_line(f, i);
+	if (i > 0 && f->line[i - 1][0] == ';')
+		drop_line(f, --i);		/* (its note) */
+	if (i < f->n && f->line[i][0] == '\0' && (i == 0 || f->line[i - 1][0] == '\0'))
+		drop_line(f, i);		/* (one empty line of its paragraph) */
+}
+
+int inf_rename(INF *f, const char *old, const char *new)
+{
+	long i = find(f, old), kn = (long)strlen(new);
+	char *p;
+
+	if (i < 0)
+		return 0;
+	if (find(f, new) >= 0) {		/* (the new one wins) */
+		inf_del(f, old);
+		return 1;
+	}
+	if (!(p = malloc((size_t)kn + strlen(f->line[i] + strlen(old)) + 1)))
+		return 0;
+	memcpy(p, new, (size_t)kn);
+	strcpy(p + kn, f->line[i] + strlen(old));
+	free(f->line[i]);
+	f->line[i] = p;
+	return 1;
+}
+
 char *inf_text(const INF *f, long *len)
 {
 	long i, n = 0;

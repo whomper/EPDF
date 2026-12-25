@@ -286,12 +286,12 @@ void win_layout(void)
 static int fill_set;
 
 /* a page's head: a line across, "Page n" on it; a converted PDF's
-   (EConvert's) with the badge "Optimised" at its right end, green on a
+   (EConvert's) with the badge "Optimized" at its right end, green on a
    screen with colours, black in mono (decided 31 Oct 2026); a dark green
    shaded from the top down, the text white with a shadow (decided 4 Nov) */
 static void draw_head(short x, short y, short w, long page)
 {
-	static const char badge[] = "Optimised";
+	static const char badge[] = "Optimized";
 	char s[64];
 	short n, my = (short)(y + ch / 2), tx, end = (short)(x + w - MARGIN - 1), bx = 0, bw = 0, bh = 0, sw = 0, sh = 0, small = 0;
 

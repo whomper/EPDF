@@ -23,6 +23,11 @@ const char *inf_get(const INF *f, const char *name);
    (";" and the note; NULL for none) and followed by an empty line.
    0, or -1 out of memory */
 int inf_set(INF *f, const char *name, const char *value, const char *note);
+/* NAME's line, its note and its empty line removed; nothing if it isn't there */
+void inf_del(INF *f, const char *name);
+/* the line NAME= is now NEW= (its note and value kept); where NEW= is there already, that one wins and
+   the old line is removed. 1 if the file changed */
+int inf_rename(INF *f, const char *old, const char *new);
 /* the file's text, CR/LF (malloc'ed), its length in *len */
 char *inf_text(const INF *f, long *len);
 

@@ -82,7 +82,7 @@ def run(work):
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         shutil.copy(DOC, os.path.join(r.hd, "DOCS", "ORBIT.PDF"))
         # the window over the whole desktop, under the menu bar
-        r.write("EPDF/epdf.inf", "GATEWAY=1\nGATE=127.0.0.1\nGATEPORT=%d\nPAGESTRIP=1\nGWPAGES=colour\n"
+        r.write("EPDF/epdf.inf", "GATEWAY=1\nGATE=127.0.0.1\nGATEPORT=%d\nPAGESTRIP=1\nGWPAGES=color\n"
                 "WINDOW=0,19,640,461\n" % port)
         r.write("LAUNCH.TXT", "C:\\EPDF\\EPDF.PRG\nC:\\DOCS\\ORBIT.PDF\n")
         natfeats.on(r.hd)

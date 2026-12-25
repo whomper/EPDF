@@ -124,7 +124,11 @@ These come from AERA-Atari's repo template and are the same in every app's CLAUD
     test name or note quotes them. A fault he reports becomes a case made from scratch that shows the
     same thing. His epdf.log is read on the build machine, never committed.
 - **README:** keep the section order from the template (Highlights, Getting started, How it reaches the
-  servers, Building, Source, Tests, Licence, family footer). Use British English.
+  servers, Building, Source, Tests, License, family footer). Use US English in every text (decided 25 Dec 2026;
+  guidelines 1.8): the words people read, the docs, the INF's keys and notes; names of people, products and
+  files stay; identifiers and code comments change when next touched; the converted PDF's own entries
+  (/AERA names, /Colour, /PageColour) are a file format and stay; the Gateway's wire words keep their old
+  spelling until its release takes both (the hub's list of 25 Dec).
 
 ## Talking with the owner
 

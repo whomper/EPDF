@@ -12,7 +12,7 @@ joined and wrapped to the window, or each line as it is on the page.
 | `EPDFEDIT.OVL`, `EPDFNET.OVL`, `EPDFLIB.OVL`, `EPDFPIC.OVL`, `EPDFUI.OVL` | parts of EPDF loaded from beside `EPDF.PRG` only when you use them: printing and page editing; the Gateway and translation; the Library; JPEG 2000 and JBIG2 pictures; Settings... and Keys... |
 | `RENDER.OVL`, `FONTS/` | the pages drawn whole on a Falcon or a TT (View > Pages), and the standard fonts they are drawn with |
 | `EPDF.HYP`, `EPDF.REF` | this guide, for EHypView or ST-Guide |
-| `NOTICES.TXT` | the licences of the parts EPDF is made with |
+| `NOTICES.TXT` | the licenses of the parts EPDF is made with |
 | `icons/` | the desktop icons: `EPDF.RSC` for the program, `EPDFDOC.RSC` for PDF files, `ECONVERT.RSC` for EConvert (`EPDFNV.RSC`, `EPDFDNV.RSC` and `ECONVNV.RSC` under NVDI with its own palette), and the same as `.ICN` files |
 | `econvert/` | EConvert, which prepares PDFs for EPDF on a Falcon or a TT: `ECONVERT.PRG` and the fonts it draws with (`fonts/`); see [EConvert](#econvert) |
 
@@ -38,7 +38,7 @@ joined and wrapped to the window, or each line as it is on the page.
   Settings." with **Settings** to give it.
 - **Protected PDFs:** a PDF that needs a password asks for it ("This file needs a password.";
   "Wrong password: try again." after a wrong one); Esc stops the opening. EPDF keeps the password
-  until it quits, never on the disk. Where the PDF's author forbids it, Copy and Print are greyed,
+  until it quits, never on the disk. Where the PDF's author forbids it, Copy and Print are grayed,
   and a protected PDF's pages can't be changed.
 
 **Needs:** any ST, STE, TT or Falcon with 1 MB or more; TOS 1.04 or newer, EmuTOS, MagiC or MiNT;
@@ -68,8 +68,8 @@ page at a time while you read, starting with the page you are on; a page it hasn
 gives way to you at once.
 
 - **File:** Open... (^O), Insert PDF..., Save (^S), Save as... (⇧^S): see
-  [Changing the pages](#changing-the-pages). Save Optimised... (a converted PDF written where you
-  choose, as it is: nothing is converted again; greyed for a PDF that isn't converted), Print...
+  [Changing the pages](#changing-the-pages). Save Optimized... (a converted PDF written where you
+  choose, as it is: nothing is converted again; grayed for a PDF that isn't converted), Print...
   (^P: see [Printing](#printing)), Quit (^Q).
 - **Edit:** Copy (^C) puts the text you selected on the clipboard (a big selection is copied a
   page at a time, with its progress in the status bar; Esc stops it); Select all (^A); Find... (^F)
@@ -79,7 +79,7 @@ gives way to you at once.
 - **View:** **The page's lines**: ticked, each line is as it is on the page; not ticked (as EPDF
   starts), the lines of a paragraph are joined and wrapped to the window, so the text reads at any
   window width. **Pages**: each page whole, as it is printed: on a Falcon or a TT any PDF (see
-  below), on an ST a converted PDF's; greyed where there are none. **Page strip**: ticked, a column
+  below), on an ST a converted PDF's; grayed where there are none. **Page strip**: ticked, a column
   of the pages at the window's left, one under another with its number; a page shows its own
   preview where the PDF has one (a PDF converted with EConvert's **Page previews**, or opened on the
   Gateway while the strip is shown), on a Falcon or a TT with View > Pages
@@ -90,7 +90,7 @@ gives way to you at once.
   memory to zoom" in the status bar where neither fits), ticked while
   it does; chosen again, or ^-, the keypad's -, ^0 or Esc, gives the pages back. A click on a page
   zooms it too, and a click back. On a Falcon or a TT the
-  bigger page is drawn by the Atari, in colour; a converted PDF's from its original where EPDF
+  bigger page is drawn by the Atari, in color; a converted PDF's from its original where EPDF
   finds it (where EConvert on the Atari read it, or with its name in the folder above the
   converted one; the Gateway's own copies always). On an ST, it's EConvert's double page in black and white (200 %).
   A zoomed page is moved with the window's sliders and arrows (the one at its foot sideways), by
@@ -100,11 +100,11 @@ gives way to you at once.
   ⇧^Clr/Home), Go to page... (a page by its number; a number outside the document's pages is
   refused, naming them, "This document has pages 1 to 12."), Delete page (Del: see
   [Changing the pages](#changing-the-pages)).
-- **Library** (greyed until the Gateway's address is set): Open the Library, Store document...
+- **Library** (grayed until the Gateway's address is set): Open the Library, Store document...
   (^T) and Find in the Library (the Library's window with the cursor in its Find field): see
   [The Library](#the-library).
 - **Options:** Settings... (^,): three pages, **General** (the language View > Translate translates
-  into, and Languages...: see [Translating](#translating)), **Optimisation** (how a PDF opened on
+  into, and Languages...: see [Translating](#translating)), **Optimization** (how a PDF opened on
   the Gateway is converted) and **Gateway** (the Gateway's address and port: see
   [The Gateway](#the-gateway)). Font...: the system font in its two sizes, or
   a fixed-width GDOS font, kept in `EPDF.INF`. Open on the Gateway (ticked: see
@@ -114,7 +114,7 @@ gives way to you at once.
   windows open: choose one to bring it to the front.
 
 **Pictures** stand where they are on the page, as wide as the window lets them (a point of the
-page a pixel at most), in the screen's colours. A frame stands in the picture's place until it is
+page a pixel at most), in the screen's colors. A frame stands in the picture's place until it is
 decoded, which a big JPEG takes a while on an ST; the text goes on being read meanwhile. A
 picture over most of a page that has text (a background, or the scan behind a text layer) is left
 out: the text is what you read. JBIG2 and JPEG 2000 pictures (scanned books have them) show too,
@@ -132,16 +132,16 @@ opens a menu of what you can do there.
 
 Two columns side by side are read one after the other, the left one first.
 
-**Highlights** made in another program show in the text: on a colour screen the words on the
-nearest light colour to the highlight's, on a black-and-white screen with a line under them. A
+**Highlights** made in another program show in the text: on a color screen the words on the
+nearest light color to the highlight's, on a black-and-white screen with a line under them. A
 converted PDF keeps them, and its pages (View > Pages) show them as the page does, with the notes'
 marks. A translation shows none.
 
 **Converted PDFs** are PDFs EConvert prepared for the Atari (EConvert comes with EPDF; it runs on
 a Falcon or a TT, and the files it makes read on every Atari). EPDF reads them at once, with no
-fonts to read and no JPEG to decode on a 68000, and each page's line says **Optimised** at its
+fonts to read and no JPEG to decode on a 68000, and each page's line says **Optimized** at its
 right. Their charts and maps are pictures, with their labels in them. When EConvert was asked
-for the pages whole, **View > Pages** shows each page as a picture, in 16 colours on a screen with
+for the pages whole, **View > Pages** shows each page as a picture, in 16 colors on a screen with
 them, else in black and white; choose it again for the text.
 
 **Pages as printed** (a Falcon or a TT): View > Pages shows any PDF's pages whole, with their
@@ -194,19 +194,19 @@ what you changed; **Cancel** (or Esc, or Undo) puts every value back.
 - **Languages...:** every language the Gateway offers, with its size; it installs or removes them
   (the Gateway does it in the background; the status bar follows it).
 - **Use the system file selector** (off at first): ticked, **File > Open...**, **Save as...**,
-  **Save Optimised...** and **Library > Store document...** ask with the system's file selector
+  **Save Optimized...** and **Library > Store document...** ask with the system's file selector
   instead of EPDF's own file dialog.
 
-### Optimisation
+### Optimization
 
 How the Gateway converts a PDF you open with **Options > Open on the Gateway**, or one the Library
 makes for this Atari, with EConvert's choices:
 
-- **Whole pages:** Automatic (at first: in the screen's own colours, mono, 16, 256 or true colour),
-  None, Mono, Colour or mono (each page once: in colour where it has colour, else in black and
-  white), or Mono and colour (a page with colour both ways, for an ST too).
-- **Photos:** 256 colours (fast on every Atari) or JPEG (smaller files, slow to show on an ST).
-- **Optimise for:** Faster display (at first: the pictures made for this screen) or Smaller files.
+- **Whole pages:** Automatic (at first: in the screen's own colors, mono, 16, 256 or true color),
+  None, Mono, Color or mono (each page once: in color where it has color, else in black and
+  white), or Mono and color (a page with color both ways, for an ST too).
+- **Photos:** 256 colors (fast on every Atari) or JPEG (smaller files, slow to show on an ST).
+- **Optimize for:** Faster display (at first: the pictures made for this screen) or Smaller files.
 - **Page previews:** With the page strip (at first: while View > Page strip is shown), Always or
   Never.
 - **Keep the original pages** (off at first): the converted PDF also carries each page as it was,
@@ -222,10 +222,10 @@ makes for this Atari, with EConvert's choices:
 
 EConvert's **Options > Settings...** (^,) has two pages:
 
-- **General: Optimise for:** **Faster display** (at first) makes each picture ready for the screen
+- **General: Optimize for:** **Faster display** (at first) makes each picture ready for the screen
   it is converted on, or, on the Gateway, for EPDF's screen: EPDF then copies it as it is instead
-  of fitting its colours each time it is shown (the pictures in about a third of the time on a
-  Falcon in 256 colours). The files are bigger, and they open anywhere: on another screen EPDF
+  of fitting its colors each time it is shown (the pictures in about a third of the time on a
+  Falcon in 256 colors). The files are bigger, and they open anywhere: on another screen EPDF
   shows the pictures as before. **Smaller files** leaves that copy out.
 - **General: Page previews** (off at first): each converted page also carries a small picture of
   itself, which EPDF's **View > Page strip** shows. Converting on a Falcon, it takes about two
@@ -241,7 +241,7 @@ EConvert's **Options > Settings...** (^,) has two pages:
 
 EConvert keeps them in `ECONVERT.INF` beside itself: `PAGES=`, `PHOTOS=` and `CONVERT=` (the
 window's Whole pages, Photos and Convert on), `WRITETO=` and `FOLDER=` (the folders last written
-to and added from), `OPTIMISE=`, `PREVIEWS=`, `KEEPORIG=` and `SYSFSEL=` (the General page),
+to and added from), `OPTIMIZE=`, `PREVIEWS=`, `KEEPORIG=` and `SYSFSEL=` (the General page),
 `GATE=` and `GATEPORT=`, `LOG=` and `WINDOW=`.
 
 ### EPDF.INF
@@ -260,11 +260,13 @@ Each setting has a note above it in the file:
 - `TRANSLATE=` 1 when **View > Translate** is ticked, `TRANSLATETO=` the language it translates
   into;
 - `SYSFSEL=` 1 when **Use the system file selector** is ticked;
-- `GWPAGES=`, `GWPHOTOS=`, `GWOPTIMISE=`, `GWPREVIEWS=` and `GWKEEPORIG=` the **Optimisation** page's choices, once
+- `GWPAGES=`, `GWPHOTOS=`, `GWOPTIMIZE=`, `GWPREVIEWS=` and `GWKEEPORIG=` the **Optimization** page's choices, once
   you change them;
 - `LOG=` 1 when **Options > Write a log** is ticked.
 
-A line EPDF doesn't know is kept as it is.
+A line EPDF doesn't know is kept as it is. Earlier releases spelled two of the names the British way
+(`GWOPTIMISE=` and, for EConvert, `OPTIMISE=`, with the values `colour` and `colouronly`); the first start of
+this release reads them and writes them again in the new spelling.
 
 ## The log
 
@@ -287,12 +289,12 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
   is, while the Gateway converts it; the status bar says "Sending to the Gateway... 12 KB of
   3.4 MB", "The Gateway is converting..." (or "Waiting for the Gateway", while it converts another
   Atari's) and "Receiving from the Gateway...", and when the converted PDF has come, EPDF shows it
-  in its place, with View > Pages in the screen's own colours (mono, 16, 256 or true colour).
-  A protected PDF is sent only after "The optimised copy of NAME won't need a password: anyone with
+  in its place, with View > Pages in the screen's own colors (mono, 16, 256 or true color).
+  A protected PDF is sent only after "The optimized copy of NAME won't need a password: anyone with
   the file can read it." and **Convert**. Nothing is written beside the PDF: the converted PDF
-  is kept only while it is open (beside `EPDF.PRG`); **File > Save Optimised...** keeps it where
+  is kept only while it is open (beside `EPDF.PRG`); **File > Save Optimized...** keeps it where
   you choose. Esc stops it.
-- **Options > Settings...**, **Optimisation**: how the Gateway converts a PDF you open (see
+- **Options > Settings...**, **Optimization**: how the Gateway converts a PDF you open (see
   [Settings](#settings)).
 - "The Gateway at ... doesn't answer. Check that it is on and that the PDF converter is installed
   on it.": the Gateway is off, or has no PDF service. "The Gateway is reached through STinG,
@@ -352,7 +354,7 @@ keeps its width.
 - A protected document's copy for this Atari keeps its password.
 
 The Library is also in the file dialog's drive list (File > Open and Save as...), below the
-drives; while EPDF is still reaching it there, it shows greyed as "Library (connecting...)". EPDF
+drives; while EPDF is still reaching it there, it shows grayed as "Library (connecting...)". EPDF
 opens one document from the Library at a time. "The Library isn't answering. Check that the
 Gateway is on." means it couldn't be reached.
 
@@ -367,7 +369,7 @@ On every Atari, the pages of a PDF can be added to, taken out and saved:
   Del takes them out.
 - **File > Save** (^S) writes the changes into the PDF; **Save as...** (⇧^S) writes a new one and
   leaves the first as it was. The status bar says "Saved.". A converted page keeps its
-  optimisations.
+  optimizations.
 - Closing a window or quitting with changes not saved asks "Save the changes to NAME?": **Save**,
   **Don't save** or **Cancel**.
 - A protected PDF's pages can't be changed. "Not enough memory to change the pages." or "Not enough
@@ -427,7 +429,7 @@ Atari, an ST too, it can have the Gateway convert them instead.
   one you clicked; **Clear** (File > Clear the list) empties the list. A JPEG becomes a PDF of its
   own, the photo's shape, turned the right way up. It is the photo alone, no whole-page copies, kept at
   up to twice the screen's width so a zoom stays sharp, in the way **Photos** says (with JPEG the file
-  stays about the photo's size; with 256 colours it is larger); a page preview is added when
+  stays about the photo's size; with 256 colors it is larger); a page preview is added when
   **Page previews** is on. You can also drop PDFs on its window or on
   `ECONVERT.PRG`. The band at the top says how many PDFs there are, where they go and where they
   are converted.
@@ -436,12 +438,12 @@ Atari, an ST too, it can have the Gateway convert them instead.
   `2021\B.PDF` is written to `2021\B.PDF` in that folder, the subfolders made as needed.
 - **Whole pages**, **Photos**, **Convert on** and **Translate** are buttons that open their choices
   over them.
-- **Whole pages:** None, Mono (black and white, for every Atari), Colour or mono (each page once:
-  in colour where it has colour, else in black and white), or Mono and colour (a page with colour
-  in colour and in black and white, for an ST too). The colour pages are made for the screen: 16 colours,
-  256 with **Faster display**, true colour from the Gateway for a true-colour screen.
-- **Photos:** 256 colours (fast on every Atari) or JPEG (smaller files, but slow to show on an
-  8 MHz ST). Charts and pictures of few colours are kept exact either way.
+- **Whole pages:** None, Mono (black and white, for every Atari), Color or mono (each page once:
+  in color where it has color, else in black and white), or Mono and color (a page with color
+  in color and in black and white, for an ST too). The color pages are made for the screen: 16 colors,
+  256 with **Faster display**, true color from the Gateway for a true-color screen.
+- **Photos:** 256 colors (fast on every Atari) or JPEG (smaller files, but slow to show on an
+  8 MHz ST). Charts and pictures of few colors are kept exact either way.
 - **Convert on:** This Atari, or the Gateway (its address and port in **Options > Settings...**, ^,;
   until you set them there, EPDF's, from `EPDF.INF` in the folder above). On an ST or a FireBee only the Gateway. The Gateway's converted PDFs are the same as the Falcon's.
 - **Translate:** Off (each time EConvert starts), or a language the Gateway's translation service
@@ -449,9 +451,9 @@ Atari, an ST too, it can have the Gateway convert them instead.
   text view shows the translation with View > Translate. On This Atari only the text goes to the
   Gateway; on the Gateway it translates while it converts.
 - A converted PDF remembers where its original was, so EPDF can draw its pages sharp and zoomed
-  from it. A protected PDF is converted only after "The optimised copy of NAME won't need a
+  from it. A protected PDF is converted only after "The optimized copy of NAME won't need a
   password: anyone with the file can read it." and **Convert**.
-- **Optimise for**, **Page previews** and **Keep the original pages** are in **Options >
+- **Optimize for**, **Page previews** and **Keep the original pages** are in **Options >
   Settings...** (^,), General: see [EConvert's Settings](#settings).
 - **Convert** (Return, ^R) works through the batch. Two bars show the file and the whole batch,
   each with how far it has got and about how long is left. **Stop** (Esc) stops at once; the file
@@ -489,5 +491,5 @@ EPDF is made by AERA | Erez Yaary, one of the AERA programs for the Atari (ECal,
 EMail, EFTP, EHypView, ClaudeST, EWeb, EUpdate), and is free software under the GNU General Public
 License, version 2 or later. Its source and releases: github.com/whomper/EPDF.
 
-The parts it is made with and their licences are listed in `NOTICES.TXT`. PDF is a trademark of
+The parts it is made with and their licenses are listed in `NOTICES.TXT`. PDF is a trademark of
 Adobe; EPDF is not made by or affiliated with Adobe.

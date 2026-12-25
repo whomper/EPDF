@@ -169,11 +169,14 @@ static const char inf_head[] =
 
 extern long nf_on;		/* common's nf.S: NatFeats looked for only when set */
 
+static void settings_write(void);
+
 static void settings_read(void)
 {
 	long n;
 	char *t = pf_load(inf_path, &n);
 	const char *v;
+	int had = t != NULL;
 
 	inf_init(&inf);
 	if (t) {
@@ -181,6 +184,16 @@ static void settings_read(void)
 		free(t);
 	} else {
 		inf_parse(&inf, inf_head, (long)strlen(inf_head));
+	}
+	/* US English (decided 25 Dec 2026): the keys and values spelled the British way are read once and
+	   written under the new ones, the new winning; the old are never written again */
+	{
+		int ch = inf_rename(&inf, "GWOPTIMISE", "GWOPTIMIZE");
+
+		if ((v = inf_get(&inf, "GWPAGES")) != NULL && !strcmp(v, "colour"))
+			ch |= inf_set(&inf, "GWPAGES", "color", NULL) == 0;
+		if (ch && had)
+			settings_write();
 	}
 	/* NatFeats (the emulator's console, the rigs' log) only where the INF
 	   asks: NATFEATS=1, which only the test rigs write; not in Settings.
@@ -215,11 +228,11 @@ static void settings_read(void)
 		gate_port = (unsigned short)atol(v);
 	/* Settings' Gateway page (decided 20 Nov 2026) */
 	if ((v = inf_get(&inf, "GWPAGES")) != NULL)
-		gwc.pages = !strcmp(v, "none") ? GWP_NONE : !strcmp(v, "mono") ? GWP_MONO : !strcmp(v, "colour") ? GWP_COLOUR :
+		gwc.pages = !strcmp(v, "none") ? GWP_NONE : !strcmp(v, "mono") ? GWP_MONO : (!strcmp(v, "color") || !strcmp(v, "colour")) ? GWP_COLOUR :
 			    !strcmp(v, "both") ? GWP_BOTH : GWP_AUTO;
 	if ((v = inf_get(&inf, "GWPHOTOS")) != NULL)
 		gwc.photos = !strcmp(v, "jpeg");
-	if ((v = inf_get(&inf, "GWOPTIMISE")) != NULL)
+	if ((v = inf_get(&inf, "GWOPTIMIZE")) != NULL)
 		gwc.optimise = strcmp(v, "size") != 0;
 	if ((v = inf_get(&inf, "GWPREVIEWS")) != NULL)
 		gwc.previews = !strcmp(v, "on") ? GWV_ON : !strcmp(v, "off") ? GWV_OFF : GWV_STRIP;
@@ -700,7 +713,7 @@ static void gateway_begin(void)
 		const char *kept = pw_kept(doc_path());
 		const char *base = strrchr(doc_path(), '\\');
 
-		if (alert(2, "[2][The optimised copy of %.40s won't need a password: anyone with the file can read it.][ Convert |Cancel]",
+		if (alert(2, "[2][The optimized copy of %.40s won't need a password: anyone with the file can read it.][ Convert |Cancel]",
 			  base ? base + 1 : doc_path()) != 1) {
 			log_event("gateway", "not-started", "protected");
 			return;
@@ -1137,9 +1150,9 @@ static void lib_ended(void)
 				lib_map_forget();
 				win_title();
 			}
-			if (!strcmp(kept, "optimised") && !edp->lib_told) {
+			if ((!strcmp(kept, "optimised") || !strcmp(kept, "optimized")) && !edp->lib_told) {
 				edp->lib_told = 1;
-				alert(1, "[1][This optimised PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][ OK ]");
+				alert(1, "[1][This optimized PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][ OK ]");
 			}
 			epdoc_use(was);
 		}
@@ -1320,7 +1333,7 @@ int pf_wclose(int h, const char *path, int keep);
 /* the family's save dialog (guidelines 5.12, decided 25 Nov 2026), or the
    AES's selector with Settings' "Use the system file selector" */
 static const DL_TYPE save_types[] = { { "PDF files", "PDF" }, { "All files", "" } };
-static const FP_SPEC save_spec = { "Save the optimised PDF", "Save", "No folder saved to yet", "EPDF", save_types, 2 };
+static const FP_SPEC save_spec = { "Save the optimized PDF", "Save", "No folder saved to yet", "EPDF", save_types, 2 };
 
 static void save_optimised(void)
 {
@@ -1354,7 +1367,7 @@ static void save_optimised(void)
 	if (!strcasecmp(full, doc_path()))
 		return;			/* (itself) */
 	if ((in = pf_open(doc_path(), PF_READ)) < 0) {
-		alert(1, "[1][EPDF can't read the optimised PDF.][ OK ]");
+		alert(1, "[1][EPDF can't read the optimized PDF.][ OK ]");
 		return;
 	}
 	if (!(buf = malloc(32768L)) || (out = pf_wopen(full)) < 0) {
@@ -3191,16 +3204,16 @@ static int settings_dialog(void)
 			    pick_language, languages_dialog, &gwc))
 		return 0;
 	{
-		static const char *const pg[] = { "auto", "none", "mono", "colour", "both" };
+		static const char *const pg[] = { "auto", "none", "mono", "color", "both" };
 		static const char *const pv[] = { "strip", "on", "off" };
 
 		/* (a key only once it is changed from the default: the INF as it was
 		   when OK changes nothing, 6.1) */
 #define GW_SET(k, v, d, note) do { if (inf_get(&inf, k) || strcmp(v, d)) setting(k, v, note); } while (0)
-		GW_SET("GWPAGES", pg[gwc.pages], "auto", "Open on the Gateway's whole pages: auto (colour on 16 colours or more, "
-			"else mono), none, mono, colour, both");
-		GW_SET("GWPHOTOS", gwc.photos ? "jpeg" : "indexed", "indexed", "Open on the Gateway's photos: indexed (256 colours) or jpeg");
-		GW_SET("GWOPTIMISE", gwc.optimise ? "display" : "size", "display", "Open on the Gateway: display (pictures made for this "
+		GW_SET("GWPAGES", pg[gwc.pages], "auto", "Open on the Gateway's whole pages: auto (color on 16 colors or more, "
+			"else mono), none, mono, color, both");
+		GW_SET("GWPHOTOS", gwc.photos ? "jpeg" : "indexed", "indexed", "Open on the Gateway's photos: indexed (256 colors) or jpeg");
+		GW_SET("GWOPTIMIZE", gwc.optimise ? "display" : "size", "display", "Open on the Gateway: display (pictures made for this "
 			"screen) or size");
 		GW_SET("GWPREVIEWS", pv[gwc.previews], "strip", "Open on the Gateway's page previews: strip (with the page strip), on, off");
 		GW_SET("GWKEEPORIG", gwc.keep ? "1" : "0", "0", "1: Open on the Gateway's copies keep each original page (sharp zoom without the original)");
@@ -3208,7 +3221,7 @@ static int settings_dialog(void)
 	}
 	if (settings_fsel != filepick_system) {	/* (a key once it is changed, 6.1) */
 		filepick_system = settings_fsel;
-		setting("SYSFSEL", filepick_system ? "1" : "0", "1: File > Save Optimised... through the system's file selector");
+		setting("SYSFSEL", filepick_system ? "1" : "0", "1: File > Save Optimized... through the system's file selector");
 	}
 	setting("GATE", gate_host, "the Gateway's address (Through the Gateway)");
 	snprintf(port, sizeof port, "%u", (unsigned)gate_port);

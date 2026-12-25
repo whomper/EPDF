@@ -52,10 +52,10 @@ it the converted PDF has none.
 
 `pens`, `column` and `aspect` (EPDF 2.41, Faster display; decided 17 Nov 2026): the Atari's screen's pens
 by hardware register (register 0 first, red, green and blue as two hex digits each), the text view's
-column in pixels and a pixel's height to its width x 16 (16 square). Each picture in colour or grey then
+column in pixels and a pixel's height to its width x 16 (16 square). Each picture in color or gray then
 also carries a copy in those pens at the size the text view shows it (CONVERTED-PDF.md, "Faster
-display"). EConvert sends them with **Optimise for: Faster display** (its default); EPDF's Open on the
-Gateway always, on a screen of 256 colours or fewer, with its window's column as it is. A pdfgate without
+display"). EConvert sends them with **Optimize for: Faster display** (its default); EPDF's Open on the
+Gateway always, on a screen of 256 colors or fewer, with its window's column as it is. A pdfgate without
 them refuses `pens` (400, "no option pens"): EPDF and EConvert then ask again without, and the PDF comes
 as before.
 
@@ -106,7 +106,7 @@ converter was built from.
 ### A password-protected PDF (decided 1 Dec 2026)
 
 A PDF that needs a password is converted only when the user asks and gives it. EConvert first
-warns, once a file: "The optimised copy of NAME won't need a password: anyone with the file can read
+warns, once a file: "The optimized copy of NAME won't need a password: anyone with the file can read
 it." (Cancel / Convert); then it asks for the password with the family's prompt (common's askpass).
 EPDF's Open on the Gateway does the same for a protected document it shows, with the password it
 opened it with (nothing asked twice). The converted copy carries no password and no /Encrypt: its
@@ -145,7 +145,7 @@ password" on stderr (pdfgate's 401).
 `--keep-password` (before `--password-fd`, which it needs: alone it exits with code 2) writes the copy
 encrypted under that same password: AES-256, revision 6 (PDF 1.7's extension level 3 and PDF 2.0),
 a random file key, every stream and string sealed, metadata too. The author's restrictions are
-carried when the original was opened with its user's password (EPDF keeps Copy and Print greyed in
+carried when the original was opened with its user's password (EPDF keeps Copy and Print grayed in
 the copy as in the original); opened with its owner's, the copy has none (`/P -4`). Each copy has its own key
 and `/ID`. EPDF, qpdf and poppler open it with the password and refuse it without
 (`tests/keeppw.py`, in `make test`).

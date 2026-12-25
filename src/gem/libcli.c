@@ -403,7 +403,7 @@ static int begin(int what, void *arg)
 
 static const char *p_note(void)
 {
-	return save_optimised ? "Kept: this optimised copy, as it is" : "Kept: the original, made for each Atari";
+	return save_optimised ? "Kept: this optimized copy, as it is" : "Kept: the original, made for each Atari";
 }
 
 static const char *p_propose(void)

@@ -34,7 +34,7 @@ tests/      host unit tests and the Hatari rigs (tests/hatari)
 tools/      the corpus fetch, the measurement run, the help file, the release bump
 docs/       the user guide (GUIDE.md, the source of EPDF.HYP), the measurement report, pictures
 icons/      the desktop icons (made by make icons)
-third_party/ FreeType and the Liberation fonts (pinned, with their licences)
+third_party/ FreeType and the Liberation fonts (pinned, with their licenses)
 common/     the shared AERA library (from AERA-Atari; never changed here)
 ```
 
@@ -62,5 +62,5 @@ The Hatari rigs start the family's machines (`ST`, `ST-1`, `TT`, `Falcon`, `Falc
   Gateway and translation.
 
 The Falcon of these rigs is the reference configuration where the machine has the files: a 4 MB Falcon with
-TOS 4.04 and NVDI in 256 colours (`tests/hatari/erz.py`); else the same machine on EmuTOS.
+TOS 4.04 and NVDI in 256 colors (`tests/hatari/erz.py`); else the same machine on EmuTOS.
 

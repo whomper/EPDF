@@ -16,9 +16,9 @@ decided 3 Dec 2026, every recommendation taken) and Word documents (.doc,
   (cifs-utils, nfs-common), and that is a separate decision.
 - Each document is one file in the tree, its **master**: the original PDF.
   The user never sees two files.
-- The Atari is only ever sent an **optimised copy**, a variant. The AERA Gateway makes it
+- The Atari is only ever sent an **optimized copy**, a variant. The AERA Gateway makes it
   from the master with aerapdf, for the options the Atari names: EPDF's one
-  optimisation setting, its screen's pens and the column. The AERA Gateway keeps each
+  optimization setting, its screen's pens and the column. The AERA Gateway keeps each
   variant in its cache (`ROOT/.aera/variants/`). A variant is removed when
   its master changes, and an old one is removed when the cache passes its
   size.
@@ -96,7 +96,7 @@ MLSD adds three facts to a document:
 - `SITE SORT name|modify|size [asc|desc]` changes the order of this session's
   listings. The dialog's sort pop-up offers By name and By date in the
   Library (By size and By type are local files' only: a document's size
-  there is its master's, which the Atari is never sent). Recent and favourites belong to the Library window, phase 3.
+  there is its master's, which the Atari is never sent). Recent and favorites belong to the Library window, phase 3.
 - The data connection is a stream, so an 8 MHz ST draws the rows as they
   come and needs no paging.
 
@@ -141,7 +141,7 @@ option that isn't one, or a value it can't have, is refused at its own line
 
 The options are pdfgate's names and checks: pages, pictures, page_width,
 picture_width, double, pens, column, aspect, thumbs and keep. They build up
-over as many lines as they need: pens for 256 colours is about 1.5 KB, and a
+over as many lines as they need: pens for 256 colors is about 1.5 KB, and a
 line is at most 600 bytes. A value that runs on over several lines is given
 again with the same name, and its parts are joined. `SITE VARIANT RESET`
 clears them. Since a value given again is joined to the one before, a
@@ -213,14 +213,14 @@ place).
 The last word of 226 says what the AERA Gateway kept (decided 1 Dec 2026):
 
 - `master`: an ordinary PDF.
-- `master-pages`: an optimised PDF with each page's original inside
+- `master-pages`: an optimized PDF with each page's original inside
   (`/AERA /Original`, "Keep the original pages"). The AERA Gateway makes its variants
   from those pages.
-- `optimised`: an optimised PDF with no original. It is its own master, and
+- `optimised` (the Library's own word on the wire; `optimized` is read as well since 25 Dec 2026): an optimized PDF with no original. It is its own master, and
   every Atari is sent it as it is. The Atari says so once, in the owner's
   words.
 
-When an optimised PDF is saved to the Library, the Atari first looks for its
+When an optimized PDF is saved to the Library, the Atari first looks for its
 original, as doc.c's find_original does (`/AERA /Source /Path`, or `/Name`
 in the folder above, with `/Bytes`). When it finds one, it sends the original
 instead.
@@ -228,7 +228,7 @@ instead.
 ## Editing: SITE EDIT
 
 A Library document whose pages were deleted or that had a PDF inserted is
-never stored from its optimised copy. The Atari sends the edit, and the AERA Gateway
+never stored from its optimized copy. The Atari sends the edit, and the AERA Gateway
 applies it to the master (decided 1 Dec 2026).
 
 1. `SITE EDIT BEGIN` gives the TOKEN (`200 TOKEN`). Each inserted local
@@ -256,7 +256,7 @@ applies it to the master (decided 1 Dec 2026).
 3. The AERA Gateway checks BASE as STOR does, builds the new master from the listed
    pages, and stores it as one store (version + 1, the variants made again).
    An inserted Library document is named by its id, and the AERA Gateway takes its
-   master. Nothing optimised becomes part of a master.
+   master. Nothing optimized becomes part of a master.
 4. Under a new name (decided 2 Dec 2026, the AERA Orchestrator's review):
    an edited Library document saved where no document is yet is still built
    on the AERA Gateway from masters, never stored from the Atari's variant. The Atari
@@ -453,15 +453,15 @@ words in an alert, as the other failures.
   It exits 5 for a PDF that needs a password (nothing on stdout): the index
   keeps it unindexed and MLSD gives it `AERA.locked=1`.
   stdout, UTF-8: a first line `pages N kind K title T` (K master,
-  master-pages or optimised, from the catalog's /AERA; T the /Info /Title,
+  master-pages or optimized, from the catalog's /AERA; T the /Info /Title,
   maybe empty, to the end of the line), then each page's text after a form
   feed, pictures left out. A master-pages copy is read from its kept
-  originals, an optimised one from its prepared text. Exit 0, or 1 with the
+  originals, an optimized one from its prepared text. Exit 0, or 1 with the
   reader's words on stderr. tests/libindex.py.
 - aerapdf converts a master-pages file from the original pages it keeps,
   with no flag: the result is byte for byte the master's conversion, its
-  /Source naming the master (mono, 256-colour pages, and the originals kept
-  again; tests/libindex.py). A variant of an optimised file is the file as
+  /Source naming the master (mono, 256-color pages, and the originals kept
+  again; tests/libindex.py). A variant of an optimized file is the file as
   it is.
 - `build/pdfedit` (tools/pdfedit.c), for SITE EDIT.
 
@@ -487,7 +487,7 @@ words in an alert, as the other failures.
   ("Making it for this Atari: page N of M", then "Opening from the
   Library: 216 KB of 480 KB"; Esc stops it). A protected document asks
   with askpass. Save as... into the Library stores the original where an
-  optimised copy has one; a Library document's own Save sends its edits as
+  optimized copy has one; a Library document's own Save sends its edits as
   the page list (EPDF keeps each page's origin through its edits); another
   name for an unedited one stores its master again there (RETR with the
   variant original, then STOR). tests/hatari/libview.py runs it all
@@ -508,13 +508,13 @@ words in an alert, as the other failures.
     "37 found, best first. Esc: back to \". Open goes to that page.
   - **Save.** The save dialog with the Library chosen. The line under the
     list says what will be kept: "Kept: the original, made for each Atari"
-    or "Kept: this optimised copy, as it is". An existing name asks the
+    or "Kept: this optimized copy, as it is". An existing name asks the
     family's "NAME is there already. Replace it?".
   - **Alerts:**
     - `[2][NAME was changed|in the Library since you opened|it (on another Atari, or here|in another window).][Save a copy|Replace|Cancel]`,
       Cancel the default. Save a copy stores it as "NAME 2".
-    - `[1][This optimised PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][OK]`,
-      once a document, after the `optimised` answer.
+    - `[1][This optimized PDF has no|original, so the Library keeps|it as it is: every Atari is|sent this copy.][OK]`,
+      once a document, after the `optimized` answer.
     - `[1][The Library isn't answering.|Check that the Gateway is on.][OK]`.
     - `[1][The Gateway needs updating to|open a protected PDF from the|Library.][OK]` (the 501 answer).
     - A protected document asks with askpass, as a local one does.
@@ -551,7 +551,7 @@ words in an alert, as the other failures.
 - **The Library window as built** (option B, its screens decided 3 Dec 2026;
   src/gem/libview.c in `epdflib.ovl`, its list on common/ui/listview.c (made in src/gem first, to
   move; in common's ui/ since 10 Dec 2026). The Library menu sits between Page and Window and is
-  greyed without GATE=: Open the Library, Store document... ^T, Find in the
+  grayed without GATE=: Open the Library, Store document... ^T, Find in the
   Library. The window is outside the documents' set (^W and ^U treat it as
   one more window; ^U closes it and leaves EPDF running). Folders at the left
   (All documents, Recent, the Library's folder tree, Trash; Tab moves between

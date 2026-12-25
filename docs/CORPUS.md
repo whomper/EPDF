@@ -28,7 +28,7 @@ None of them is committed. The made-up files of the unit tests and fault cases s
 | scan-patent-ccitt | a scanned patent: CCITT fax pictures | US patent, public domain |
 | gen-hebrew | Hebrew in an embedded TrueType font | made here (Genesis 1, public domain; DejaVu Sans) |
 | gen-charts | charts in vectors | made here |
-| gen-orbit | magazine pages: colour photos, headings, two columns, a pull quote, a highlight; the showcase pictures' page | made here (`tools/gen_orbit.py`: words written for it, NASA photographs, public domain, pinned by sha256) |
+| gen-orbit | magazine pages: color photos, headings, two columns, a pull quote, a highlight; the showcase pictures' page | made here (`tools/gen_orbit.py`: words written for it, NASA photographs, public domain, pinned by sha256) |
 | enc-rc4-40 | encrypted, RC4 40-bit with an empty user password | novel-twocities, encrypted here with qpdf |
 | enc-rc4-128 | encrypted, RC4 128-bit | the same |
 | enc-aes-128 | encrypted, AES 128-bit | the same |
@@ -53,6 +53,6 @@ repository or a release.
 also take two corpus cases, named in the report (`EPDF_DOC=NAME`):
 
 - **tech-rfc9110**, the typical case: a long text with headings and listings;
-- **gen-orbit**, the heavy case: colour photos, two columns and a highlight on every page.
+- **gen-orbit**, the heavy case: color photos, two columns and a highlight on every page.
 
 The made-up book stays as the row that compares with the releases before.

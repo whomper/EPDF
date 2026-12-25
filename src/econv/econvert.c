@@ -203,6 +203,7 @@ static void settings_read(void)
 	long n;
 	char *t = pf_load(inf_path, &n);
 	const char *v;
+	int had = t != NULL;
 
 	inf_init(&inf);
 	if (t) {
@@ -210,6 +211,23 @@ static void settings_read(void)
 		free(t);
 	} else
 		inf_parse(&inf, inf_head, (long)strlen(inf_head));
+	/* US English (decided 25 Dec 2026): the old key and values are read once and written under the
+	   new ones, the new winning; the old are never written again */
+	{
+		int ch = inf_rename(&inf, "OPTIMISE", "OPTIMIZE");
+
+		if ((v = inf_get(&inf, "PAGES")) != NULL && (!strcmp(v, "colour") || !strcmp(v, "colouronly")))
+			ch |= inf_set(&inf, "PAGES", !strcmp(v, "colour") ? "color" : "coloronly", NULL) == 0;
+		if (ch && had) {
+			long wn;
+			char *wt = inf_text(&inf, &wn);
+
+			if (wt) {
+				pf_save(inf_path, wt, wn);
+				free(wt);
+			}
+		}
+	}
 	/* NatFeats only where the INF asks (NATFEATS=1: the test rigs; not in
 	   Settings), before the first log_event, as EPDF's (decided 15 Nov 2026) */
 	if ((v = inf_get(&inf, "LOG")) != NULL)
@@ -217,15 +235,15 @@ static void settings_read(void)
 	if ((v = inf_get(&inf, "NATFEATS")) != NULL && v[0] == '1')
 		nf_on = 1;
 	if ((v = inf_get(&inf, "PAGES")) != NULL)
-		pages_set = !strcmp(v, "none") ? CV_PAGES_NONE : !strcmp(v, "colour") ? CV_PAGES_COLOUR :
-			    !strcmp(v, "colouronly") ? CV_PAGES_COLOUR_ONLY : CV_PAGES_MONO;
+		pages_set = !strcmp(v, "none") ? CV_PAGES_NONE : (!strcmp(v, "color") || !strcmp(v, "colour")) ? CV_PAGES_COLOUR :
+			    (!strcmp(v, "coloronly") || !strcmp(v, "colouronly")) ? CV_PAGES_COLOUR_ONLY : CV_PAGES_MONO;
 	if ((v = inf_get(&inf, "PHOTOS")) != NULL)
 		photos_set = !strcmp(v, "jpeg") ? CV_PHOTOS_JPEG : CV_PHOTOS_INDEXED;
 	if ((v = inf_get(&inf, "PREVIEWS")) != NULL)
 		previews_set = v[0] == '1';
 	if ((v = inf_get(&inf, "KEEPORIG")) != NULL)
 		keep_set = v[0] == '1';
-	if ((v = inf_get(&inf, "OPTIMISE")) != NULL)
+	if ((v = inf_get(&inf, "OPTIMIZE")) != NULL)
 		optimise_set = strcmp(v, "size") != 0;
 	if ((v = inf_get(&inf, "SYSFSEL")) != NULL)
 		filepick_system = v[0] == '1';
@@ -845,7 +863,7 @@ static int on_the_gateway(const char *in, const char *out, char *err, int errlen
 {
 	PGOPT po;
 	int pw, iw, r;
-	/* (colouronly: AERA-Gateway 1.42 and later) */
+	/* (colouronly: AERA-Gateway 1.42 and later; the wire keeps the British words till the Gateway takes both, 25 Dec 2026) */
 	static const char *pages[] = { "none", "mono", "colour", "colouronly" };
 
 	memset(&po, 0, sizeof po);
@@ -969,7 +987,7 @@ static void pw_ask(void)
 	pw_want = -1;
 	pw_answered = 0;
 	if (!pw_again &&
-	    alert(2, "[2][The optimised copy of %.40s won't need a password: anyone with the file can read it.][ Convert |Cancel]",
+	    alert(2, "[2][The optimized copy of %.40s won't need a password: anyone with the file can read it.][ Convert |Cancel]",
 		  name) != 1)
 		return;
 	log_event("password-asked", pw_again ? "again" : "first", NULL);	/* (that it was asked, nothing of it) */
@@ -1152,9 +1170,9 @@ static void size_words(char *s, size_t n, long bytes)
 /* the pop-up's order: None, Mono, Colour or mono (CV_PAGES_COLOUR_ONLY: each
    page once), Mono and colour (CV_PAGES_COLOUR: a page with colour both ways);
    the labels decided 12 Dec 2026 */
-static const char *const pages_names[] = { "None", "Mono", "Colour or mono", "Mono and colour" };
+static const char *const pages_names[] = { "None", "Mono", "Color or mono", "Mono and color" };
 static const short pages_order[] = { CV_PAGES_NONE, CV_PAGES_MONO, CV_PAGES_COLOUR_ONLY, CV_PAGES_COLOUR };
-static const char *const photos_names[] = { "256 colours (fast)", "JPEG (small)" };
+static const char *const photos_names[] = { "256 colors (fast)", "JPEG (small)" };
 static const char *const on_names[] = { "This Atari", "The Gateway" };
 
 /* a file's row: its mark, name, size and what came of it */
@@ -2288,7 +2306,7 @@ static int settings_dialog(void)
 	}
 	setting("PREVIEWS", previews_set ? "1" : "0", "1: each page carries a small picture of itself, for EPDF's page strip");
 	setting("KEEPORIG", keep_set ? "1" : "0", "1: each page keeps its original: EPDF zooms it sharp without the original; bigger files");
-	setting("OPTIMISE", optimise_set ? "display" : "size", "display: pictures made for this screen's colours too (bigger files); size: as small as can be");
+	setting("OPTIMIZE", optimise_set ? "display" : "size", "display: pictures made for this screen's colors too (bigger files); size: as small as can be");
 	setting("GATE", gate_host, "the Gateway's address (Through the Gateway)");
 	snprintf(port, sizeof port, "%u", (unsigned)gate_port);
 	setting("GATEPORT", port, "the Gateway's port for PDFs (8380)");
@@ -2420,15 +2438,15 @@ static void choose(short o)
 	if (r < 0 || r == sel)
 		return;
 	if (o == U_PAGES) {
-		static const char *const inf[] = { "none", "mono", "colour", "colouronly" };
+		static const char *const inf[] = { "none", "mono", "color", "coloronly" };
 
 		pages_set = pages_order[r];
 		setting("PAGES", inf[pages_set],
-			"the whole pages a converted PDF carries: none, mono, colour (mono and colour), colouronly");
+			"the whole pages a converted PDF carries: none, mono, color (mono and color), coloronly");
 	} else if (o == U_PHOTOS) {
 		photos_set = r;
 		setting("PHOTOS", photos_set == CV_PHOTOS_JPEG ? "jpeg" : "indexed",
-			"the photos: indexed (256 colours, fast on every Atari) or jpeg (small)");
+			"the photos: indexed (256 colors, fast on every Atari) or jpeg (small)");
 	} else {
 		on_gateway = r == 1;
 		setting("CONVERT", on_gateway ? "gateway" : "atari",
@@ -2535,8 +2553,8 @@ static int win_tip(short x, short y, char *out, int size)
 	case B_CLEAR: t = "Empty the list"; break;
 	case B_OUT: t = "The folder the converted PDFs are written to"; break;
 	case B_GO: t = working ? "Stop (Esc)" : "Convert the PDFs in the list (Return)"; break;
-	case U_PAGES: t = "Each page whole as a picture: none, mono, or mono and colour"; break;
-	case U_PHOTOS: t = "Photos in 256 colours (fast to show) or as JPEG (small)"; break;
+	case U_PAGES: t = "Each page whole as a picture: none, mono, or mono and color"; break;
+	case U_PHOTOS: t = "Photos in 256 colors (fast to show) or as JPEG (small)"; break;
 	case U_ON: t = "Convert on this Atari, or send the PDFs to the Gateway"; break;
 	case U_TR: t = "Translate each page's text through the Gateway, or Off"; break;
 	}
@@ -2966,7 +2984,7 @@ int main(void)
 		menu_bar(menu.tree, 0);
 	av_exit();
 	pens_give();		/* (the two pens as they were) */
-	log_event("quit", "colours and menu bar given back", NULL);
+	log_event("quit", "colors and menu bar given back", NULL);
 	/* the catcher off here, as EPDF's, with the VDI and the AES still
 	   there (it had been left to crash_term at Pterm) */
 	crash_remove();

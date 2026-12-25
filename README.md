@@ -12,13 +12,13 @@ in one place.
 - **Any PDF on any Atari, even a 1 MB ST:** the text flows to fit your window, with the pictures in
   place and the 400-page book still scrolling as you read.
 - **The pages exactly as printed on a Falcon, TT, CT60/CT63, V4SA or FireBee:** fonts, drawings and
-  photos in 16, 256 or true colour, a 200 % zoom you drag with the mouse, and a strip of page
+  photos in 16, 256 or true color, a 200 % zoom you drag with the mouse, and a strip of page
   previews down the side.
 - **archive.org's scanned books:** their JPEG 2000 and JBIG2 pictures decoded on the Atari itself,
   with JPEG photos made on the Falcon's DSP.
-- **Optimised PDFs, open at once:** a PDF prepared once, by EConvert or the AERA Gateway, for your
-  screen: its text already flowed, its pictures and whole pages in your screen's colours. It opens
-  at once on any Atari, marked with a green **Optimised** badge, and stays a PDF every other
+- **Optimized PDFs, open at once:** a PDF prepared once, by EConvert or the AERA Gateway, for your
+  screen: its text already flowed, its pictures and whole pages in your screen's colors. It opens
+  at once on any Atari, marked with a green **Optimized** badge, and stays a PDF every other
   computer reads.
 - **Word documents too:** File > Open takes a `.doc` or `.docx`, which the AERA Gateway makes into a
   PDF.
@@ -26,12 +26,12 @@ in one place.
   Hebrew, as you scroll.
 - **Your Library on the AERA Gateway:** every document kept once, opened and saved from the file
   dialog, and found by any word on any page.
-- **EConvert, the converter:** takes PDFs, whole folders or a JPEG photo and writes Optimised PDFs,
+- **EConvert, the converter:** takes PDFs, whole folders or a JPEG photo and writes Optimized PDFs,
   on your Atari or through the AERA Gateway, with a bar for each file and the batch, and Stop.
 - **The everyday tools:** print through NVDI, insert and delete pages, open password-protected
   PDFs, search, copy, Hebrew, and several documents at once.
 
-<img src="docs/screenshot.png" width="640" alt="EPDF on a Falcon: an Optimised page drawn whole in View &gt; Pages, beside the page strip">
+<img src="docs/screenshot.png" width="640" alt="EPDF on a Falcon: an Optimized page drawn whole in View &gt; Pages, beside the page strip">
 
 <img src="docs/screenshot-text.png" width="640" alt="The same page in the text view: its words reflowed to the window, with its highlight">
 
@@ -52,7 +52,7 @@ translation and the Library need an AERA Gateway.
 ## How it reaches the Gateway
 
 EPDF and EConvert work on files. Only the Gateway's work uses the network: through STinG, MiNTnet
-or MagiC-Net, a PDF or Word file goes to the AERA Gateway on your home network and the Optimised PDF
+or MagiC-Net, a PDF or Word file goes to the AERA Gateway on your home network and the Optimized PDF
 comes back; View > Translate and the Library reach it the same way. Its address is set in **Options >
 Settings...**; nothing is sent while it is off, and it is plain HTTP and FTP on the home network
 ([docs/GATEWAY.md](docs/GATEWAY.md)).
@@ -79,22 +79,22 @@ AERA-Atari, never changed here). The whole tree: [docs/BUILDING.md](docs/BUILDIN
 EPDF is tested on a real Falcon and in daily use there, and on the family's emulated machines; `make test`
 runs the unit tests, the rest is in [docs/BUILDING.md](docs/BUILDING.md#tests).
 
-## Licence
+## License
 
 EPDF is free software under the GNU General Public License, version 2 or (at your option) any
 later version, with NO WARRANTY: see [COPYING](COPYING).
 
 Copyright (C) 2026 AERA | Erez Yaary.
 
-It includes, under their own licences (compatible with the GPL), as `NOTICES.TXT` lists:
+It includes, under their own licenses (compatible with the GPL), as `NOTICES.TXT` lists:
 
 - [BearSSL](common/third_party/bearssl) by Thomas Pornin (MD5, SHA-2, AES for encrypted PDFs): MIT
-  licence
-- [TJpgDec](common/third_party/tjpgd) by ChaN (JPEG pictures): its own free licence
-- [libnsgif](common/third_party/nsgif) from NetSurf (GIF, in the family's picture code): MIT licence
-- [FreeType](third_party/freetype), the FreeType Project Licence or the GPL version 2 (the pages'
+  license
+- [TJpgDec](common/third_party/tjpgd) by ChaN (JPEG pictures): its own free license
+- [libnsgif](common/third_party/nsgif) from NetSurf (GIF, in the family's picture code): MIT license
+- [FreeType](third_party/freetype), the FreeType Project License or the GPL version 2 (the pages'
   drawing and EConvert)
-- [Liberation fonts](third_party/liberation) 2.1.5, the SIL Open Font Licence 1.1 (the standard
+- [Liberation fonts](third_party/liberation) 2.1.5, the SIL Open Font License 1.1 (the standard
   fonts EConvert and the pages' drawing use)
 
 ---

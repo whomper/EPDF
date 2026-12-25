@@ -103,7 +103,7 @@ static void page_conv(SETTINGS *s, short x, short y, void *user)
 	static const char *const optimise[] = { "Smaller files", "Faster display" };
 
 	(void)user;
-	set_text(s, x, y, "Optimise for");
+	set_text(s, x, y, "Optimize for");
 	set_popup(s, x + 15, y, 18, optimise, 2, &optimise_edit);
 	set_tick(s, x, set_y(s, 2), "Page previews", &previews_edit);
 	set_tick(s, x, set_y(s, 3), "Keep the original pages", &keep_edit);	/* (decided 29 Nov 2026) */
@@ -117,8 +117,8 @@ static GWCONV gw_edit;
 
 static void page_optimise(SETTINGS *s, short x, short y, void *user)
 {
-	static const char *const pages[] = { "Automatic", "None", "Mono", "Colour or mono", "Mono and colour" }	/* (the labels decided 12 Dec 2026) */;
-	static const char *const photos[] = { "256 colours (fast)", "JPEG (small)" };
+	static const char *const pages[] = { "Automatic", "None", "Mono", "Color or mono", "Mono and color" }	/* (the labels decided 12 Dec 2026) */;
+	static const char *const photos[] = { "256 colors (fast)", "JPEG (small)" };
 	static const char *const optimise[] = { "Smaller files", "Faster display" };
 	static const char *const previews[] = { "With the page strip", "Always", "Never" };
 
@@ -127,7 +127,7 @@ static void page_optimise(SETTINGS *s, short x, short y, void *user)
 	set_popup(s, x + 15, y, 23, pages, 5, &gw_edit.pages);
 	set_text(s, x, set_y(s, 1), "Photos");
 	set_popup(s, x + 15, set_y(s, 1), 23, photos, 2, &gw_edit.photos);
-	set_text(s, x, set_y(s, 2), "Optimise for");
+	set_text(s, x, set_y(s, 2), "Optimize for");
 	set_popup(s, x + 15, set_y(s, 2), 23, optimise, 2, &gw_edit.optimise);
 	set_text(s, x, set_y(s, 3), "Page previews");
 	set_popup(s, x + 15, set_y(s, 3), 23, previews, 3, &gw_edit.previews);
@@ -181,7 +181,7 @@ static int check(SETTINGS *s, void *user)
 
 static int run(int with_tr, char *host, int hostcap, unsigned short *port)
 {
-	static const SET_PAGE both[] = { { "General", page_general }, { "Optimisation", page_optimise },
+	static const SET_PAGE both[] = { { "General", page_general }, { "Optimization", page_optimise },
 					 { "Gateway", page_gateway } };
 	static const SET_PAGE conv[] = { { "General", page_conv }, { "Gateway", page_gateway } };
 	static const SET_PAGE secure[] = { { "Gateway", page_gateway } };
@@ -203,7 +203,7 @@ static int run(int with_tr, char *host, int hostcap, unsigned short *port)
 		d.pages = with_tr == 1 ? both : with_tr == 2 ? conv : secure;
 		d.npages = with_tr == 1 ? 3 : with_tr ? 2 : 1;
 		d.height = 14;		/* (the settings alone, no page heading: decided 3 Dec 2026; their words in the guide) */
-		d.list_w = with_tr == 1 ? 15 : 14;	/* ("Optimisation" whole: two spaces and 12 characters in a box of list_w - 1 cells) */
+		d.list_w = with_tr == 1 ? 15 : 14;	/* ("Optimization" whole: two spaces and 12 characters in a box of list_w - 1 cells) */
 		d.user = with_tr == 1 ? (void *)1 : NULL;
 		d.check = check;
 		port_obj = -1;

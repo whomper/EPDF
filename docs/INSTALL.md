@@ -15,7 +15,7 @@ Each zip holds:
 | `EPDFEDIT.OVL`, `EPDFNET.OVL`, `EPDFLIB.OVL`, `EPDFPIC.OVL`, `EPDFUI.OVL` | printing and page editing, the Gateway and translation, the Library, JPEG 2000 and JBIG2 pictures, and Settings: loaded from beside `EPDF.PRG` only when you use them |
 | `RENDER.OVL` | the pages' drawing on a TT or Falcon (View > Pages, zoom), loaded only on a 68020 or better |
 | `EPDF.HYP`, `EPDF.REF` | the guide, for EHypView or ST-Guide |
-| `NOTICES.TXT` | the licences of the parts EPDF is made with |
+| `NOTICES.TXT` | the licenses of the parts EPDF is made with |
 | `icons/EPDF.RSC`, `EPDF.ICN`, `EPDFMK.ICN` | the program's desktop icon |
 | `icons/EPDFDOC.RSC` | the icon for PDF files on the desktop |
 | `icons/EPDFNV.RSC`, `EPDFDNV.RSC` | the same two for NVDI without TOS's palette loaded |

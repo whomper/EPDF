@@ -22,7 +22,7 @@ static const MBAR_ITEM file_items[] = {
 	{ "-", NULL, CMD_NONE },
 	{ "Save", "^S", CMD_SAVE },		/* greyed with no changes */
 	{ "Save as...", "\x01^S", CMD_SAVEAS },
-	{ "Save Optimised...", NULL, CMD_SAVEOPT },	/* greyed but for a converted PDF (decided 8 Nov 2026) */
+	{ "Save Optimized...", NULL, CMD_SAVEOPT },	/* greyed but for a converted PDF (decided 8 Nov 2026) */
 	{ "-", NULL, CMD_NONE },
 	{ "Print...", "^P", CMD_PRINT },	/* through NVDI (decided 21 Nov 2026); ^P the family's */
 	{ "-", NULL, CMD_NONE },

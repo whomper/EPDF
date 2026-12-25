@@ -149,9 +149,9 @@ def run(work, machine, port, there=True):
         r.put(os.path.join(TOP, "binary", "LAUNCH.PRG"))
         showcase.cut(os.path.join(r.hd, names[0]))     # (pictures, drawings, fonts: the hub's cut)
         make_pdf(os.path.join(r.hd, names[1]), book(5))
-        # (OPTIMISE=size: no pens=, so the copies are econvert's own without
+        # (OPTIMIZE=size: no pens=, so the copies are econvert's own without
         # --pens-hex; tests/pigate/run.sh checks pens= byte for byte)
-        r.write("ECONV/ECONVERT.INF", "WRITETO=C:\\OUT\nCONVERT=gateway\nGATE=127.0.0.1\nGATEPORT=%d\nPAGES=%s\nOPTIMISE=size\n%s" %
+        r.write("ECONV/ECONVERT.INF", "WRITETO=C:\\OUT\nCONVERT=gateway\nGATE=127.0.0.1\nGATEPORT=%d\nPAGES=%s\nOPTIMIZE=size\n%s" %
                 (port if there else 1, PAGES, "PREVIEWS=1\n" if THUMBS else ""))
         r.write("LAUNCH.TXT", "C:\\ECONV\\ECONVERT.PRG\nC:\\%s C:\\%s\n" % names)
         natfeats.on(r.hd)
@@ -292,7 +292,7 @@ def run_epdf(work, machine, port, there=True):
                     bad.append("EPDF's copy: %s" % sorted(os.listdir(ed)))
                 else:
                     call = (noted_calls(work) or [[]])[-1]
-                    pages = {"none": "none", "mono": "mono", "colour": "colouronly", "both": "colour"}.get(
+                    pages = {"none": "none", "mono": "mono", "colour": "colouronly", "color": "colouronly", "both": "colour"}.get(
                         GW_EPDF.get("GWPAGES"), "colouronly" if machine.split(":")[-1] in ("16", "256") else "mono")
                     want = {"--page-width": sizes[0][0], "--picture-width": sizes[0][1], "--pages": pages,
                             "--photos": GW_EPDF.get("GWPHOTOS", "indexed")}

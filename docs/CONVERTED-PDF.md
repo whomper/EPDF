@@ -5,9 +5,9 @@ viewer opens. It also carries each page in the form EPDF shows it, so EPDF reads
 no content to interpret, no fonts, and no JPEG, JPEG 2000 or JBIG2 to decode on a 68000.
 
 EPDF reads a standard PDF as before. It reads a converted one from its prepared parts and shows the green
-"Optimised" badge at the right end of each page's heading line (black in mono).
+"Optimized" badge at the right end of each page's heading line (black in mono).
 
-## How a converted file is recognised
+## How a converted file is recognized
 
 The document catalog has an entry `/AERA`, a dictionary:
 
@@ -16,8 +16,8 @@ The document catalog has an entry `/AERA`, a dictionary:
 | `/Type` | `/AERAPrepared` |
 | `/Version` | `1`. A reader that doesn't know the version reads the file as a standard PDF. |
 | `/Creator` | a string: the program and its version, `(EConvert 1.1)` |
-| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (colour only: `/PageColour` alone, and a page without colour still has its `/Mono`, unless the batch was made for a screen of 16 colours or more, its pens or true colour known: then every page has its `/Colour`), `/Original` when each page keeps its original (below) |
-| `/Photos` | `/Indexed` (256 colours, the default) or `/JPEG`: how the photos are stored (EConvert's per-batch setting) |
+| `/Prepared` | an array of names, what every page carries: `/Text`, `/Pictures`, `/Drawings`, and `/PageMono` and `/PageColour` when the batch made them (color only: `/PageColour` alone, and a page without color still has its `/Mono`, unless the batch was made for a screen of 16 colors or more, its pens or true color known: then every page has its `/Colour`), `/Original` when each page keeps its original (below) |
+| `/Photos` | `/Indexed` (256 colors, the default) or `/JPEG`: how the photos are stored (EConvert's per-batch setting) |
 | `/Source` | a dictionary on the original: `/Name` (its file name), `/Bytes` (its size), `/Pages` (its page count), and from EConvert on the Atari `/Path` (the original's path as that Atari names it). EPDF on a Falcon or TT draws a page sharp and zoomed from the original: the file at `/Path`, else `/Name` in the copy's folder's parent, either taken only when its size is `/Bytes`; with none it zooms the stored page. The Gateway writes no `/Path`; EConvert adds it to a copy the Gateway sends back (an update at the file's end: object 1 again, with `/Prev`), so its pages are drawn from the original too. |
 | `/Translate` | only in a file translated by the Gateway (below): a dictionary, `/To` the language the text was translated into, an ISO 639-1 name (`/en`, `/he`, ...) |
 
@@ -33,12 +33,12 @@ Each page dictionary has an entry `/AERA`, a dictionary:
 | Key | Value |
 |---|---|
 | `/Text` | a stream (FlateDecode): the page's text as EPDF stores it (below) |
-| `/Mono` | when the batch made it (with colour only: on a page without colour): the page whole as a picture, 1 bit a pixel, as wide as EPDF's text column in a window the size of the converting machine's desktop (640 before EConvert 1.3) |
-| `/Colour` | when the batch made it: the page whole in colour, as wide as `/Mono`: 16 colours, 4 bits a pixel, or, made for a screen of 256 colours (Optimise for: Faster display), in that screen's pens, 8 bits a pixel, or for a true-colour screen `/DeviceRGB`, 8 bits a component |
+| `/Mono` | when the batch made it (with color only: on a page without color): the page whole as a picture, 1 bit a pixel, as wide as EPDF's text column in a window the size of the converting machine's desktop (640 before EConvert 1.3) |
+| `/Colour` | when the batch made it: the page whole in color, as wide as `/Mono`: 16 colors, 4 bits a pixel, or, made for a screen of 256 colors (Optimize for: Faster display), in that screen's pens, 8 bits a pixel, or for a true-color screen `/DeviceRGB`, 8 bits a component |
 | `/Double` | where the converting machine had the memory: `/Mono` at twice its width, shown when the page is clicked in View > Pages |
 | `/Translation` | in a translated file (the catalog's `/AERA /Translate`): a stream (FlateDecode), the page's text translated into `/To` (below) |
 | `/Unicode` | only where the Atari's character set lost letters of the page's text (Greek, for one): a stream (FlateDecode), the page's text in UTF-8 as the extractor read it, which EPDF sends for translation in place of `/Text`'s `?` |
-| `/Marks` | where the page has highlights (annotations of the subtype `/Highlight` that aren't hidden): an array of integers, three for each highlighted run of `/Text` in order: its first byte's offset in `/Text`, its length in bytes, and its colour as 4:4:4 RGB (`0xFF0` yellow; yellow where the highlight names none). EPDF's text view marks those words. The page's other marks (notes, underlines, shapes) are drawn into `/Mono`, `/Colour` and `/Double` as the page shows them |
+| `/Marks` | where the page has highlights (annotations of the subtype `/Highlight` that aren't hidden): an array of integers, three for each highlighted run of `/Text` in order: its first byte's offset in `/Text`, its length in bytes, and its color as 4:4:4 RGB (`0xFF0` yellow; yellow where the highlight names none). EPDF's text view marks those words. The page's other marks (notes, underlines, shapes) are drawn into `/Mono`, `/Colour` and `/Double` as the page shows them |
 | `/From` | in a translated file: the language the page's text was in, a name as `/To`'s; `/Same` when it was in `/To` already (then the page has no `/Translation`, and `/Text` is shown) |
 | `/Original` | when the batch kept them (below): the original page as a form XObject |
 | `/Source` | in a file EPDF saved from pages of other converted files (below): the page's own original, the catalog's `/Source`'s keys and `/Page`, its page number there (from 1) |
@@ -83,38 +83,38 @@ wide, the height in proportion.
 
 | The original | Stored as |
 |---|---|
-| a photo, or any picture in colour | `/Photos /Indexed`: `/Indexed /DeviceRGB 255` and its own palette, 8 bits a pixel, FlateDecode. `/Photos /JPEG`: a baseline JPEG (`/DCTDecode`, `/DeviceRGB`) |
-| a picture in grey | `/DeviceGray`, 8 bits a pixel, FlateDecode (JPEG with `/Photos /JPEG`) |
+| a photo, or any picture in color | `/Photos /Indexed`: `/Indexed /DeviceRGB 255` and its own palette, 8 bits a pixel, FlateDecode. `/Photos /JPEG`: a baseline JPEG (`/DCTDecode`, `/DeviceRGB`) |
+| a picture in gray | `/DeviceGray`, 8 bits a pixel, FlateDecode (JPEG with `/Photos /JPEG`) |
 | a scan in black and white (CCITT, JBIG2, 1 bit) | `/DeviceGray`, 1 bit a pixel, FlateDecode |
-| a drawing | `/Indexed /DeviceRGB 15` (16 colours, 4 bits a pixel) or `/DeviceGray` 1 bit when it has no colour, FlateDecode |
+| a drawing | `/Indexed /DeviceRGB 15` (16 colors, 4 bits a pixel) or `/DeviceGray` 1 bit when it has no color, FlateDecode |
 
 ### Faster display (EPDF 2.41; decided 17 Nov 2026)
 
 With Faster display (EConvert's Settings, the default; the Gateway when EPDF or EConvert asks it with
-its screen's pens: GATEWAY.md's `pens`), a picture in colour or grey also has a copy for one screen: `/AERAShown` in its dictionary refers
+its screen's pens: GATEWAY.md's `pens`), a picture in color or gray also has a copy for one screen: `/AERAShown` in its dictionary refers
 to an image XObject the size EPDF's text view shows the picture at on that screen (its width in points up
 to EPDF's text column in a window the size of the desktop, its height by the screen's pixel shape: a
 point a pixel on a square-pixel screen), dithered once in that screen's pens. The copy is
-`/Indexed /DeviceRGB` with as many entries as the screen has pens, colour *i* register *i*'s (the value
+`/Indexed /DeviceRGB` with as many entries as the screen has pens, color *i* register *i*'s (the value
 the screen's bitmap holds for that pen), at 1, 2, 4 or 8 bits a pixel (2, 4, 16 or 256 pens), FlateDecode.
 A picture shown at two sizes is stored twice, each with its copy. A black-and-white picture has none (EPDF
 copies its bits already).
 
-EPDF uses the copy when it is the size it shows the picture at and its colours are this screen's pens; it
+EPDF uses the copy when it is the size it shows the picture at and its colors are this screen's pens; it
 copies its pixels as they are. On any other screen, or in a window narrower than the picture, it draws the
 picture itself as before. Another viewer ignores the key.
 
 ### Whole pages
 
 `/Mono` is `/DeviceGray`, 1 bit a pixel (0 black), dithered, FlateDecode. `/Colour` is `/Indexed /DeviceRGB 15`,
-4 bits a pixel, with the page's own 16 colours, FlateDecode; made for a screen of more than 16 pens (the
+4 bits a pixel, with the page's own 16 colors, FlateDecode; made for a screen of more than 16 pens (the
 converter given them: EConvert's Faster display on its own screen, the Gateway's `pens=` for EPDF's), it is
-`/Indexed /DeviceRGB 255` (or the pens' count less one) in those pens, 8 bits a pixel: a colour near a pen
-is that pen, the colours between them diffused, so text keeps its strokes (decided 30 Nov 2026). EPDF copies
-such a page as it is where the screen's pens are the same, and fits its colours as any picture's elsewhere. Both are 640 pixels wide. Their height follows
+`/Indexed /DeviceRGB 255` (or the pens' count less one) in those pens, 8 bits a pixel: a color near a pen
+is that pen, the colors between them diffused, so text keeps its strokes (decided 30 Nov 2026). EPDF copies
+such a page as it is where the screen's pens are the same, and fits its colors as any picture's elsewhere. Both are 640 pixels wide. Their height follows
 the page's shape (an A4 page 905 rows).
 
-EPDF shows them with View > Pages, one page after another. The menu item is greyed out for a file without
+EPDF shows them with View > Pages, one page after another. The menu item is grayed out for a file without
 them.
 
 ### The page's preview (EPDF 2.33; decided 15 Nov 2026)
@@ -123,7 +123,7 @@ When asked (EConvert's **Options > Settings... > General > Page previews**, `PRE
 Gateway's `thumbs=1`; econvert's `--thumbs`; off by default, decided 15 Nov 2026: it costs a 4 MB Falcon about
 1.9 s a page), each page carries the PDF's own `/Thumb` (ISO 32000 12.3.4), whatever the whole-page setting: an image
 XObject 96 pixels wide, its height the page's shape (an A4 page 136 rows), `/Indexed /DeviceRGB 15` with TOS's
-16 colours, 4 bits a pixel, FlateDecode, about half a kilobyte. It is the page as the converter drew it, made 96
+16 colors, 4 bits a pixel, FlateDecode, about half a kilobyte. It is the page as the converter drew it, made 96
 wide (each pixel the mean of those under it). A page the converter held in bands (a machine short of memory) has
 one only when a whole page is written too; a reader falls back to its own view of the page. EPDF's page strip (View > Page strip) shows it,
 dithered on a mono screen. A file without them (from before 2.33, or converted with Page previews off) has
@@ -167,7 +167,7 @@ pages has no catalog `/AERA`.
   them, and it decodes no JPEG unless the batch chose `/Photos /JPEG`. A picture's `/AERAShown` copy made
   for its screen (Faster display) it copies as it is, with no dither.
 - It draws the badge on each page's heading line.
-- With View > Pages it shows `/Colour` on a screen with 16 colours or more, else `/Mono`. It draws a page
+- With View > Pages it shows `/Colour` on a screen with 16 colors or more, else `/Mono`. It draws a page
   from the original (the file `/Source` names, or the kept `/Original`) only when the page is zoomed
   (decided 30 Nov 2026).
 - With View > Translate ticked and the file's `/Translate /To` its target, it shows each page's
@@ -178,6 +178,6 @@ pages has no catalog `/AERA`.
 ## Versions
 
 Version 1 is this document; `/Original`, `/AERARotate` and a page's own `/Source` were added to it on 29 Nov
-2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), every page's `/Colour` for a known screen and the true-colour `/Colour` on 8 Dec 2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026, `/Marks` on 10 Dec 2026
+2026, a `/Colour` page in a screen's 256 pens on 30 Nov 2026 (a reader shows it as any picture), every page's `/Colour` for a known screen and the true-color `/Colour` on 8 Dec 2026, `/Translate`, `/Translation` and `/From` on 8 Nov 2026, `/Unicode` on 7 Dec 2026, `/Marks` on 10 Dec 2026
 (a reader that doesn't know them shows `/Text`, as before). A later version adds keys. A reader of version 1 ignores keys it doesn't know,
 and a file whose `/Version` it doesn't know is read as a standard PDF.

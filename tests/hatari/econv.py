@@ -87,8 +87,8 @@ def run(work, machine, src):
             showcase.cut(os.path.join(r.hd, "IN.PDF"))
         make_pdf(os.path.join(r.hd, "IN2.PDF"), book(8))     # the second: stopped in the middle
         inf0 = "NATFEATS=1\nWRITETO=C:\\OUT\nWINDOW=%d,%d\n" % WIN_AT
-        if os.environ.get("ECONV_OPTIMISE"):
-            inf0 += "OPTIMISE=%s\n" % os.environ["ECONV_OPTIMISE"]     # (size: Smaller files; display, the default)
+        if os.environ.get("ECONV_OPTIMIZE"):
+            inf0 += "OPTIMIZE=%s\n" % os.environ["ECONV_OPTIMIZE"]     # (size: Smaller files; display, the default)
         if PREVIEWS:
             inf0 += "PREVIEWS=1\n"
         r.write("ECONV/ECONVERT.INF", inf0)
