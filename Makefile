@@ -360,7 +360,7 @@ EC_OD_PAD ?= 142
 EC_OD_PAD_DATA ?= 254
 # and after its crash.o and progbar.o (AERA-Atari 1c01cfd, 16 Nov 2026)
 build/m68030/eccrpad.o: FT_PAD = -DFT_PAD_NAME=ec_cr_pad -DFT_PAD_TEXT=$(EC_CR_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_CR_PAD_BSS)
-EC_CR_PAD ?= 72
+EC_CR_PAD ?= 180
 EC_CR_PAD_BSS ?= 0
 build/m68030/ecpbpad.o: FT_PAD = -DFT_PAD_NAME=ec_pb_pad -DFT_PAD_TEXT=$(EC_PB_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0
 EC_PB_PAD ?= 228
@@ -386,8 +386,8 @@ EC_CV_PAD_BSS ?= 0
 # the heap zones), so gem.o and crash.o, and tos.o on, keep their places
 build/m68030/ececpad.o: FT_PAD = -DFT_PAD_NAME=ec_ec_pad -DFT_PAD_TEXT=$(EC_EC_PAD) -DFT_PAD_RO=$(EC_EC_PAD_RO) -DFT_PAD_STR=0 -DFT_PAD_DATA=$(EC_EC_PAD_DATA) -DFT_PAD_BSS=$(EC_EC_PAD_BSS)
 build/m68030/eclcpad.o: FT_PAD = -DFT_PAD_NAME=ec_lc_pad -DFT_PAD_TEXT=$(EC_LC_PAD) -DFT_PAD_RO=0 -DFT_PAD_STR=0 -DFT_PAD_DATA=0 -DFT_PAD_BSS=$(EC_LC_PAD_BSS)
-EC_EC_PAD ?= 200
-EC_EC_PAD_RO ?= 6
+EC_EC_PAD ?= 98
+EC_EC_PAD_RO ?= 238
 EC_EC_PAD_DATA ?= 248
 EC_EC_PAD_BSS ?= 172
 EC_LC_PAD ?= 96
@@ -1033,14 +1033,14 @@ EP_PAD_A ?= 108
 EP_PAD_A_RO ?= 91
 EP_PAD_A_STR ?= 38
 EP_PAD_A_DATA ?= 96
-EP_PAD_B ?= 92
+EP_PAD_B ?= 166
 EP_PAD_C ?= 242
 EP_PAD_D ?= 136
 EP_PAD_E ?= 26
 EP_PAD_E_DATA ?= 232
 EP_PAD_F ?= 204
 EP_PAD_G ?= 42
-EP_PAD_H ?= 34
+EP_PAD_H ?= 142
 EP_PAD_H_RO ?= 238
 EP_PAD_I ?= 198
 EP_PAD_I_RO ?= 248
@@ -1066,7 +1066,7 @@ EP_PAD_X ?= 166
 EP_PAD_X_RO ?= 152
 EP_PAD_X_BSS ?= 146
 EP_PAD_Y ?= 30
-EP_PAD_Y_RO ?= 178
+EP_PAD_Y_RO ?= 154
 EP_PAD_B_RO ?= 140
 EP_PAD_Z ?= 184
 EP_PAD_Z_RO ?= 160
