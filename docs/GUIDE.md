@@ -274,7 +274,7 @@ When something doesn't work as it should, check **Options > Write a log** and do
 `EPDF.PRG`: a line for each step, with the time, such as the document opened, each page read, a
 picture refused memory, a connection to the Gateway, and each page printed, with what went to the
 printer. Send that file with your report. The log keeps its last 256 to 512 KB: an older part is
-moved to `EPDF.OLD`. Untick it when you are done: it is off at first, and EPDF writes nothing while
+moved to `EPDF.OLD`. Uncheck it when you are done: it is off at first, and EPDF writes nothing while
 it is off. EConvert has the same, in its Options menu, writing `ECONVERT.LOG`.
 
 ## The Gateway
