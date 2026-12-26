@@ -76,10 +76,10 @@ gives way to you at once.
   looks for a word or a phrase, whatever its case, across the lines it was set on; Find next (^G)
   and Find previous (⇧^G) look again. A search goes round the whole document, reading pages it
   hasn't read yet first, and says in the status bar where it found the text.
-- **View:** **The page's lines**: ticked, each line is as it is on the page; not ticked (as EPDF
+- **View:** **The page's lines**: checked, each line is as it is on the page; not checked (as EPDF
   starts), the lines of a paragraph are joined and wrapped to the window, so the text reads at any
   window width. **Pages**: each page whole, as it is printed: on a Falcon or a TT any PDF (see
-  below), on an ST a converted PDF's; grayed where there are none. **Page strip**: ticked, a column
+  below), on an ST a converted PDF's; grayed where there are none. **Page strip**: checked, a column
   of the pages at the window's left, one under another with its number; a page shows its own
   preview where the PDF has one (a PDF converted with EConvert's **Page previews**, or opened on the
   Gateway while the strip is shown), on a Falcon or a TT with View > Pages
@@ -87,14 +87,14 @@ gives way to you at once.
   on one goes to that page; the page at the top of the view has a double frame, and the column
   follows it. Not shown in a window too narrow for text beside it. **Zoom In** (^+, or the
   keypad's +) shows the page in view at 200% (150% where the memory holds no more; "Not enough
-  memory to zoom" in the status bar where neither fits), ticked while
+  memory to zoom" in the status bar where neither fits), checked while
   it does; chosen again, or ^-, the keypad's -, ^0 or Esc, gives the pages back. A click on a page
   zooms it too, and a click back. On a Falcon or a TT the
   bigger page is drawn by the Atari, in color; a converted PDF's from its original where EPDF
   finds it (where EConvert on the Atari read it, or with its name in the folder above the
   converted one; the Gateway's own copies always). On an ST, it's EConvert's double page in black and white (200 %).
   A zoomed page is moved with the window's sliders and arrows (the one at its foot sideways), by
-  dragging it with the mouse, or with the arrow keys. **Translate**: ticked, the text view shows each page translated into the language
+  dragging it with the mouse, or with the arrow keys. **Translate**: checked, the text view shows each page translated into the language
   chosen in Settings (see [Translating](#translating)).
 - **Page:** Previous page and Next page (^Left, ^Right), First page and Last page (^Clr/Home,
   ⇧^Clr/Home), Go to page... (a page by its number; a number outside the document's pages is
@@ -107,8 +107,8 @@ gives way to you at once.
   into, and Languages...: see [Translating](#translating)), **Optimization** (how a PDF opened on
   the Gateway is converted) and **Gateway** (the Gateway's address and port: see
   [The Gateway](#the-gateway)). Font...: the system font in its two sizes, or
-  a fixed-width GDOS font, kept in `EPDF.INF`. Open on the Gateway (ticked: see
-  [The Gateway](#the-gateway)). Write a log (ticked: see [The log](#the-log)).
+  a fixed-width GDOS font, kept in `EPDF.INF`. Open on the Gateway (checked: see
+  [The Gateway](#the-gateway)). Write a log (checked: see [The log](#the-log)).
 - **Help:** EPDF help (Help): this guide. Keys...: EPDF's keys.
 - **Window:** Close window (^U: the last one quits EPDF), Next window (^W), then a line and the
   windows open: choose one to bring it to the front.
@@ -193,7 +193,7 @@ what you changed; **Cancel** (or Esc, or Undo) puts every value back.
   languages the Gateway has installed: choose one (see [Translating](#translating)).
 - **Languages...:** every language the Gateway offers, with its size; it installs or removes them
   (the Gateway does it in the background; the status bar follows it).
-- **Use the system file selector** (off at first): ticked, **File > Open...**, **Save as...**,
+- **Use the system file selector** (off at first): checked, **File > Open...**, **Save as...**,
   **Save Optimized...** and **Library > Store document...** ask with the system's file selector
   instead of EPDF's own file dialog.
 
@@ -233,7 +233,7 @@ EConvert's **Options > Settings...** (^,) has two pages:
 - **General: Keep the original pages** (off at first): the converted PDF also carries each page as
   it was, so EPDF still draws a page sharp and zoomed when the original PDF is gone. The files are
   bigger.
-- **General: Use the system file selector** (off at first): ticked, **Add files...** asks with the
+- **General: Use the system file selector** (off at first): checked, **Add files...** asks with the
   system's file selector, a file at a time, instead of the family's file dialog, and **Add
   folder...** and **Write to...** take the folder of the file you pick in it.
 - **Gateway:** the Gateway's address and port; until you set them, EPDF's, from `EPDF.INF` in the
@@ -252,17 +252,17 @@ Each setting has a note above it in the file:
 - `WINDOW=` the window's place and size, as you left it;
 - `FONT=` the font chosen with **Options > Font...**;
 - `FOLDER=` the folder **File > Open...** shows first: the one you last opened a document from;
-- `LINES=` 1 when **View > The page's lines** is ticked;
-- `PAGESTRIP=` 1 when **View > Page strip** is ticked;
-- `GATEWAY=` 1 when **Options > Open on the Gateway** is ticked;
+- `LINES=` 1 when **View > The page's lines** is checked;
+- `PAGESTRIP=` 1 when **View > Page strip** is checked;
+- `GATEWAY=` 1 when **Options > Open on the Gateway** is checked;
 - `GATE=` and `GATEPORT=` the Gateway's address and port (**Options > Settings...**, Gateway);
   `LIBPORT=` the Library's port on it (2121);
-- `TRANSLATE=` 1 when **View > Translate** is ticked, `TRANSLATETO=` the language it translates
+- `TRANSLATE=` 1 when **View > Translate** is checked, `TRANSLATETO=` the language it translates
   into;
-- `SYSFSEL=` 1 when **Use the system file selector** is ticked;
+- `SYSFSEL=` 1 when **Use the system file selector** is checked;
 - `GWPAGES=`, `GWPHOTOS=`, `GWOPTIMIZE=`, `GWPREVIEWS=` and `GWKEEPORIG=` the **Optimization** page's choices, once
   you change them;
-- `LOG=` 1 when **Options > Write a log** is ticked.
+- `LOG=` 1 when **Options > Write a log** is checked.
 
 A line EPDF doesn't know is kept as it is. Earlier releases spelled two of the names the British way
 (`GWOPTIMISE=` and, for EConvert, `OPTIMISE=`, with the values `colour` and `colouronly`); the first start of
@@ -270,7 +270,7 @@ this release reads them and writes them again in the new spelling.
 
 ## The log
 
-When something doesn't work as it should, tick **Options > Write a log** and do it again. EPDF then writes what it does to `EPDF.LOG` beside
+When something doesn't work as it should, check **Options > Write a log** and do it again. EPDF then writes what it does to `EPDF.LOG` beside
 `EPDF.PRG`: a line for each step, with the time, such as the document opened, each page read, a
 picture refused memory, a connection to the Gateway, and each page printed, with what went to the
 printer. Send that file with your report. The log keeps its last 256 to 512 KB: an older part is
@@ -285,7 +285,7 @@ pdf --allow ATARI_IP` sets it up. On the Atari you need STinG, MiNTnet or MagiC-
 
 - **Options > Settings...** (^,), **Gateway**: the Gateway's address and port (8380; see
   [Settings](#settings)).
-- **Options > Open on the Gateway:** ticked, a PDF you open that isn't converted yet is shown as it
+- **Options > Open on the Gateway:** checked, a PDF you open that isn't converted yet is shown as it
   is, while the Gateway converts it; the status bar says "Sending to the Gateway... 12 KB of
   3.4 MB", "The Gateway is converting..." (or "Waiting for the Gateway", while it converts another
   Atari's) and "Receiving from the Gateway...", and when the converted PDF has come, EPDF shows it
@@ -339,8 +339,8 @@ keeps its width.
   the top, or onto the **Trash**. **Move to...** and the Store dialog offer the folders the window
   has shown so far: open a folder once to offer the ones inside it.
 - **Store document...** (^T): choose a PDF or a Word file, then its name and folder in the
-  Library. **Make it for this Atari now** (ticked at first) has the Gateway make this Atari's copy
-  at once; **Keep my copy on this Atari too** (not ticked at first) leaves your file where it was,
+  Library. **Make it for this Atari now** (checked at first) has the Gateway make this Atari's copy
+  at once; **Keep my copy on this Atari too** (not checked at first) leaves your file where it was,
   else it is deleted once the Library has it (never while it is open).
 - **Saving:** a document opened from the Library is saved back into it with Save (^S): the
   Library keeps the version before in its Trash. Save as... under another name keeps both. If it
@@ -350,7 +350,7 @@ keeps its width.
 - **The Trash** keeps what you moved there and the last versions saved over; the right mouse button
   gives **Put back** and **Empty the Trash** (asked first: its documents are deleted from the
   Library).
-- **Translated:** with View > Translate ticked, the Library makes the copy it sends translated.
+- **Translated:** with View > Translate checked, the Library makes the copy it sends translated.
 - A protected document's copy for this Atari keeps its password.
 
 The Library is also in the file dialog's drive list (File > Open and Save as...), below the
@@ -398,16 +398,16 @@ AERA Gateway: `sudo aera-gateway install translate`).
 
 - **Options > Settings...** (^,), **General**: **Translate into**, the language, and
   **Languages...**, the Gateway's languages (see [Settings](#settings)).
-- **View > Translate**: ticked, each page's text is shown translated, the page in view first, then
+- **View > Translate**: checked, each page's text is shown translated, the page in view first, then
   the pages after it; a page shows as it is until its translation has come, and its line then says
-  where it came from ("Page 3 · from English"). Untick it for the pages as they are; tick it again
+  where it came from ("Page 3 · from English"). Uncheck it for the pages as they are; check it again
   and the translations come back at once (they are kept in memory, never on the disk). Pictures and
   the pages whole (View > Pages) are not translated. Esc stops it for the document.
-- With **Open on the Gateway** ticked, the Gateway translates while it converts: nothing more is
+- With **Open on the Gateway** checked, the Gateway translates while it converts: nothing more is
   sent, and the converted PDF carries both texts.
 - **Translate...** in the right mouse button's menu shows the words selected translated, in a box.
 
-Nothing is asked of the Gateway while Translate is unticked.
+Nothing is asked of the Gateway while Translate is unchecked.
 
 ## EConvert
 

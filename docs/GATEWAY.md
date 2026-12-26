@@ -47,7 +47,7 @@ EConvert's settings:
 
 `thumbs=1` (EPDF 2.33, decided 15 Nov 2026; AERA-Gateway 1.48 on, an older one refuses it): each page carries
 its preview, its `/Thumb` (CONVERTED-PDF.md, "The page's preview"). EConvert sends it with **Page
-previews** ticked in its Settings, EPDF's Open on the Gateway while View > Page strip is ticked; without
+previews** checked in its Settings, EPDF's Open on the Gateway while View > Page strip is checked; without
 it the converted PDF has none.
 
 `pens`, `column` and `aspect` (EPDF 2.41, Faster display; decided 17 Nov 2026): the Atari's screen's pens
@@ -59,7 +59,7 @@ Gateway always, on a screen of 256 colors or fewer, with its window's column as 
 them refuses `pens` (400, "no option pens"): EPDF and EConvert then ask again without, and the PDF comes
 as before.
 
-`translate` (decided 8 Nov 2026; EPDF with View > Translate ticked): the converted PDF also carries each
+`translate` (decided 8 Nov 2026; EPDF with View > Translate checked): the converted PDF also carries each
 page's text translated into that language (CONVERTED-PDF.md, `/Translation`), translated on the
 Gateway's own machine by its translation service, so the text crosses the network once. Without
 `translate` the exchange is byte for byte as before. The 102 answers cover converting and translating

@@ -2857,7 +2857,7 @@ static void command(int c)
 		if (!tr_on() && !epovl_need(EPOVL_NET_ID))
 			break;
 		tr_set(!tr_on(), NULL);
-		setting("TRANSLATE", tr_on() ? "1" : "0", "1: View > Translate ticked (the text view translated)");
+		setting("TRANSLATE", tr_on() ? "1" : "0", "1: View > Translate checked (the text view translated)");
 		if (has_menu)
 			menu_tick_cmd(CMD_TRANSLATE, tr_on());
 		log_event("translate", tr_on() ? "on" : "off", tr_to());

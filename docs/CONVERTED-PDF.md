@@ -72,7 +72,7 @@ When the Atari asked the Gateway for a translation (GATEWAY.md's `translate`), e
   they are not sent for translation;
 - Hebrew is in logical order, as in `/Text`.
 
-EPDF shows the translation in the text view when View > Translate is ticked and the target language
+EPDF shows the translation in the text view when View > Translate is checked and the target language
 in Settings is `/To`; the page's head says where it came from ("Page 3 · from Hebrew"). The page
 pictures (`/Mono`, `/Colour`, `/Double`) are never translated.
 
@@ -170,9 +170,9 @@ pages has no catalog `/AERA`.
 - With View > Pages it shows `/Colour` on a screen with 16 colors or more, else `/Mono`. It draws a page
   from the original (the file `/Source` names, or the kept `/Original`) only when the page is zoomed
   (decided 30 Nov 2026).
-- With View > Translate ticked and the file's `/Translate /To` its target, it shows each page's
+- With View > Translate checked and the file's `/Translate /To` its target, it shows each page's
   `/Translation` in the text view (`/Text` where the page is `/Same` or has none).
-- With View > Translate ticked and no `/Translation` for its target, EPDF translates the page itself,
+- With View > Translate checked and no `/Translation` for its target, EPDF translates the page itself,
   sending a page's `/Unicode` where it has one.
 
 ## Versions
